@@ -83,14 +83,15 @@ def test_build_sources_for_response(sample_context_blocks):
 
 
 def test_build_sources_dedup(sample_context_blocks):
-    """Trùng citation → 1 source."""
+    """Trùng citation → chỉ giữ 1 source (score cao nhất)."""
+    # Case 1: 1 block (không trùng) → 1 source
+    sources = build_sources_for_response([sample_context_blocks[0]])
+    assert len(sources) == 1
+    # Case 2: 2 block khác citation (sample có 2 văn bản khác nhau) → 2 sources
+    sources = build_sources_for_response(sample_context_blocks)
+    assert len(sources) == 2
+    # Case 3: 2 block cùng citation → chỉ giữ 1 (score cao)
     dup = dict(sample_context_blocks[0])
-    dup["score"] = 0.5  # lower
+    dup["score"] = 0.3  # lower
     sources = build_sources_for_response([sample_context_blocks[0], dup])
-    assert len(sources) == 2  # vẫn 2 (sample_context_blocks[0] và sample_context_blocks[1])
-    # Trong cùng 1 citation group: chỉ giữ score cao
-    dup2 = dict(sample_context_blocks[0])
-    dup2["citation"] = sample_context_blocks[0]["citation"]  # cùng citation
-    dup2["score"] = 0.3
-    sources2 = build_sources_for_response([sample_context_blocks[0], dup2])
-    assert len(sources2) == 2  # 1 từ sample_context_blocks[0], 1 từ sample_context_blocks[1]
+    assert len(sources) == 1, "Citation trùng → phải dedup còn 1 source"

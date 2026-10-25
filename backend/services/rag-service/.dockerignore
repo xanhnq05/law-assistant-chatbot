@@ -20,6 +20,7 @@ venv/
 **/.dockerignore
 **/tests/
 
+
 # rag-service KHÔNG cần các service khác lúc build
 services/auth-service/
 services/chat-service/
