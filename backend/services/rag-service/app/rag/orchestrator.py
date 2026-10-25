@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.core.config import RERANKER_ENABLED, log
+from app.core.config import FOLLOWUP_ENABLED, FOLLOWUP_NUM_DEFAULT, RERANKER_ENABLED, log
 from app.core.models import ChatResponse, SourceItem, VerificationResult
 from app.rag.engine import RagEngine
 from app.rag.memory import get_memory
