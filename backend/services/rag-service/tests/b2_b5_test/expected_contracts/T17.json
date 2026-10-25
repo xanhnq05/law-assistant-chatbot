@@ -1,0 +1,38 @@
+{
+  "testcase_id": "T17",
+  "description": "Thủ tục khiếu nại quyết định xử phạt",
+  "tags": [
+    "procedure",
+    "khieu-nai"
+  ],
+  "input_payload": {
+    "question": "Khi bị phạt oan, tôi có quyền khiếu nại ở đâu và trong thời hạn bao lâu?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "procedure_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "parent",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "procedure_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

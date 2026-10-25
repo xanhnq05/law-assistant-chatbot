@@ -1,4 +1,4 @@
-import { FileText, Pencil } from "lucide-react";
+import { AlertTriangle, FileText, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentRecord } from "@/services/documentService";
 
@@ -116,7 +116,16 @@ export default function DocumentListItem({
       </div>
 
       {/* NEW: Effective status badge ở right end */}
-      <div className="shrink-0 flex items-center">
+      <div className="shrink-0 flex items-center gap-1.5">
+        {doc.status === "FAILED" && (
+          <span
+            className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border bg-red-50 text-red-700 border-red-200 whitespace-nowrap"
+            title="Upload/processing bị lỗi — bấm để xem chi tiết trong log"
+          >
+            <AlertTriangle className="w-3 h-3" />
+            Lỗi
+          </span>
+        )}
         <EffectiveStatusBadge status={m.status} />
       </div>
 

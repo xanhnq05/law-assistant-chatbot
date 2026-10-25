@@ -1,0 +1,12 @@
+# Local runtime artifacts — KHÔNG commit
+runtime-logs/
+*.log
+*.err
+
+# Test artifacts (output từ harness / curl debug)
+tests/b2_b5_test/_out/
+.coverage
+.pytest_cache/
+htmlcov/
+__pycache__/
+*.py[cod]

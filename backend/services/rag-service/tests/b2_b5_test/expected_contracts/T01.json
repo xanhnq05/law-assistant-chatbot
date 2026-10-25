@@ -1,0 +1,42 @@
+{
+  "testcase_id": "T01",
+  "description": "Phạt xe máy không nhường đường (Điều 6, Khoản 4)",
+  "tags": [
+    "penalty",
+    "xe-may"
+  ],
+  "input_payload": {
+    "question": "Phạt bao nhiêu khi đi xe máy không nhường đường cho người đi bộ?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "penalty_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "siblings",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "penalty_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 10000
+    },
+    "must_contain_citation": [
+      "Điều 6"
+    ],
+    "expansion_kinds_must_appear": [
+      "anchor"
+    ]
+  }
+}

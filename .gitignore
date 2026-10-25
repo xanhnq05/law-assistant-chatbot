@@ -44,3 +44,7 @@ Thumbs.db
 
 # Logs
 *.log
+*.err
+
+# Local runtime artifacts (per-service)
+backend/services/*/runtime-logs/

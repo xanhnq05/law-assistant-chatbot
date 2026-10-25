@@ -1,0 +1,38 @@
+{
+  "testcase_id": "T21",
+  "description": "Tổng quan Nghị định 168",
+  "tags": [
+    "list",
+    "overview"
+  ],
+  "input_payload": {
+    "question": "Tổng quan Nghị định 168 có những nội dung gì?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "list_chapters",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "list",
+      "expansion": "none",
+      "filters": {
+        "require_active": false,
+        "document_type": null
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "list_chapters",
+      "2_evidence_min": 0,
+      "3_citation_min": 0,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

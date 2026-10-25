@@ -174,12 +174,18 @@ class DocumentListResponse(BaseModel):
 # Phase 2 — Detail / Edit / Delete / Re-parse
 # ============================================================
 class ProcessingLogEntry(BaseModel):
-    """Một dòng log trong pipeline."""
+    """Một dòng log trong pipeline.
+
+    `error_type` + `traceback` chỉ có mặt khi entry đó là lỗi/warning —
+    giúp admin thấy chính xác dòng code nào hỏng thay vì đoán từ message.
+    """
 
     stage: str
     status: str  # "started" | "success" | "error" | "warning"
     message: str
     timestamp: datetime
+    error_type: Optional[str] = None
+    traceback: Optional[str] = None
 
 
 class DocumentDetailResponse(BaseModel):

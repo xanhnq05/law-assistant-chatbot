@@ -1,0 +1,48 @@
+{
+  "testcase_id": "T23",
+  "description": "Follow-up: đô thị → ngoại thành (test resolve history)",
+  "tags": [
+    "followup",
+    "context-aware"
+  ],
+  "input_payload": {
+    "question": "Còn ngoài khu đô thị thì sao?",
+    "top_k": 5,
+    "verify": false,
+    "history": [
+      {
+        "role": "user",
+        "content": "Tốc độ tối đa của ô tô trong khu đô thị là bao nhiêu?"
+      },
+      {
+        "role": "assistant",
+        "content": "Trong khu đô thị, ô tô được chạy tối đa 50 km/h (theo Điều 7 Nghị định 168)."
+      }
+    ]
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "rule_lookup",
+      "history_dependent": true,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "neighbors",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "rule_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

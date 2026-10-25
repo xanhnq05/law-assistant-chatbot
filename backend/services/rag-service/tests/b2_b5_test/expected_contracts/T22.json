@@ -1,0 +1,48 @@
+{
+  "testcase_id": "T22",
+  "description": "Follow-up: xe máy → ô tô (test resolve history)",
+  "tags": [
+    "followup",
+    "context-aware"
+  ],
+  "input_payload": {
+    "question": "Còn ô tô thì sao?",
+    "top_k": 5,
+    "verify": false,
+    "history": [
+      {
+        "role": "user",
+        "content": "Phạt bao nhiêu khi đi xe máy không nhường đường?"
+      },
+      {
+        "role": "assistant",
+        "content": "Theo Nghị định 168/2024/NĐ-CP, Điều 6, Khoản 4: phạt 4-6 triệu đồng đối với xe mô tô, xe gắn máy."
+      }
+    ]
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "penalty_lookup",
+      "history_dependent": true,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "neighbors",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "penalty_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

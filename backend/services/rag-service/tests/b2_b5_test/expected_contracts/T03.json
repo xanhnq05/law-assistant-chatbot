@@ -1,0 +1,43 @@
+{
+  "testcase_id": "T03",
+  "description": "Phạt ô tô quá tốc độ (Điều 7)",
+  "tags": [
+    "penalty",
+    "toc-do",
+    "oto"
+  ],
+  "input_payload": {
+    "question": "Ô tô chạy quá tốc độ cho phép ở khu vực đông dân cư phạt bao nhiêu?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "penalty_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "siblings",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "penalty_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [
+      "Điều 7"
+    ],
+    "expansion_kinds_must_appear": [
+      "anchor"
+    ]
+  }
+}

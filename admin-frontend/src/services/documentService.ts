@@ -65,6 +65,10 @@ export interface ProcessingLogEntry {
   status: string; // "started" | "success" | "error" | "warning"
   message: string;
   timestamp: string;
+  /** Loại lỗi (vd: "KeyError") — chỉ có khi status là error/warning */
+  error_type?: string | null;
+  /** Stack trace đầy đủ — chỉ có khi status là error/warning */
+  traceback?: string | null;
 }
 
 export interface DocumentDetailResponse {

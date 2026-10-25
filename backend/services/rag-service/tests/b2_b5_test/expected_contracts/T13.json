@@ -1,0 +1,38 @@
+{
+  "testcase_id": "T13",
+  "description": "Quy tắc ưu tiên ngã tư không đèn",
+  "tags": [
+    "rule",
+    "uu-tien"
+  ],
+  "input_payload": {
+    "question": "Khi đến ngã tư không có đèn, xe nào được quyền ưu tiên đi trước?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "rule_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "siblings",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "rule_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

@@ -9,29 +9,14 @@ import DocumentFormModal from "@/components/DocumentFormModal";
 import Modal from "@/components/Modal";
 import ConfirmModal from "@/components/ConfirmModal";
 import LoadingOverlay from "@/components/LoadingOverlay";
+import ProcessingLogPanel from "@/components/ProcessingLogPanel";
 import { StatusPill, type StatusFilterValue } from "@/components/StatusBadge";
 import {
   documentService,
   type DocumentRecord,
+  type ProcessingLogEntry,
 } from "@/services/documentService";
 import { useAdminAuth } from "@/store/useAdminAuth";
-
-/**
- * Stage tiếng Việt cho processing logs (dễ đọc hơn so với key snake_case).
- */
-const STAGE_LABEL_VI: Record<string, string> = {
-  list_originals: "Lấy DS file",
-  download: "Tải file",
-  extract: "Trích xuất",
-  parse: "Phân tích cấu trúc",
-  validate: "Kiểm tra schema",
-  save: "Lưu JSON",
-  neo4j_import: "Import Neo4j",
-  neo4j_rels_import: "Import quan hệ Neo4j",
-  pinecone_import: "Import Pinecone",
-  amendment_detect: "Phát hiện sửa đổi",
-  complete: "Hoàn tất",
-};
 
 /**
  * Filter tiếng Việt + gộp hết hiệu lực (một phần / toàn bộ) thành 1 nhóm.
@@ -62,9 +47,7 @@ export default function UploadPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editDoc, setEditDoc] = useState<DocumentRecord | null>(null);
   const [detailDoc, setDetailDoc] = useState<DocumentRecord | null>(null);
-  const [detailLogs, setDetailLogs] = useState<
-    { stage: string; status: string; message: string; timestamp: string }[]
-  >([]);
+  const [detailLogs, setDetailLogs] = useState<ProcessingLogEntry[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Loading overlay (xoá, re-parse, v.v.)
@@ -599,57 +582,11 @@ export default function UploadPage() {
               </ul>
             </div>
 
-            {detailLogs.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                    Processing Logs ({detailLogs.length})
-                  </p>
-                  {detailDoc?.status === "PROCESSING" && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600">
-                      <span className="relative flex h-2 w-2">
-                        <span className="absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75 animate-ping" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600" />
-                      </span>
-                      Live
-                    </span>
-                  )}
-                </div>
-                <ul className="bg-slate-900 border border-slate-700 rounded-lg p-3 space-y-1.5 max-h-56 overflow-y-auto font-mono">
-                  {detailLogs.map((l, i) => (
-                    <li key={i} className="text-xs leading-relaxed">
-                      <span className="text-slate-500">
-                        {new Date(l.timestamp).toLocaleTimeString("vi-VN")}
-                      </span>{" "}
-                      <span
-                        className={
-                          l.status === "error"
-                            ? "text-red-400 font-semibold"
-                            : l.status === "warning"
-                            ? "text-amber-400 font-semibold"
-                            : l.status === "success"
-                            ? "text-emerald-400"
-                            : "text-slate-400"
-                        }
-                      >
-                        [{STAGE_LABEL_VI[l.stage] ?? l.stage}]
-                      </span>{" "}
-                      <span className="text-slate-200">{l.message}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Nếu chưa có log nhưng đang PROCESSING → hint */}
-            {detailLogs.length === 0 && detailDoc?.status === "PROCESSING" && (
-              <div className="bg-slate-50 border border-dashed border-slate-200 rounded-lg p-4 text-center">
-                <RefreshCw className="w-4 h-4 mx-auto mb-2 animate-spin text-blue-500" />
-                <p className="text-xs text-slate-500">
-                  Đang chờ pipeline ghi log đầu tiên...
-                </p>
-              </div>
-            )}
+            <ProcessingLogPanel
+              logs={detailLogs}
+              live={detailDoc?.status === "PROCESSING"}
+              maxHeightClass="max-h-72"
+            />
           </div>
         ) : null}
       </Modal>

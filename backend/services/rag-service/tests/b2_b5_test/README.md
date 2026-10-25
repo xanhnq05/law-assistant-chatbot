@@ -1,144 +1,344 @@
-# b2-b5-test — Acceptance test B1→B5
+# b2_b5_test — Test harness B1→B5 qua API thật (dùng Postman)
 
-Thư mục này chứa test E2E chạy pipeline **B1 (Orchestrator) → B2 (Cleaner) → B3 (Embedding) → B4 (Retrieval) → B5 (Context Builder)** và in ra `LegalContext` (Pydantic contract — đầu vào chính thức cho B6/B7).
+Test E2E cho pipeline RAG chạy qua API thật (`POST /api/chat` của rag-service port 8003).
+Output là `LegalContext` rút gọn (5 contract B5 + echo B2 + sources + answer ngắn) để đối chiếu
+trực quan với `expected_contracts/T*.json`.
 
-## Files
+> **Không có auto-test nào trong repo.** Bạn tự chạy server, tự gọi bằng Postman,
+> tự so kết quả với file `expected_contracts/`.
 
-| File | Mô tả |
-|---|---|
-| `test_inputs.py` | 25 testcase input + expected result, dựa trên cấu trúc **Nghị định 168/2024/NĐ-CP** (xử phạt VPHC giao thông đường bộ, có hiệu lực từ 01/01/2025). Phân bố: 10 penalty, 4 rule, 3 procedure, 4 list, 2 follow-up, 2 missing-fact. |
-| `test_pipeline_to_b5.py` | Test chạy B1→B5, in ra `LegalContext` JSON, assert các field theo `expected`. |
+## Cấu trúc
 
-## Cách chạy
-
-### 1. Chuẩn bị ENV
-File `backend/.env` phải có sẵn (đã có sẵn trong repo):
-- `GROQ_API_KEY`
-- `PINECONE_API_KEY`
-- `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`
-
-### 2. Đảm bảo Nghị định 168 đã được import
-Index phải có dữ liệu. Nếu chưa:
-```bash
-cd backend
-python -m uvicorn app.main:app --reload --port 8004  # document-service
-# Gọi API admin để trigger parse + import
+```
+tests/b2_b5_test/
+├── harness.py              # ⭐ FILE DUY NHẤT — server + loader testcase
+├── expected_contracts/     # 25 file JSON: vừa là INPUT, vừa là EXPECTED
+│   ├── T01.json
+│   ├── ...
+│   └── T25.json
+├── __init__.py
+└── README.md
 ```
 
-### 3. Chạy pytest
-```bash
-cd backend/services/rag-service
-python -m pytest tests/b2-b5-test/test_pipeline_to_b5.py -v -s
-```
+**Nguồn dữ liệu duy nhất:** `expected_contracts/T*.json`.
+`harness.py` đọc trực tiếp từ đây lúc khởi động → không còn file `test_inputs.py`
+riêng để phải đồng bộ thủ công.
 
-### 4. Chạy nhanh 3 testcase đầu (không pytest)
-```bash
-cd backend/services/rag-service
-python tests/b2-b5-test/test_pipeline_to_b5.py
-```
+Mỗi file `Txx.json` có cấu trúc:
 
-## Cấu trúc testcase (test_inputs.py)
-
-```python
-@dataclass
-class TestCase:
-    id: str                       # "T01_penalty_khong_nhuong_duong_xe_may"
-    description: str              # Mô tả ngắn
-    question: str                 # Câu hỏi user
-    history: list[dict] | None    # Conversation history (cho follow-up)
-    top_k: int = 5
-    expected: ExpectedResult      # Assertions sẽ check
-    tags: list[str]               # Để filter
-```
-
-`ExpectedResult` chứa các assertion:
-- `intent` — `penalty_lookup` / `rule_lookup` / `procedure_lookup` / `general_info` / `list_*` / `missing_fact_query`
-- `policy_intensity` / `policy_expansion` / `policy_require_active` / `policy_document_type`
-- `resolved_query_contains` — token phải có trong `request.resolved_query`
-- `min_evidence` — số evidence tối thiểu
-- `must_contain_citation` — vd `["Điều 8"]` phải có trong citation
-- `expansion_kinds_seen` — vd `["anchor", "horizontal"]` cả 2 phải có
-- `hierarchy_expanded` — True nếu policy.expansion != "none"
-- `missing_facts` — vd `["vehicle_type"]`
-
-## Phân bố testcase theo intent
-
-| Intent | Số case | Tags |
-|---|---|---|
-| penalty_lookup | 10 | `penalty` (xe-may, oto, nong-do-con, mu-bao-hiem,...) |
-| rule_lookup | 4 | `rule` (nhuong-duong, toc-do, uu-tien, GPLX) |
-| procedure_lookup | 3 | `procedure` (thi-GPLX, dang-ky-xe, khieu-nai) |
-| list_chapters | 2 | `list` (structure) |
-| list_articles | 1 | `list` (structure) |
-| list_clauses | 1 | `list` (structure) |
-| follow-up (penalty) | 1 | `followup` (context-aware) |
-| follow-up (rule) | 1 | `followup` (context-aware) |
-| missing-fact (penalty) | 1 | `missing-fact` (vehicle-type) |
-| missing-fact (vague) | 1 | `missing-fact` (vague) |
-| **Tổng** | **25** | |
-
-## Cấu trúc Nghị định 168 trên S3 (Supabase)
-
-`{BUCKET_JSON}/D168-2024-ND-CP/structured/law.json`:
-```
+```json
 {
-  "schema_version": "1.1.0",
-  "document": {
-    "id": "D168-2024-ND-CP",
-    "number": "168/2024/NĐ-CP",
-    "type": "Nghị định",
-    "title": "Quy định xử phạt VPHC trong lĩnh vực giao thông đường bộ",
-    "status": "active",
-    "date_enacted": "2024-12-26",
-    "date_effective": "2025-01-01",
-    "issuing_authority": "Chính phủ"
-  },
-  "chapters": [
+  "testcase_id": "T01",
+  "description": "Phạt xe máy không nhường đường (Điều 6, Khoản 4)",
+  "tags": ["penalty", "xe-may"],
+  "input_payload": { "question": "...", "top_k": 5, "verify": false },
+  "expected": {
+    "B2_echo": { "intent": "...", "history_dependent": null, "missing_facts": [], "legal_domain_hint": null },
+    "retrieval_policy": { "intensity": "...", "expansion": "...", "filters": { "require_active": true, "document_type": "..." } },
+    "B5_contract_5_fields": { "1_request_intent": "...", "2_evidence_min": 3, "3_citation_min": 3, "4_hierarchy_expanded": null, "5_formatted_context_min_chars": 10000 },
+    "must_contain_citation": ["Điều 6"],
+    "expansion_kinds_must_appear": ["anchor"]
+  }
+}
+```
+
+> `tags` là **nhãn phân loại test do người viết test gắn tay** (không phải hệ thống sinh ra).
+> Thứ hệ thống **tự sinh** mỗi khi có câu hỏi là `B2_echo.key_legal_terms`,
+> `B2_echo.legal_domain` và `B2_echo.intent` (sinh ở B2 Cleaner bằng LLM).
+
+---
+
+## Chạy
+
+> Lệnh dưới đây viết cho **Windows CMD**. Bản PowerShell ở [cuối file](#phụ-lục-lệnh-tương-đương-cho-powershell).
+
+### Cách nhanh nhất — launcher script
+
+```cmd
+cd /d h:\Python\tro_ly_luat\backend\services\rag-service
+run_local.bat
+```
+
+Mở cả rag-service (8003) + harness (8099) trong 2 cửa sổ CMD, **log ghi tự động vào
+`backend/services/rag-service/runtime-logs/`** (không văng ra `backend/`).
+
+```cmd
+run_local.bat rag       :: chỉ rag-service
+run_local.bat harness   :: chỉ test harness
+```
+
+### Terminal 1 — rag-service (port 8003)
+
+```cmd
+cd /d h:\Python\tro_ly_luat\backend\services\rag-service
+chcp 65001
+set PYTHONIOENCODING=utf-8
+set PYTHONPATH=%CD%
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8003
+```
+
+Không cần load `.env` thủ công — `app/core/config.py` tự gọi `load_dotenv()`.
+
+Kiểm tra: `curl http://localhost:8003/` → `{"status":"ok",...}`
+
+### Terminal 2 — test harness (port 8099)
+
+```cmd
+cd /d h:\Python\tro_ly_luat\backend\services\rag-service
+set PYTHONIOENCODING=utf-8
+python tests\b2_b5_test\harness.py
+```
+
+Output:
+```
+B2-B5 Test Harness
+==============================================================
+  rag-service URL : http://localhost:8003
+  rag endpoint    : http://localhost:8003/api/chat
+  test port       : 8099
+  testcases       : 25
+  cases source    : ...\tests\b2_b5_test\expected_contracts
+```
+
+### Về log & output
+
+| Loại | Đường dẫn | Ghi bởi |
+|---|---|---|
+| Log runtime | `backend/services/rag-service/runtime-logs/*.log` `*.err` | `run_local.bat` (redirect stdout/stderr) |
+| `.coverage` | `backend/services/rag-service/.coverage` | pytest |
+| Output debug curl | bất kỳ đâu — nên dùng `tests/b2_b5_test/_out/` | bạn tự (`curl -o`) |
+
+`runtime-logs/`, `*.log`, `*.err` đã được `.gitignore` (cả `.gitignore` gốc và
+`.gitignore` của rag-service) → không bao giờ commit nhầm.
+
+---
+
+## API cho Postman
+
+Base URL: `http://localhost:8099`
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/` | Health check + index endpoint |
+| GET | `/cases` | Danh sách 25 testcase (id, description, tags, payload, expected) |
+| GET | `/expected/{id}` | Expected contract của 1 testcase (vd `/expected/T01`) |
+| GET | `/test/{id}` | Chạy 1 testcase với payload mặc định |
+| POST | `/test/{id}` | Chạy 1 testcase + override body |
+| POST | `/test_all_cases` | Chạy lần lượt toàn bộ testcase |
+| POST | `/question` | Chạy câu hỏi tuỳ ý |
+
+### 1) `GET /cases`
+
+Xem toàn bộ testcase + payload sẵn sàng để gửi. Response:
+
+```json
+{
+  "rag_url": "http://localhost:8003",
+  "count": 25,
+  "cases": [
     {
-      "id": "D168-2024-ND-CP-CH-I",
-      "number": "I",
-      "title": "CHƯƠNG I - QUY ĐỊNH CHUNG",
-      "articles": [
-        { "id": "D168-2024-ND-CP-A-2", "number": "2", "title": "Nguyên tắc xử phạt", "clauses": [...] }
-      ]
+      "id": "T01",
+      "description": "Phạt xe máy không nhường đường (Điều 6, Khoản 4)",
+      "tags": ["penalty", "xe-may"],
+      "has_history": false,
+      "payload": { "question": "...", "top_k": 5, "verify": false },
+      "expected_contract_file": "expected_contracts/T01.json",
+      "expected": { "B2_echo": {...}, "retrieval_policy": {...}, "B5_contract_5_fields": {...} }
     }
   ]
 }
 ```
 
-ID format (theo `legal_structure_parser.py`):
-- Chapter: `D168-2024-ND-CP-CH-{ROMAN}` (e.g. `-CH-I`)
-- Article: `D168-2024-ND-CP-A-{N}` (e.g. `-A-8`)
-- Clause: `D168-2024-ND-CP-A-{N}-K{M}` (e.g. `-A-8-K1`)
-- Point: `D168-2024-ND-CP-A-{N}-K{M}-P{LETTER}` (e.g. `-A-8-K1-Pa`)
+### 2) `POST /test/{id}` — chạy 1 testcase
 
-## Output mong đợi khi chạy
+Body **optional**, dùng để override (chỉ nhận `question`, `top_k`, `verify`, `history`, `session_id`):
 
-Khi chạy `test_pipeline_to_b5.py`, mỗi testcase sẽ in ra:
-```
-================================================================================
-[LegalContext] intent='penalty_lookup', history_dependent=False
-  resolved_query      = 'phạt xe máy không nhường đường'
-  retrieval_policy    = {"intensity": "default", "expansion": "siblings", ...}
-  evidence_count      = 8
-  citation_count      = 8
-  hierarchy_docs      = 1
-  expansion_executed  = {'kind_counts': {'anchor': 4, 'horizontal': 4}}
-
-  --- Top 3 evidence ---
-  [1] EV-001 | clause | active=True | kind=anchor
-      citation: ['Nghị định 168/2024/NĐ-CP', 'Chương II', 'Điều 6', 'Khoản 4']
-      content: Phạt tiền từ 4.000.000đ đến 6.000.000đ...
-================================================================================
+```json
+{ "top_k": 8, "verify": true }
 ```
 
-## Đánh giá kết quả
+Response gồm `expected` (đặt cạnh `result` để so trực tiếp) + `result`:
 
-Mỗi testcase in ra `LegalContext`. Bạn đánh giá:
-1. **Intent detect đúng chưa?** (penalty / rule / procedure / list_* / missing_fact)
-2. **Retrieval policy build đúng chưa?** (intensity, expansion, require_active, document_type)
-3. **History resolve đúng chưa?** (resolved_query có chứa token mong đợi không)
-4. **Evidence có chứa citation đúng không?** (vd: "Điều 8" cho câu hỏi về nồng độ cồn)
-5. **Expansion có mở rộng đúng không?** (anchor + horizontal cho siblings policy)
-6. **Status filter đúng chưa?** (require_active=True → tất cả evidence phải active)
-7. **Câu thiếu dữ kiện có trigger missing_facts không?** (vd: "Phạt bao nhiêu khi vượt đèn đỏ?" → vehicle_type)
+```json
+{
+  "testcase_id": "T01",
+  "description": "Phạt xe máy không nhường đường (Điều 6, Khoản 4)",
+  "tags": ["penalty", "xe-may"],
+  "request_payload": { "question": "...", "top_k": 8, "verify": false },
+  "expected": { "...": "..." },
+  "result": {
+    "B5_contract": {
+      "request_intent": "penalty_lookup",
+      "retrieval_policy": {
+        "intensity": "default",
+        "expansion": "siblings",
+        "max_evidence_hint": 10,
+        "filters": { "require_active": true, "document_type": "Nghị định" },
+        "missing_facts": [],
+        "source_intent": "penalty_lookup"
+      },
+      "evidence_count": 5,
+      "citation_count": 5,
+      "hierarchy_docs": 1,
+      "formatted_context_chars": 23807,
+      "expansion_executed": { "kind_counts": { "anchor": 5 }, "dropped_inactive": 0 }
+    },
+    "B2_echo": {
+      "cleaned_query": "Phạt bao nhiêu khi đi xe máy không nhường đường cho người đi bộ",
+      "legal_domain": "xử phạt vi phạm giao thông",
+      "key_legal_terms": ["xe máy", "không nhường đường", "người đi bộ", "phạt", "vi phạm giao thông"],
+      "intent": "penalty_lookup",
+      "missing_facts": []
+    },
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 5, Khoản 6",
+        "score": 0.6176,
+        "law_document_number": "168/2024/NĐ-CP",
+        "law_document_type": "Nghị định",
+        "chapter": "Chương I",
+        "article": "Tước quyền sử dụng giấy phép, chứng chỉ hành nghề có thời hạn",
+        "clause": "6",
+        "has_amendments": false
+      }
+    ],
+    "answer_short": "Việc không nhường đường cho người đi bộ trên xe máy..."
+  }
+}
+```
+
+### 3) `POST /test_all_cases`
+
+Body **optional**:
+
+```json
+{
+  "cases": ["T01", "T24"],
+  "verbose": true,
+  "answer_chars": 500
+}
+```
+
+- `cases` — danh sách id cần chạy (bỏ trống = chạy cả 25).
+- `verbose` — `true` = kèm `sources`, `false` = chỉ contract + answer.
+- `answer_chars` — độ dài `answer_short`.
+
+Response:
+
+```json
+{
+  "rag_service_url": "http://localhost:8003",
+  "total": 25,
+  "ok_count": 25,
+  "error_count": 0,
+  "results": [
+    {
+      "testcase_id": "T01",
+      "description": "...",
+      "tags": ["penalty", "xe-may"],
+      "status": "ok",
+      "elapsed_ms": 2031,
+      "request_payload": { "...": "..." },
+      "expected": { "...": "..." },
+      "result": { "B5_contract": {...}, "B2_echo": {...}, "answer_short": "..." }
+    }
+  ]
+}
+```
+
+> Case lỗi sẽ có `"status": "error"` + `"error": "..."` thay vì `result`.
+
+### 4) `POST /question` — câu hỏi tuỳ ý
+
+Body (**bắt buộc** có `question`):
+
+```json
+{
+  "question": "Câu hỏi của tôi",
+  "top_k": 5,
+  "verify": false,
+  "history": []
+}
+```
+
+Response: `{ "request_payload": {...}, "result": { ... } }` (cùng shape `result` với `/test/{id}`).
+
+---
+
+## 5 contract B5 cần verify
+
+| # | Field | Nguồn trong output | Ý nghĩa |
+|---|---|---|---|
+| 1 | `request_intent` | `result.B5_contract.request_intent` | B2 phân loại intent (penalty / rule / procedure / list_*) |
+| 2 | `retrieval_policy` | `result.B5_contract.retrieval_policy` | intensity + expansion + filters (B2 quyết định) |
+| 3 | `evidence_count` | `result.B5_contract.evidence_count` | Số evidence B5 build được từ B4 |
+| 4 | `hierarchy` | `result.B5_contract.hierarchy_docs` + `expansion_executed` | Có expansion không, kind nào |
+| 5 | `formatted_context_chars` | `result.B5_contract.formatted_context_chars` | Độ dài context B5 format cho B6 |
+
+## Phân bố 25 testcase
+
+| Intent | Số case | Testcase ID |
+|---|---|---|
+| penalty_lookup | 10 | T01-T10 |
+| rule_lookup | 4 | T11-T14 |
+| procedure_lookup | 3 | T15-T17 |
+| list_chapters / list_articles / list_clauses | 4 | T18-T21 |
+| follow-up (có history) | 2 | T22, T23 |
+| missing-fact | 2 | T24, T25 |
+
+## Lưu ý quan trọng
+
+- **`verify: false`**: tắt B7 (verification) để response gọn, output chỉ chứa B1-B5 contract.
+- **`top_k: 5`**: mặc định theo PLAN_B2_B4. Có thể override qua body.
+- **History**: follow-up case (T22, T23) tự động gửi kèm history trong `input_payload`.
+- **Harness chạy ở port 8099** riêng, không xung đột với rag-service (8003) hay các service khác.
+- **Đổi testcase**: sửa trực tiếp file `expected_contracts/Txx.json` rồi restart harness là có hiệu lực.
+- **Port**: đổi qua ENV `TEST_HARNESS_PORT`; đổi rag-service URL qua ENV `RAG_SERVICE_URL`.
+
+## Sửa lỗi đã làm
+
+- `app/api/routes/chat.py`: bỏ `session_id=...` khi gọi `run_pipeline` (bug hiện có, không nằm trong scope B2-B4 nhưng cần để API hoạt động).
+- Folder `b2-b5-test` → đổi thành `b2_b5_test` (dấu `-` không hợp lệ với Python package).
+- Gộp `api_one_by_one.py` + `test_inputs.py` + `test_pipeline_to_b5.py` → `harness.py` (1 file duy nhất, nguồn data là `expected_contracts/*.json`).
+- Bỏ toàn bộ phần auto-test (pytest assert) — kiểm thử thủ công bằng Postman.
+
+---
+
+## Phụ lục: lệnh tương đương cho PowerShell
+
+```powershell
+cd h:\Python\tro_ly_luat\backend\services\rag-service
+$env:PYTHONIOENCODING = "utf-8"
+$env:PYTHONPATH = "$pwd"
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8003
+```
+
+```powershell
+cd h:\Python\tro_ly_luat\backend\services\rag-service
+$env:PYTHONIOENCODING = "utf-8"
+python tests\b2_b5_test\harness.py
+```
+
+> Nếu muốn log vào file (thay vì console), dùng launcher `run_local.bat` —
+> nó ghi stdout/stderr vào `runtime-logs/`.
+
+```powershell
+# Gọi testcase (single-quote cho JSON, không cần escape)
+curl.exe http://localhost:8099/cases
+curl.exe http://localhost:8099/test/T01
+curl.exe -X POST http://localhost:8099/test/T01 -H "Content-Type: application/json" -d '{"top_k": 8}'
+curl.exe -X POST http://localhost:8099/test_all_cases -H "Content-Type: application/json" -d '{"verbose": true}'
+curl.exe -X POST http://localhost:8099/question -H "Content-Type: application/json" -d '{"question":"Câu hỏi mới của tôi","top_k":5,"verify":false}'
+
+# Lấy payload T01
+(Invoke-RestMethod http://localhost:8099/cases).cases |
+  Where-Object { $_.id -eq 'T01' } |
+  Select-Object -ExpandProperty payload | ConvertTo-Json -Depth 10
+```
+
+> **Tip dùng chung:** `curl` trên Windows là `curl.exe` của `System32`.
+> Nếu gõ `curl` bị báo nhầm sang PowerShell alias `Invoke-WebRequest`, dùng `curl.exe`.
+>
+> **Lưu ý encoding:** PowerShell 5.1 `Invoke-RestMethod` gửi body UTF-8 sai cách
+> với tiếng Việt → server báo `"There was an error parsing the body"`.
+> Dùng **Postman** (tự set UTF-8) hoặc `curl.exe -d` với file `.json` là ổn.

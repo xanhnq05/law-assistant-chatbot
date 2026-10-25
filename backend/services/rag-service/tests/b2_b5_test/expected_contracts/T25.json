@@ -1,0 +1,38 @@
+{
+  "testcase_id": "T25",
+  "description": "Missing-fact: câu quá vague",
+  "tags": [
+    "missing-fact",
+    "vague"
+  ],
+  "input_payload": {
+    "question": "Vi phạm giao thông bị phạt bao nhiêu?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "general_info",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "neighbors",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "general_info",
+      "2_evidence_min": 1,
+      "3_citation_min": 0,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

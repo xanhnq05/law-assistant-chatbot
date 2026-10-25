@@ -151,6 +151,13 @@ def _run_pipeline_background(
         )
     except Exception as exc:
         log.exception("[bg] Parse pipeline failed for %s: %s", law_id, exc)
+        # Ghi traceback đầy đủ vào processing_logs để admin thấy trên UI
+        try:
+            from app.services.document_processing_service import _log_exception
+
+            _log_exception(doc_id, "pipeline", exc, prefix="Pipeline crashed: ")
+        except Exception:
+            log.exception("Failed to record pipeline traceback for %s", doc_id)
         # Mark FAILED so user thấy trong UI
         try:
             coll = get_documents_collection()
@@ -433,6 +440,9 @@ def get_processing_logs(doc_id: str) -> List[Dict[str, Any]]:
                 "status": row.get("status", ""),
                 "message": row.get("message", ""),
                 "timestamp": row.get("timestamp"),
+                # Chi tiết lỗi (nếu có) — admin mở rộng để xem stack trace
+                "error_type": row.get("error_type"),
+                "traceback": row.get("traceback"),
             }
         )
     return out
@@ -639,6 +649,12 @@ def trigger_reparse(doc_id: str) -> Tuple[ProcessingStatus, List[str]]:
         metadata = DocumentMetadata.model_validate(metadata_dict)
     except Exception as exc:
         log.error("Invalid stored metadata for %s: %s", doc_id, exc)
+        try:
+            from app.services.document_processing_service import _log_exception
+
+            _log_exception(doc_id, "reparse", exc, prefix="Invalid metadata: ")
+        except Exception:
+            log.exception("Failed to record metadata error for %s", doc_id)
         coll.update_one(
             {"doc_id": doc_id},
             {"$set": {"status": ProcessingStatus.FAILED.value, "updated_at": now}},
@@ -668,6 +684,13 @@ def trigger_reparse(doc_id: str) -> Tuple[ProcessingStatus, List[str]]:
         )
     except Exception as exc:
         log.exception("Re-parse failed for %s: %s", doc_id, exc)
+        # Ghi traceback vào processing_logs để admin thấy lỗi chi tiết
+        try:
+            from app.services.document_processing_service import _log_exception
+
+            _log_exception(doc_id, "reparse", exc, prefix="Re-parse failed: ")
+        except Exception:
+            log.exception("Failed to record reparse traceback for %s", doc_id)
         coll.update_one(
             {"doc_id": doc_id},
             {"$set": {"status": ProcessingStatus.FAILED.value, "updated_at": now}},

@@ -1,0 +1,38 @@
+{
+  "testcase_id": "T14",
+  "description": "Thời hạn GPLX hạng B1 (Điều 33)",
+  "tags": [
+    "rule",
+    "GPLX"
+  ],
+  "input_payload": {
+    "question": "Giấy phép lái xe hạng B1 có thời hạn bao lâu?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "rule_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "siblings",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "rule_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

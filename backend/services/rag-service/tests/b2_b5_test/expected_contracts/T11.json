@@ -1,0 +1,38 @@
+{
+  "testcase_id": "T11",
+  "description": "Quy tắc nhường đường tại ngã tư (Điều 6 + Luật 36)",
+  "tags": [
+    "rule",
+    "nhuong-duong"
+  ],
+  "input_payload": {
+    "question": "Quy tắc nhường đường tại ngã tư được quy định thế nào?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "rule_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "siblings",
+      "filters": {
+        "require_active": true,
+        "document_type": "Luật"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "rule_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "testcase_id": "T08",
+  "description": "Tước GPLX tối đa bao nhiêu tháng (Điều 33, 36)",
+  "tags": [
+    "penalty",
+    "GPLX",
+    "tuoc"
+  ],
+  "input_payload": {
+    "question": "Bị tước giấy phép lái xe tối đa bao nhiêu tháng?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "penalty_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "siblings",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "penalty_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [],
+    "expansion_kinds_must_appear": []
+  }
+}

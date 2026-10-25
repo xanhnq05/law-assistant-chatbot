@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -78,7 +79,7 @@ def _import_neo4j_safe(
         svc = Neo4jImportService()
     except Exception as exc:
         log.warning("Neo4j service unavailable: %s", exc)
-        _log_processing(doc_id, "neo4j_import", "skipped", f"Service unavailable: {exc}")
+        _log_exception(doc_id, "neo4j_import", exc, prefix="Service unavailable: ")
         return {"enabled": True, "imported": False, "error": str(exc)}
 
     try:
@@ -90,7 +91,7 @@ def _import_neo4j_safe(
         return {"enabled": True, "imported": True, "stats": stats}
     except Exception as exc:
         log.exception("Neo4j import failed: %s", exc)
-        _log_processing(doc_id, "neo4j_import", "error", f"Failed: {exc}")
+        _log_exception(doc_id, "neo4j_import", exc, prefix="Failed: ")
         return {"enabled": True, "imported": False, "error": str(exc)}
 
 
@@ -110,7 +111,7 @@ def _import_pinecone_safe(
         svc = PineconeImportService()
     except Exception as exc:
         log.warning("Pinecone service unavailable: %s", exc)
-        _log_processing(doc_id, "pinecone_import", "skipped", f"Service unavailable: {exc}")
+        _log_exception(doc_id, "pinecone_import", exc, prefix="Service unavailable: ")
         return {"enabled": True, "imported": False, "error": str(exc)}
 
     try:
@@ -125,7 +126,7 @@ def _import_pinecone_safe(
         return {"enabled": True, "imported": True, "vectors": n_vectors}
     except Exception as exc:
         log.exception("Pinecone import failed: %s", exc)
-        _log_processing(doc_id, "pinecone_import", "error", f"Failed: {exc}")
+        _log_exception(doc_id, "pinecone_import", exc, prefix="Failed: ")
         return {"enabled": True, "imported": False, "error": str(exc)}
 
 
@@ -145,6 +146,7 @@ def _import_neo4j_relationships_safe(
         svc = Neo4jImportService()
     except Exception as exc:
         log.warning("Neo4j service unavailable: %s", exc)
+        _log_exception(doc_id, "neo4j_rels_import", exc, prefix="Service unavailable: ")
         return {"enabled": True, "imported": False, "error": str(exc)}
 
     try:
@@ -155,7 +157,7 @@ def _import_neo4j_relationships_safe(
         return {"enabled": True, "imported": True, "edges": n_rels}
     except Exception as exc:
         log.exception("Neo4j relationships import failed: %s", exc)
-        _log_processing(doc_id, "neo4j_rels_import", "error", f"Failed: {exc}")
+        _log_exception(doc_id, "neo4j_rels_import", exc, prefix="Failed: ")
         return {"enabled": True, "imported": False, "error": str(exc)}
 def _load_schema(path: Path) -> Dict:
     if not path.exists():
@@ -226,21 +228,70 @@ def _detect_document_type(metadata: DocumentMetadata) -> str:
 # ============================================================
 # Logging helper (Mongo)
 # ============================================================
-def _log_processing(doc_id: str, stage: str, status: str, message: str) -> None:
-    """Append 1 entry to processing_logs collection."""
+def _log_processing(
+    doc_id: str,
+    stage: str,
+    status: str,
+    message: str,
+    *,
+    error_type: Optional[str] = None,
+    traceback_text: Optional[str] = None,
+) -> None:
+    """Append 1 entry to processing_logs collection.
+
+    Với status="error"/"warning": truyền thêm `error_type` + `traceback_text`
+    để admin thấy được nguyên nhân lỗi chi tiết (stack trace) ngay trên UI,
+    không chỉ 1 dòng message ngắn.
+    """
     from app.db import get_processing_logs_collection
 
-    coll = get_processing_logs_collection()
-    coll.insert_one(
-        {
-            "doc_id": doc_id,
-            "stage": stage,
-            "status": status,
-            "message": message,
-            "timestamp": datetime.now(timezone.utc),
-        }
-    )
+    entry: Dict[str, Any] = {
+        "doc_id": doc_id,
+        "stage": stage,
+        "status": status,
+        "message": message,
+        "timestamp": datetime.now(timezone.utc),
+    }
+    if error_type:
+        entry["error_type"] = error_type
+    if traceback_text:
+        entry["traceback"] = traceback_text
+
+    try:
+        get_processing_logs_collection().insert_one(entry)
+    except Exception:
+        # Ghi log lỗi vào DB không được phép làm sập pipeline.
+        log.exception("Failed to write processing log (%s/%s)", doc_id, stage)
+
     log.info("[%s] %s: %s — %s", doc_id, stage, status, message)
+
+
+def _log_exception(
+    doc_id: str,
+    stage: str,
+    exc: BaseException,
+    *,
+    prefix: str = "",
+) -> str:
+    """Ghi lỗi + FULL traceback vào processing_logs. Trả về message ngắn gọn.
+
+    Dùng thay cho `_log_processing(..., "error", f"...: {exc}")` ở mọi error path
+    → admin thấy được chính xác dòng code nào hỏng, không phải đoán mò.
+    """
+    exc_type = type(exc).__name__
+    msg = f"{prefix}{exc_type}: {exc}".strip()
+    tb = "".join(
+        traceback.format_exception(type(exc), exc, exc.__traceback__)
+    )
+    _log_processing(
+        doc_id,
+        stage,
+        "error",
+        msg,
+        error_type=exc_type,
+        traceback_text=tb,
+    )
+    return msg
 
 
 # ============================================================
@@ -296,9 +347,8 @@ def process_document_from_cloud(
     try:
         filenames = file_repo.list_originals(law_id)
     except Exception as exc:
-        msg = f"Failed to list original files: {exc}"
+        msg = _log_exception(doc_id, "list_originals", exc, prefix="Failed to list original files: ")
         log.exception(msg)
-        _log_processing(doc_id, "list_originals", "error", msg)
         _update_status(coll, doc_id, ProcessingStatus.FAILED)
         result["message"] = msg
         return result
@@ -322,9 +372,8 @@ def process_document_from_cloud(
     try:
         file_data_list = [(file_repo.download(law_id, fn), fn) for fn in filenames]
     except Exception as exc:
-        msg = f"Failed to download files from Cloud: {exc}"
+        msg = _log_exception(doc_id, "download", exc, prefix="Failed to download files from Cloud: ")
         log.exception(msg)
-        _log_processing(doc_id, "download", "error", msg)
         _update_status(coll, doc_id, ProcessingStatus.FAILED)
         result["message"] = msg
         return result
@@ -340,9 +389,8 @@ def process_document_from_cloud(
     try:
         paragraphs = extract_paragraphs_from_files(file_data_list)
     except Exception as exc:
-        msg = f"Paragraph extraction failed: {exc}"
+        msg = _log_exception(doc_id, "extract", exc, prefix="Paragraph extraction failed: ")
         log.exception(msg)
-        _log_processing(doc_id, "extract", "error", msg)
         _update_status(coll, doc_id, ProcessingStatus.FAILED)
         result["message"] = msg
         return result
@@ -364,9 +412,8 @@ def process_document_from_cloud(
             source_filenames=filenames,
         )
     except Exception as exc:
-        msg = f"Legal structure parser failed: {exc}"
+        msg = _log_exception(doc_id, "parse", exc, prefix="Legal structure parser failed: ")
         log.exception(msg)
-        _log_processing(doc_id, "parse", "error", msg)
         _update_status(coll, doc_id, ProcessingStatus.FAILED)
         result["message"] = msg
         return result
@@ -405,17 +452,17 @@ def process_document_from_cloud(
             doc_repo.save_law(law_id, doc_dict, snapshot=True)
         except Exception:
             log.exception("Failed to save invalid law.json for debug")
-        result["message"] = f"Validation failed: {exc}"
+        msg = _log_exception(doc_id, "validate", exc, prefix="Validation failed: ")
         _update_status(coll, doc_id, ProcessingStatus.FAILED)
+        result["message"] = msg
         return result
 
     # ---- 7) Save law.json lên Cloud (auto-snapshot) ----
     try:
         version_label = doc_repo.save_law(law_id, doc_dict, snapshot=True)
     except Exception as exc:
-        msg = f"Failed to upload law.json to Cloud: {exc}"
+        msg = _log_exception(doc_id, "save", exc, prefix="Failed to upload law.json to Cloud: ")
         log.exception(msg)
-        _log_processing(doc_id, "save", "error", msg)
         _update_status(coll, doc_id, ProcessingStatus.FAILED)
         result["message"] = msg
         return result
@@ -452,11 +499,11 @@ def process_document_from_cloud(
             try:
                 validate_relationship_json(rel_doc)
             except ValueError as vexc:
-                _log_processing(
+                _log_exception(
                     doc_id,
                     "amendment_detect",
-                    "warning",
-                    f"Validation warning: {vexc}",
+                    vexc,
+                    prefix="Validation warning: ",
                 )
 
             # Save + propagate to target docs
@@ -492,12 +539,7 @@ def process_document_from_cloud(
             )
         except Exception as exc:
             log.exception("Amendment detection failed for %s: %s", law_id, exc)
-            _log_processing(
-                doc_id,
-                "amendment_detect",
-                "error",
-                f"Detection failed: {exc}",
-            )
+            _log_exception(doc_id, "amendment_detect", exc, prefix="Detection failed: ")
 
     # ---- 7.5) Neo4j import ----
     neo4j_status = _import_neo4j_safe(doc_dict, law_id, doc_id)

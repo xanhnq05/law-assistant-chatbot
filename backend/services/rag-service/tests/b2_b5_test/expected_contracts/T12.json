@@ -1,0 +1,42 @@
+{
+  "testcase_id": "T12",
+  "description": "Tốc độ tối đa ô tô trong đô thị (Điều 7)",
+  "tags": [
+    "rule",
+    "toc-do"
+  ],
+  "input_payload": {
+    "question": "Tốc độ tối đa cho phép của ô tô trong khu vực đông dân cư là bao nhiêu km/h?",
+    "top_k": 5,
+    "verify": false
+  },
+  "expected": {
+    "B2_echo": {
+      "intent": "rule_lookup",
+      "history_dependent": null,
+      "missing_facts": [],
+      "legal_domain_hint": null
+    },
+    "retrieval_policy": {
+      "intensity": "default",
+      "expansion": "siblings",
+      "filters": {
+        "require_active": true,
+        "document_type": "Nghị định"
+      }
+    },
+    "B5_contract_5_fields": {
+      "1_request_intent": "rule_lookup",
+      "2_evidence_min": 3,
+      "3_citation_min": 3,
+      "4_hierarchy_expanded": null,
+      "5_formatted_context_min_chars": 0
+    },
+    "must_contain_citation": [
+      "Điều 7"
+    ],
+    "expansion_kinds_must_appear": [
+      "anchor"
+    ]
+  }
+}
