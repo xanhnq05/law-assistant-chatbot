@@ -12,6 +12,11 @@ class ChatMessage(BaseModel):
     role: str = Field(..., pattern="^(user|assistant|system)$")
     content: str
     sources: List[dict] = Field(default_factory=list)
+    # --- Metadata RAG ---
+    # B8: gợi ý câu hỏi tiếp theo (list {question, rationale, ...}).
+    followups: List[dict] = Field(default_factory=list)
+    # B7: kết quả symbolic verification ({status, confidence, issues, ...}).
+    verification: Optional[dict] = None
     created_at: Optional[datetime] = None
 
 

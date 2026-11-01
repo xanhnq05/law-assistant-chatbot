@@ -33,12 +33,14 @@ from app.rag.steps.context_builder import (
     build_context_for_llm,
     build_legal_context,
     build_sources_for_response,
+    build_sources_from_legal_context,
 )
 from app.rag.steps.embedding import step_embed_cleaned_query
 from app.rag.steps.followup_generator import step_generate_followups
 from app.rag.steps.generator import step_generate_answer
 from app.rag.steps.retrieval import step_retrieve_hybrid
 from app.rag.steps.verification import step_verify_answer
+from app.rag.prompts.summary import SUMMARY_SYSTEM_PROMPT
 
 
 # ============================================================
@@ -49,6 +51,53 @@ from app.rag.steps.verification import step_verify_answer
 B5_MAX_EVIDENCE = 10
 # TODAY_OVERRIDE + DEFAULT_RETRIEVAL_INTENSITY đã được expose trong app.core.config
 # (xem Plan §10 #7). Ở đây chỉ re-import để log.
+
+# ============================================================
+# MEMORY SUMMARY LLM WIRING (Bug 4)
+# ============================================================
+# Track instance đã nối LLM thay vì cờ bool. Nếu dùng cờ bool, khi
+# memory singleton bị shutdown + tạo lại (ví dụ restart trong test, hoặc
+# reload worker) thì LLM sẽ KHÔNG được nối lại → summary rơi về heuristic.
+_summary_llm_wired_for: set[int] = set()
+
+
+def _ensure_summary_llm(engine: RagEngine, memory) -> None:
+    """Nối LLM (Groq) cho Memory Manager's background summarizer.
+
+    BUG FIX (Bug 4): set_llm_for_summary() trước đây không được gọi ở đâu →
+    summary chỉ dùng heuristic fallback. Hàm này đảm bảo summarizer dùng
+    LLM thật để tạo tóm tắt chất lượng cao.
+
+    Provider contract: (transcript: str) -> summary: str
+    """
+    if memory is None:
+        return
+
+    # Idempotent theo instance (memory singleton có thể bị tạo lại).
+    mem_id = id(memory)
+    if mem_id in _summary_llm_wired_for:
+        return
+
+    llm = engine.get_llm()
+    if llm is None:
+        return
+
+    def _summarize(transcript: str) -> str:
+        """Gọi LLM để tóm tắt transcript hội thoại."""
+        from langchain_core.messages import HumanMessage, SystemMessage
+
+        resp = llm.invoke([
+            SystemMessage(content=SUMMARY_SYSTEM_PROMPT),
+            HumanMessage(content=transcript),
+        ])
+        return str(getattr(resp, "content", "") or "").strip()
+
+    try:
+        memory.set_llm_for_summary(_summarize)
+        _summary_llm_wired_for.add(mem_id)
+        log.info("[Memory] Summary LLM provider wired (Groq)")
+    except Exception as exc:
+        log.warning("[Memory] Không nối được LLM cho summarizer: %s", exc)
 
 
 @dataclass
@@ -109,24 +158,57 @@ def run_pipeline(
     # MEMORY: load history từ session_id (nếu có)
     # ============================================================
     memory = get_memory()
-    effective_session_id = session_id or "default"
+    # Session id thật do client truyền. Nếu không có → KHÔNG dùng session
+    # "default" dùng chung để load history (sẽ gây rò dữ liệu chéo giữa
+    # các user/guest không truyền session_id).
+    effective_session_id = session_id or ""
+    # ============================================================
+    # MEMORY: nối LLM cho auto-summarization (Bug 4)
+    # ============================================================
+    # BUG FIX: set_llm_for_summary() chưa bao giờ được gọi ở đâu →
+    # Memory Manager chỉ dùng heuristic fallback, và summary được tạo +
+    # persist vào MongoDB rồi bị bỏ qua. Gọi 1 lần (idempotent) để
+    # summarizer dùng LLM thật.
+    _ensure_summary_llm(engine, memory)
 
-    if not history and effective_session_id:
+    if not history and session_id:
         # Load history từ Memory Manager (ưu tiên hơn history truyền vào).
-        loaded_history = memory.get_history_for_query(effective_session_id)
+        loaded_history = memory.get_history_for_query(session_id)
         if loaded_history:
             history = loaded_history
             log.info(
                 "[B1] Loaded %d msgs from memory session=%s",
                 len(history),
-                effective_session_id,
+                session_id,
             )
 
     # ============================================================
     # B2 - CLEANER
     # ============================================================
-    log.info("[B2] Cleaning query ...")
-    state.cleaned = step_clean_query(engine.get_llm(), question)
+    log.info("[B2] Cleaning query (history=%d msgs) ...", len(history or []))
+    # BUG FIX: trước đây KHÔNG truyền `history` vào step_clean_query →
+    # _resolve_followup() không bao giờ chạy → câu follow-up chứa đại từ
+    # tham chiếu ("Còn ô tô thì sao?") không được resolve.
+    state.cleaned = step_clean_query(engine.get_llm(), question, history=history)
+
+    # Câu hỏi đã resolve (độc lập, không cần đọc history) dùng cho retrieval
+    # → B3 embed + B4 search trên câu đã làm rõ, chính xác hơn.
+    resolved_query = (
+        state.cleaned.get("resolved_query")
+        or state.cleaned.get("cleaned_query")
+        or question
+    )
+    if state.cleaned.get("history_dependent"):
+        log.info(
+            "[B2] Follow-up resolved: %r → %r",
+            question[:60],
+            resolved_query[:60],
+        )
+        # History đã được "nạp" vào câu hỏi → không cần gửi lại history cho B6
+        # (tránh LLM bị phân tán và đảm bảo B6 tập trung vào câu đã resolve).
+        b6_history = None
+    else:
+        b6_history = history
 
     # ============================================================
     # B3 - EMBEDDING
@@ -148,7 +230,7 @@ def run_pipeline(
         cleaned=state.cleaned,
         query_vector=state.query_vector,
         top_k=top_k,
-        query_text=question,  # cho reranker hook (P1)
+        query_text=resolved_query,  # câu đã resolve → reranker khớp context
     )
 
     # ============================================================
@@ -178,8 +260,10 @@ def run_pipeline(
     )
     # Back-compat: B6 cũ đọc context_text (string). alias từ formatted_context.
     state.context_text = state.legal_context.formatted_context
-    # Back-compat: API response vẫn trả sources[] (SourceItem model).
-    state.sources = build_sources_for_response(state.retrieved_blocks)
+    # sources[] phải cùng THỨ TỰ với chỉ số [N] mà B6 gắn vào context
+    # (theo legal_context.evidence) → nếu build từ retrieved_blocks thì
+    # citation chip ở frontend trỏ sai nguồn.
+    state.sources = build_sources_from_legal_context(state.legal_context)
 
     log.info(
         "[B5] LegalContext ready: %d evidence, %d citations, %d docs, ctx_chars=%d",
@@ -192,13 +276,15 @@ def run_pipeline(
     # ============================================================
     # B6 - LLM GENERATION (nhận legal_context để smart truncation)
     # ============================================================
-    log.info("[B6] Generating answer via Groq (history=%d msgs) ...", len(history or []))
+    log.info("[B6] Generating answer via Groq (history=%d msgs) ...", len(b6_history or []))
     state.answer = step_generate_answer(
         engine.get_llm(),
-        question,
+        # Dùng câu đã resolve (độc lập) để LLM không bị phân tán bởi đại từ.
+        resolved_query,
         state.context_text,
-        history=history,
+        history=b6_history,
         legal_context=state.legal_context,  # B5 LegalContext → smart truncation
+        context_summary=memory.get_context_summary(session_id) if session_id else "",
     )
 
     # ============================================================
@@ -244,20 +330,23 @@ def run_pipeline(
     # ============================================================
     # MEMORY: save exchange vào session (sau khi đã verify + follow-up)
     # ============================================================
-    try:
-        memory.add_exchange(
-            session_id=effective_session_id,
-            user_message=question,
-            assistant_message=state.answer,
-            verification_status=state.verification.status.value if state.verification else "unknown",
-            confidence=state.verification.confidence if state.verification else 0.0,
-            followups_count=len(state.followups),
-        )
-    except Exception as exc:
-        log.warning(
-            "[Memory] Failed to save exchange for session=%s: %s",
-            effective_session_id, exc,
-        )
+    # Chỉ lưu khi client cung cấp session_id thật — tránh ghi mọi request
+    # (guest + user khác) vào một session "default" dùng chung.
+    if session_id:
+        try:
+            memory.add_exchange(
+                session_id=session_id,
+                user_message=question,
+                assistant_message=state.answer,
+                verification_status=state.verification.status.value if state.verification else "unknown",
+                confidence=state.verification.confidence if state.verification else 0.0,
+                followups_count=len(state.followups),
+            )
+        except Exception as exc:
+            log.warning(
+                "[Memory] Failed to save exchange for session=%s: %s",
+                session_id, exc,
+            )
 
     # ============================================================
     # BUILD RESPONSE

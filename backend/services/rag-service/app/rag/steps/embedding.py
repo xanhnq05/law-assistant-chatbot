@@ -35,8 +35,17 @@ def step_embed_batch(engine, texts: list[str]) -> list[list[float]]:
 
 
 def step_embed_cleaned_query(engine, cleaned: dict[str, Any]) -> list[float]:
-    """Embed cleaned_query (kết hợp query + key_legal_terms để retrieval tốt hơn)."""
-    base = cleaned.get("cleaned_query") or cleaned.get("original") or ""
+    """Embed cleaned_query (kết hợp query + key_legal_terms để retrieval tốt hơn).
+
+    Ưu tiên `resolved_query` (câu đã resolve đại từ tham chiếu từ history)
+    vì nó độc lập → embed khớp context tốt hơn câu gốc chứa đại từ.
+    """
+    base = (
+        cleaned.get("resolved_query")
+        or cleaned.get("cleaned_query")
+        or cleaned.get("original")
+        or ""
+    )
     terms = cleaned.get("key_legal_terms") or []
     if terms:
         # Kết hợp query + top terms để vector có tín hiệu mạnh hơn

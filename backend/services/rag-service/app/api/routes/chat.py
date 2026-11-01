@@ -40,6 +40,17 @@ async def _startup() -> None:
         engine.init()
     except Exception as exc:
         log.exception("RAG engine init failed: %s", exc)
+        return
+
+    # Bug 4: nối LLM cho Memory Manager's background summarizer ngay lúc
+    # startup (thay vì chờ request đầu tiên) → summary dùng LLM thật.
+    try:
+        from app.rag.memory import get_memory
+        from app.rag.orchestrator import _ensure_summary_llm
+
+        _ensure_summary_llm(engine, get_memory())
+    except Exception as exc:
+        log.warning("Không nối được LLM cho Memory summarizer: %s", exc)
 
 
 @router.on_event("shutdown")

@@ -5,6 +5,10 @@ export interface Message {
   role: "user" | "assistant";
   content: string;
   sources?: SourceRef[];
+  /** B8 — gợi ý câu hỏi tiếp theo sinh từ RAG. */
+  followups?: FollowupRef[];
+  /** B7 — kết quả symbolic verification của RAG. */
+  verification?: VerificationRef;
   createdAt?: string;
 }
 
@@ -13,6 +17,28 @@ export interface SourceRef {
   url?: string;
   snippet?: string;
   score?: number;
+}
+
+export interface FollowupRef {
+  question: string;
+  rationale?: string;
+  related_article?: string;
+  confidence?: number;
+}
+
+export interface VerificationRef {
+  status: string;
+  confidence: number;
+  has_citation?: boolean;
+  citation_count?: number;
+  cites_valid_doc?: boolean;
+  context_grounded?: boolean;
+  issues?: string[];
+  llm_judge_used?: boolean;
+  llm_judge_reason?: string | null;
+  grounding_basis?: string;
+  grounded_reasons?: string[];
+  [key: string]: unknown;
 }
 
 export interface ChatSession {
@@ -25,6 +51,34 @@ export interface ChatSession {
 
 const MAX_GUEST_MESSAGES = 3;
 
+/**
+ * Guest session id cho RAG Memory Manager.
+ *
+ * PHẢI là id riêng cho từng browser, KHÔNG dùng chuỗi cố định ("guest")
+ * — nếu không, mọi khách trên server sẽ dùng chung 1 session trong
+ * Memory Manager → rò dữ liệu hội thoại giữa các người dùng khác nhau.
+ *
+ * Lưu trong sessionStorage (không persist qua tab mới) → đóng tab là hết,
+ * đúng như UX guest (không lưu lịch sử).
+ */
+const GUEST_SESSION_KEY = "guestRagSessionId";
+
+function getGuestRagSessionId(): string {
+  try {
+    const existing = sessionStorage.getItem(GUEST_SESSION_KEY);
+    if (existing) return existing;
+    const generated =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `guest-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    sessionStorage.setItem(GUEST_SESSION_KEY, generated);
+    return generated;
+  } catch {
+    // Trình duyệt chặn storage (private mode / SSR) → fallback in-memory.
+    return `guest-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
 interface ChatState {
   sessions: ChatSession[];
   activeSessionId: string | null;
@@ -33,7 +87,11 @@ interface ChatState {
 
   // Guest chat (chỉ tồn tại trong tab hiện tại, không persist, không lưu DB)
   addGuestUserMessage: (content: string) => Message;
-  addGuestAssistantMessage: (content: string, sources?: SourceRef[]) => void;
+  addGuestAssistantMessage: (
+    content: string,
+    sources?: SourceRef[],
+    extra?: { followups?: FollowupRef[]; verification?: VerificationRef }
+  ) => void;
   resetGuestChat: () => void;
 
   // Authenticated chat (persist + DB)
@@ -110,13 +168,19 @@ export const useChatStore = create<ChatState>()((set, get) => ({
     return userMsg;
   },
 
-  addGuestAssistantMessage(content: string, sources?: SourceRef[]) {
+  addGuestAssistantMessage(
+    content: string,
+    sources?: SourceRef[],
+    extra?: { followups?: FollowupRef[]; verification?: VerificationRef }
+  ) {
     const now = new Date().toISOString();
     const assistantMsg: Message = {
       id: `guest-${Date.now()}`,
       role: "assistant",
       content,
       sources,
+      followups: extra?.followups ?? [],
+      verification: extra?.verification,
       createdAt: now,
     };
 
@@ -222,4 +286,4 @@ export const useChatStore = create<ChatState>()((set, get) => ({
   },
 }));
 
-export { MAX_GUEST_MESSAGES };
+export { MAX_GUEST_MESSAGES, getGuestRagSessionId };

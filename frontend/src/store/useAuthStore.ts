@@ -20,6 +20,8 @@ interface AuthState {
   parseOAuthToken: (hash: string) => Promise<void>;
   signOut: () => Promise<void>;
   fetchMe: () => Promise<void>;
+  /** Xoá toàn bộ dấu vết đăng nhập khỏi client (token + user + persist store). */
+  clearAuth: () => void;
   setAccessToken: (token: string | null) => void;
   clearError: () => void;
 }
@@ -47,20 +49,12 @@ export const useAuthStore = create<AuthState>()(
         localStorage.setItem("accessToken", token);
 
         try {
+          // Interceptor tự refresh nếu gặp 401/403 → retry luôn ở đây.
           const user = await authService.getMe();
           set({ user, loading: false });
         } catch {
-          // Token có thể chưa kích hoạt được → thử refresh
-          try {
-            const refreshed = await authService.refreshToken();
-            localStorage.setItem("accessToken", refreshed.accessToken);
-            set({ accessToken: refreshed.accessToken, loading: false });
-            const user = await authService.getMe();
-            set({ user });
-          } catch {
-            set({ loading: false, accessToken: null });
-            localStorage.removeItem("accessToken");
-          }
+          // Token không dùng được (hết hạn + refresh fail) → về guest.
+          get().clearAuth();
         }
       },
 
@@ -70,38 +64,48 @@ export const useAuthStore = create<AuthState>()(
         } catch {
           // Bỏ qua lỗi từ server
         }
-        set({ accessToken: null, user: null, error: null });
-        localStorage.removeItem("accessToken");
+        get().clearAuth();
       },
 
       async fetchMe() {
         if (!get().accessToken) return;
         set({ loading: true, error: null });
         try {
+          // Interceptor của authApi đã tự xử lý 401/403: gọi /auth/refresh
+          // rồi retry request này. Nếu refresh fail, interceptor ném lỗi
+          // (status 401) và đã tự xoá dấu vết đăng nhập.
           const user = await authService.getMe();
           set({ user, loading: false });
         } catch (err) {
-          // 401/403 → thử refresh 1 lần
           const status = (err as { response?: { status?: number } })?.response?.status;
           if (status === 401 || status === 403) {
-            try {
-              const refreshed = await authService.refreshToken();
-              localStorage.setItem("accessToken", refreshed.accessToken);
-              set({ accessToken: refreshed.accessToken });
-              const user = await authService.getMe();
-              set({ user, loading: false });
-              return;
-            } catch {
-              // Refresh fail → về guest
-              localStorage.removeItem("accessToken");
-              localStorage.removeItem("user");
-              set({ accessToken: null, user: null, loading: false });
-              return;
-            }
+            // Refresh fail → về guest (xoá cả persist store để tránh
+            // rehydrate lại user cũ khi reload).
+            get().clearAuth();
+            return;
           }
           // Lỗi khác → nếu auth service down thì vẫn giữ token, có thể retry sau
           set({ loading: false });
         }
+      },
+
+      /**
+       * Xoá toàn bộ dấu vết đăng nhập khỏi client.
+       *
+       * PHẢI xoá cả 3 nơi, nếu không sẽ rơi vào vòng lặp reload:
+       *  1. state của zustand  → user=null ⇒ isAuthenticated=false
+       *  2. localStorage "accessToken" / "user"  → axios interceptor không gắn
+       *     token hỏng nữa
+       *  3. localStorage "auth-storage"  → persist middleware sẽ ghi lại
+       *     state mới; nếu bỏ qua bước này thì lần reload sau zustand
+       *     rehydrate lại user cũ ⇒ isAuthenticated=true ⇒ gọi API lại ⇒ 401 ⇒
+       *     reload ⇒ ... (vòng lặp vô hạn)
+       */
+      clearAuth() {
+        set({ accessToken: null, user: null, loading: false, error: null });
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("user");
+        localStorage.removeItem("auth-storage");
       },
 
       setAccessToken(token) {

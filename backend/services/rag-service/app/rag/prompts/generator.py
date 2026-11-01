@@ -28,9 +28,14 @@ QUY TẮC:
 7. Không bịa - chỉ dùng context được cung cấp.
 8. Nếu context không đủ: nói rõ giới hạn, đừng suy luận.
 9. Ngôn ngữ: tiếng Việt, thân thiện.
+10. QUAN TRỌNG — TRÍCH DẪN NỘI TUYẾN: mỗi đoạn context được cung cấp có
+    tiền tố dạng [1], [2], [3]... Ngay sau mỗi khẳng định pháp lý, hãy ghi
+    chỉ số của nguồn đó trong ngoặc vuông, ví dụ: "...bị phạt từ 18 triệu
+    đồng đến 20 triệu đồng [1]." Có thể ghi nhiều nguồn: "[1][2]".
+    CHỈ dùng số hiệu xuất hiện trong context, KHÔNG tự đánh số.
 
 Định dạng câu trả lời:
-  <Câu trả lời ngắn gọn>
+  <Câu trả lời ngắn gọn có chỉ số [N]>
 
   Trích dẫn:
   - <Loại văn bản> <Số hiệu>, Điều X, Khoản Y, Điểm Z: [nội dung]

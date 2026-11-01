@@ -86,6 +86,19 @@ class VerificationResult(BaseModel):
     issues: list[str] = Field(default_factory=list)
     llm_judge_used: bool = False
     llm_judge_reason: str | None = None
+    # --- Grounding basis (debug/observability cho frontend) ---
+    grounding_basis: str = Field(
+        default="rule",
+        description=(
+            "Cơ sở kết luận context_grounded: 'rule' (citation↔evidence mapping "
+            "+ content overlap), 'llm_judge_rescue' (rule chưa đủ nhưng LLM judge "
+            "xác nhận grounded), 'verbatim_signals' (match nguyên văn)."
+        ),
+    )
+    grounded_reasons: list[str] = Field(
+        default_factory=list,
+        description="Danh sách tín hiệu grounding đã dùng để kết luận (debug).",
+    )
 
 
 class ChatResponse(BaseModel):

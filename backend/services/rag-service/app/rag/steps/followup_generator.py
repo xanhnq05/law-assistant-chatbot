@@ -71,6 +71,11 @@ def _parse_followup_json(content: str) -> list[dict[str, Any]] | None:
       2. Markdown fence (```json ... ```)
       3. Strip trailing commas
       4. Embedded JSON object in text
+
+    Chấp nhận CẢ HAI shape:
+      - object: {"followups": [ {...}, ... ]}   (đúng format trong prompt)
+      - list:   [ {...}, ... ]                   (LLM hay trả về dạng này)
+    Nếu không parse được → None (B8 trả [] graceful).
     """
     if not content:
         return None
@@ -88,25 +93,40 @@ def _parse_followup_json(content: str) -> list[dict[str, Any]] | None:
     # Strip trailing commas trước } hoặc ]
     content = re.sub(r",\s*([}\]])", r"\1", content)
 
+    data: Any = None
     try:
         data = json.loads(content)
     except Exception:
-        # Embedded JSON object
+        # Embedded JSON object / array in text
         m = re.search(r"\{[\s\S]*?\}", content)
-        if not m:
-            return None
-        try:
-            data = json.loads(m.group(0))
-        except Exception:
-            return None
+        if m:
+            try:
+                data = json.loads(m.group(0))
+            except Exception:
+                data = None
+        if data is None:
+            m = re.search(r"\[[\s\S]*?\]", content)
+            if m:
+                try:
+                    data = json.loads(m.group(0))
+                except Exception:
+                    return None
 
-    # Validate shape
-    if not isinstance(data, dict):
-        return None
-    followups = data.get("followups")
-    if not isinstance(followups, list):
-        return None
-    return followups
+    # ── Shape: list trần ──────────────────────────────────────────────
+    if isinstance(data, list):
+        return [x for x in data if isinstance(x, dict)]
+
+    # ── Shape: object có key "followups" ──────────────────────────────
+    if isinstance(data, dict):
+        for key in ("followups", "follow_ups", "questions", "items"):
+            val = data.get(key)
+            if isinstance(val, list):
+                return [x for x in val if isinstance(x, dict)]
+        # Object đơn lẻ: {"question": ..., "rationale": ...}
+        if data.get("question"):
+            return [data]
+
+    return None
 
 
 # ============================================================

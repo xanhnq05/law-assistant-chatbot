@@ -9,12 +9,13 @@ export const useAuth = () => {
     user,
     loading,
     error,
-    signOut,
-    fetchMe,
-    parseOAuthToken,
-    setAccessToken,
-    clearError,
-  } = useAuthStore();
+  signOut,
+  fetchMe,
+  parseOAuthToken,
+  setAccessToken,
+  clearAuth,
+  clearError,
+} = useAuthStore();
 
   // Authenticated khi CẢ accessToken VÀ user đều có (persist từ localStorage).
   // accessToken dùng để gọi API (axios interceptor tự gắn vào header).
@@ -31,6 +32,7 @@ export const useAuth = () => {
     fetchMe,
     parseOAuthToken,
     setAccessToken,
+    clearAuth,
     clearError,
   };
 };

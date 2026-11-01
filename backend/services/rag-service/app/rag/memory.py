@@ -30,7 +30,9 @@ log = logging.getLogger("rag-service")
 MAX_MESSAGES_PER_SESSION = 20       # FIFO trim khi vượt
 MAX_HISTORY_FOR_QUERY = 6          # 3 cặp user/assistant cho multi-turn
 SESSION_IDLE_TTL_SECONDS = 2 * 3600 # 2 giờ
-SUMMARY_TRIGGER_MESSAGES = 10      # Khi >= 10 msg → trigger summary
+# Ngưỡng trigger auto-summarize — import từ app.core.config (single source of
+# truth) để tránh drift giữa config và runtime.
+from app.core.config import SUMMARY_TRIGGER_MESSAGES  # noqa: E402
 MAX_SESSIONS_IN_MEMORY = 500       # LRU cap
 
 SUMMARY_PROMPT_TEMPLATE = """Bạn là trợ lý pháp lý. Tóm tắt ngắn gọn (≤ 200 từ) cuộc hội thoại sau
@@ -85,6 +87,12 @@ class Session:
     created_at: float = field(default_factory=time.time)
     last_active: float = field(default_factory=time.time)
     needs_summary: bool = False
+    # Số message đã thêm kể từ lần summary CUỐI CÙNG.
+    # Đây là mốc dùng để quyết định có cần summarize lại hay không —
+    # tránh hiện tượng "needs_summary dính": FIFO trim giữ MAX_MESSAGES_PER_SESSION
+    # (20) msg trong khi threshold chỉ 8 → len(messages) luôn >= threshold →
+    # summarize lặp vô hạn mỗi lượt.
+    messages_since_summary: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def touch(self) -> None:
@@ -94,13 +102,31 @@ class Session:
         return (time.time() - self.last_active) > ttl_seconds
 
     def to_history(self, max_msgs: int = MAX_HISTORY_FOR_QUERY) -> list[dict[str, str]]:
-        """Trả về format {role, content} tương thích ChatRequest.history."""
+        """Trả về format {role, content} tương thích ChatRequest.history.
+
+        Chấp nhận cả `Message` object lẫn dict (raw) để tương thích với
+        dữ liệu deserialize từ MongoDB hoặc test fixture.
+        """
         recent = self.messages[-max_msgs:]
-        return [{"role": m.role, "content": m.content} for m in recent]
+        history: list[dict[str, str]] = []
+        for m in recent:
+            if isinstance(m, Message):
+                history.append({"role": m.role, "content": m.content})
+            elif isinstance(m, dict):
+                history.append(
+                    {
+                        "role": str(m.get("role", "")),
+                        "content": str(m.get("content", "")),
+                    }
+                )
+        return history
 
     def get_messages(self) -> list[dict[str, Any]]:
         """Trả về toàn bộ messages (raw, kèm ts/metadata). Cho internal/test."""
-        return [m.to_dict() for m in self.messages]
+        return [
+            m.to_dict() if isinstance(m, Message) else dict(m)
+            for m in self.messages
+        ]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -109,6 +135,8 @@ class Session:
             "summary": self.summary,
             "created_at": self.created_at,
             "last_active": self.last_active,
+            "messages_since_summary": self.messages_since_summary,
+            "needs_summary": self.needs_summary,
         }
 
 
@@ -191,6 +219,10 @@ class _MongoPersistence:
                 summary=str(doc.get("summary") or ""),
                 created_at=float(doc.get("created_at") or time.time()),
                 last_active=float(doc.get("updated_at") or time.time()),
+                # Khôi phục mốc đếm từ DB nếu có; nếu không thì coi như đã
+                # summarize (mốc = 0) để không re-summarize ngay sau restart.
+                messages_since_summary=int(doc.get("messages_since_summary") or 0),
+                needs_summary=bool(doc.get("needs_summary") or False),
             )
         except Exception as exc:
             log.warning("[Memory] Mongo load failed for %s: %s", session_id, exc)
@@ -210,6 +242,8 @@ class _MongoPersistence:
                             "summary": session.summary,
                             "created_at": session.created_at,
                             "updated_at": session.last_active,
+                            "messages_since_summary": session.messages_since_summary,
+                            "needs_summary": session.needs_summary,
                         }
                     },
                     upsert=True,
@@ -248,7 +282,16 @@ class _MongoPersistence:
                 return
             conv_coll.update_one(
                 {"conversation_id": session_id},
-                {"$set": {"summary": summary, "updated_at": time.time()}},
+                {
+                    "$set": {
+                        "summary": summary,
+                        "updated_at": time.time(),
+                        # Reset mốc đếm sau khi summarize (đồng bộ với
+                        # _do_summarize trong process) → không re-summarize lặp.
+                        "messages_since_summary": 0,
+                        "needs_summary": False,
+                    }
+                },
                 upsert=True,
             )
         except Exception as exc:
@@ -343,6 +386,8 @@ class _BackgroundSummarizer:
             return
         current.summary = summary
         current.needs_summary = False
+        # Reset mốc đếm → lượt message mới sẽ tích luỹ lại từ 0.
+        current.messages_since_summary = 0
         # Persist to MongoDB
         self._memory._mongo.save_summary(session.session_id, summary)
         log.info("[Memory] Summarized session=%s (len=%d)", session.session_id, len(summary))
@@ -442,10 +487,23 @@ class ConversationMemory:
 
     def stats(self) -> dict[str, Any]:
         with self._lock:
+            sessions = [
+                {
+                    "session_id": s.session_id,
+                    "message_count": len(s.messages),
+                    "messages_since_summary": s.messages_since_summary,
+                    "has_summary": bool(s.summary),
+                    "needs_summary": s.needs_summary,
+                    "last_active": s.last_active,
+                }
+                for s in self._sessions.values()
+            ]
             return {
+                "session_count": len(self._sessions),
                 "active_sessions": len(self._sessions),
                 "mongo_enabled": self._mongo.enabled,
                 "summarizer_queue_size": len(self._summarizer._queue),
+                "sessions": sessions,
             }
 
     def get_session_messages(self, session_id: str) -> list[dict[str, Any]]:
@@ -471,15 +529,23 @@ class ConversationMemory:
         )
         with self._lock:
             sess.messages.append(msg)
-            sess.needs_summary = len(sess.messages) >= SUMMARY_TRIGGER_MESSAGES
+            sess.messages_since_summary += 1
+            # Chỉ chuyển False→True mới enqueue. Nếu dùng len(messages) >=
+            # threshold thì sau FIFO trim (giữ 20 msg > threshold 8) cờ luôn
+            # True → summarize lặp vô hạn mỗi lượt.
+            should_summarize = (
+                sess.messages_since_summary >= SUMMARY_TRIGGER_MESSAGES
+                and not sess.needs_summary
+            )
+            sess.needs_summary = sess.messages_since_summary >= SUMMARY_TRIGGER_MESSAGES
             # FIFO trim
             if len(sess.messages) > MAX_MESSAGES_PER_SESSION:
                 sess.messages = sess.messages[-MAX_MESSAGES_PER_SESSION:]
             sess.touch()
             # Persist (best-effort)
             self._mongo.save_session(sess)
-        # Enqueue summarization nếu cần
-        if sess.needs_summary:
+        # Enqueue summarization CHỈ khi vừa chuyển False→True (1 lần/lượt).
+        if should_summarize:
             self._summarizer.enqueue(sess)
         return msg
 
@@ -503,24 +569,58 @@ class ConversationMemory:
     ) -> list[dict[str, str]]:
         sess = self.get(session_id)
         if sess is None:
+            # Session chưa có trong cache (ví dụ service vừa restart) → thử
+            # load từ MongoDB để không mất lịch sử multi-turn.
+            sess = self._load_from_mongo(session_id)
+        if sess is None:
             return []
         return sess.to_history(max_msgs)
 
     def get_context_summary(self, session_id: str) -> str:
         sess = self.get(session_id)
         if sess is None:
+            sess = self._load_from_mongo(session_id)
+        if sess is None:
             return ""
         return sess.summary
+
+    def _load_from_mongo(self, session_id: str) -> Session | None:
+        """Load session từ MongoDB (không ghi vào cache in-process).
+
+        Dùng khi session chưa có trong LRU cache — ví dụ sau khi service restart
+        hoặc khi request đến session do người dùng khác tạo trước đó.
+        """
+        if not session_id or not self._mongo.enabled:
+            return None
+        try:
+            loaded = self._mongo.load_session(session_id)
+        except Exception as exc:
+            log.warning("[Memory] Mongo fallback load failed for %s: %s", session_id, exc)
+            return None
+        if loaded is None:
+            return None
+        # Đưa vào cache in-process để các lượt sau không phải query Mongo lại.
+        with self._lock:
+            self._sessions[session_id] = loaded
+            self._sessions.move_to_end(session_id)
+        log.info("[Memory] Loaded session=%s from MongoDB", session_id)
+        return loaded
 
     # ── Summary management ─────────────────────────────────────────────
     def set_summary(self, session_id: str, summary: str) -> None:
         sess = self.get_or_create(session_id)
         sess.summary = str(summary)
-        self._mongo.save_summary(session_id, summary)
+        # Reset mốc đếm + cờ → không re-summarize ngay sau khi vừa summarize.
+        sess.messages_since_summary = 0
+        sess.needs_summary = False
+        self._mongo.save_summary(session_id, sess.summary)
 
     def needs_summary(self, session_id: str) -> bool:
         sess = self.get(session_id)
-        return sess.needs_summary if sess else False
+        if sess is None:
+            return False
+        # Tính lại từ mốc messages_since_summary (không phụ thuộc FIFO trim).
+        return sess.messages_since_summary >= SUMMARY_TRIGGER_MESSAGES
 
     def set_llm_for_summary(self, provider) -> None:
         """Inject LLM callable cho summarizer.

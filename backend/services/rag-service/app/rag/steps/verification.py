@@ -27,6 +27,117 @@ from app.core.models import VerificationResult, VerificationStatus
 from app.rag.prompts.verifier import SYSTEM_VERIFIER
 from app.rag.schemas.legal_context import LegalContext
 
+# ============================================================
+# GROUNDING THRESHOLDS
+# ============================================================
+# Ngưỡng token-overlap giữa câu trả lời và body của context block để coi là
+# "grounded".
+#   GROUNDED_OVERLAP_THRESHOLD (0.50): nội dung câu trả lời bám context rõ.
+#   GROUNDED_WEAK_OVERLAP_THRESHOLD (0.20): có overlap nhưng yếu → cần LLM judge
+#     xác nhận mới coi là grounded (tránh false positive khi LLM paraphrase
+#     dùng từ đồng nghĩa).
+GROUNDED_OVERLAP_THRESHOLD = 0.50
+GROUNDED_WEAK_OVERLAP_THRESHOLD = 0.20
+
+# Số token nội dung tối thiểu để đánh giá overlap. Dưới mức này câu trả lời
+# quá ngắn → không đủ căn cứ kết luận grounded (tránh false positive).
+MIN_GROUNDED_CONTENT_TOKENS = 3
+
+# Token cấu trúc trích dẫn — không mang nội dung pháp lý nên bị loại khỏi
+# phân số (denominator) khi tính overlap.
+_STRUCTURAL_TOKENS = {"dieu", "khoan", "diem", "chuong", "phu", "ban"}
+
+# Stop-word tiếng Việt thường gặp — không mang thông tin pháp lý nên bị loại
+# khi tính token overlap (nếu không, mọi câu trả lời đều "match" context).
+_VI_STOPWORDS = {
+    "va", "hoac", "la", "co", "khong", "cua", "cho", "voi", "tu", "trong",
+    "theo", "nay", "do", "mot", "nhung", "de", "ve", "khi", "thi", "duoc",
+    "bi", "da", "cac", "nhu", "nen", "vao", "ra", "boi", "vi", "ma",
+    "tai", "the", "o", "roi", "cai", "nhieu", "neu", "se", "cung", "het",
+    "lan", "cu", "dang", "truoc", "sau", "noi", "nua", "hon", "it",
+    "toi", "ban", "chung", "minh", "anh", "chi", "em", "a",
+    "nay", "trong", "ra", "vao", "thi", "do", "nen", "hay", "hoac",
+    "the", "nay", "roi", "ma", "thoi", "da", "duoc", "nen", "tieng",
+    "biet", "biet", "nua", "them", "nua", "cai", "gi", "nao", "nen",
+}
+
+
+def _strip_vi_diacritics(text: str) -> str:
+    """Bỏ dấu tiếng Việt (NFD + loại combining marks) + chuẩn hoá 'đ'→'d'.
+
+    Lưu ý: 'đ' (U+0111) là ký tự precomposed riêng, KHÔNG được NFD tách ra —
+    phải thay thế thủ công, nếu không token "đieu" sẽ không khớp "dieu" trong
+    _STRUCTURAL_TOKENS.
+    """
+    import unicodedata
+
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return plain.replace("đ", "d")
+
+
+def _normalize_vi_tokens(text: str) -> list[str]:
+    """Chuẩn hoá text thành list token tiếng Việt đã bỏ dấu + bỏ stop-word.
+
+    Dùng để so khớp nội dung giữa câu trả lời (LLM paraphrase) và context
+    gốc, thay cho việc bắt match verbatim (chỉ work với LLM copy/paste).
+    """
+    if not text:
+        return []
+    plain = _strip_vi_diacritics(text)
+    # Thay ký tự không phải chữ/số ASCII bằng space.
+    # (Sau khi bỏ dấu, "đ" đã thành "d"; các ký tự còn lại như "đ" trong
+    #  chuỗi đã bị loại, còn "₫"/"đồng" sẽ tách thành token hợp lệ.)
+    cleaned = "".join(ch if ch.isascii() and ch.isalnum() else " " for ch in plain)
+    return [t for t in cleaned.split() if t and t not in _VI_STOPWORDS and len(t) > 1]
+
+
+def _content_tokens(text: str) -> list[str]:
+    """Token mang NỘI DUNG pháp lý (loại token cấu trúc + số thuần)."""
+    return [
+        t
+        for t in _normalize_vi_tokens(text)
+        if t not in _STRUCTURAL_TOKENS and not t.isdigit()
+    ]
+
+
+def _content_overlap(
+    answer: str,
+    context_blocks: list[dict[str, Any]],
+) -> tuple[float, list[str]]:
+    """Tính tỉ lệ token nội dung overlap giữa answer và body của context blocks.
+
+    Returns:
+        (ratio, matched_terms)
+        - ratio: tỉ lệ token nội dung của answer xuất hiện trong context.
+          Nếu câu trả lời quá ngắn (< MIN_GROUNDED_CONTENT_TOKENS) hoặc không
+          có context → (0.0, []) (không đủ căn cứ kết luận grounded).
+        - matched_terms: danh sách token khớp (để debug/log).
+    """
+    ans_tokens = _content_tokens(answer)
+    if len(ans_tokens) < MIN_GROUNDED_CONTENT_TOKENS:
+        return 0.0, []
+
+    # Gom toàn bộ token của context (bỏ phần header: dòng đầu là tên văn bản)
+    ctx_tokens: set[str] = set()
+    for b in context_blocks:
+        ctx_text = str(b.get("context_block") or "")
+        ctx_text_lower = ctx_text.lower()
+        body_start = ctx_text_lower.find("\n")
+        body = ctx_text_lower[body_start:] if body_start > 0 else ctx_text_lower
+        ctx_tokens.update(_normalize_vi_tokens(body))
+        # Cũng thêm title/metadata để bắt match theo tiêu đề điều luật
+        art_title = str(b.get("article_title") or "")
+        if art_title:
+            ctx_tokens.update(_normalize_vi_tokens(art_title))
+
+    if not ctx_tokens:
+        return 0.0, []
+
+    matched = [t for t in ans_tokens if t in ctx_tokens]
+    ratio = len(matched) / len(ans_tokens)
+    return ratio, matched
+
 
 # ============================================================
 # P7: MULTI-PATTERN CITATION REGEX
@@ -234,6 +345,8 @@ def _rule_based_score(
     answer: str,
     context_blocks: list[dict[str, Any]],
     amendments_check: dict[str, Any] | None = None,
+    *,
+    allow_llm_rescue: bool = False,
 ) -> dict[str, Any]:
     """Chạy các rule symbolic để đánh giá answer.
 
@@ -242,10 +355,13 @@ def _rule_based_score(
       - citation_count: int
       - valid_citation_count: int (match với context)
       - cites_valid_doc: bool
-      - context_grounded: bool (approximation via content match)
+      - context_grounded: bool (citation↔evidence mapping + content overlap)
       - amendments_compliant: bool
       - score: float (0-1)
       - issues: list[str] (human-readable)
+      - citation_matched: bool
+      - overlap_ratio: float
+      - overlap_terms: list[str]
     """
     issues: list[str] = []
 
@@ -259,6 +375,10 @@ def _rule_based_score(
             "amendments_compliant": True,
             "score": 0.0,
             "issues": ["empty_answer"],
+            "grounded_reasons": [],
+            "citation_matched": False,
+            "overlap_ratio": 0.0,
+            "overlap_terms": [],
         }
 
     citations = _extract_citations(answer)
@@ -280,13 +400,63 @@ def _rule_based_score(
             )
 
     # P8: Enhanced context_grounded check
-    # Cần >= 2 tín hiệu: article_number + (article_title HOẶC content body)
-    # → tránh false positive chỉ vì "Điều 6" xuất hiện
+    #
+    # BUG FIX (context_grounded luôn False → B7 luôn FAIL → B8 không chạy):
+    # Logic cũ yêu cầu >=2 signal VERBATIM trên cùng 1 block:
+    #   1) "điều <N>" xuất hiện trong answer
+    #   2) article_title nguyên văn >=10 ký tự xuất hiện trong answer
+    #   3) 30 ký tự đầu body xuất hiện trong answer
+    # LLM paraphrase (viết lại câu) nên gần như chỉ match signal 1
+    # → signals=1 → context_grounded=False → status=FAIL ở 100% câu hỏi.
+    #
+    # Logic MỚI (theo đề xuất: dựa trên citation↔evidence mapping của B5):
+    #   A. Citation-match: answer trích dẫn đúng ít nhất 1 điều/khoản có trong
+    #      context → đã có căn cứ pháp lý (tín hiệu mạnh nhất).
+    #   B. Content-overlap: token overlap (không dừng từ, bỏ dấu, lowercase)
+    #      giữa answer và body của context >= ngưỡng → nội dung bám context.
+    #   C. Verbatim signals cũ vẫn được giữ như đường fallback (để không mất
+    #      các test contract cũ), nhưng KHÔNG còn là điều kiện bắt buộc.
     context_grounded = False
     answer_lower = answer.lower()
     grounded_reasons: list[str] = []
 
+    # --- (A) Citation-match: answer trích dẫn điều/khoản có trong context ---
+    citation_matched = False
+    if citations:
+        for c in citations:
+            if _context_has_citation(context_blocks, c):
+                citation_matched = True
+                grounded_reasons.append(
+                    f"citation_match:điều {c.get('article', '')}"
+                )
+                break
+
+    # --- (B) Content-overlap: token overlap giữa answer và body context ---
+    overlap_ratio, overlap_terms = _content_overlap(answer, context_blocks)
+    overlap_strong = overlap_ratio >= GROUNDED_OVERLAP_THRESHOLD
+    overlap_weak = (
+        GROUNDED_WEAK_OVERLAP_THRESHOLD
+        <= overlap_ratio
+        < GROUNDED_OVERLAP_THRESHOLD
+    )
+    if overlap_strong:
+        grounded_reasons.append(f"content_overlap:{overlap_ratio:.2f}")
+    elif overlap_weak:
+        grounded_reasons.append(f"content_overlap_weak:{overlap_ratio:.2f}")
+    elif overlap_terms:
+        grounded_reasons.append(f"content_overlap_low:{overlap_ratio:.2f}")
+
+    # Grounded = có căn cứ trích dẫn hợp lệ VÀ nội dung bám context.
+    # Yêu cầu CẢ HAI giúp tránh false positive:
+    #   - citation hợp lệ nhưng nội dung nói nội dung khác (hallucination)
+    #   - nội dung trùng context nhưng không trích dẫn (thiếu căn cứ)
+    # Overlap yếu → giao cho LLM judge quyết định (xem grounding rescue).
+    context_grounded = citation_matched and overlap_strong
+
+    # --- (C) Verbatim signals (fallback, giữ tương thích test cũ) ---
     for b in context_blocks:
+        if context_grounded:
+            break
         ctx_text = (b.get("context_block") or "").lower()
         if not ctx_text:
             continue
@@ -303,7 +473,7 @@ def _rule_based_score(
         art_title = str(b.get("article_title", "")).strip().lower()
         if art_title and len(art_title) >= 10 and art_title in answer_lower:
             signals += 1
-            grounded_reasons.append(f"article_title")
+            grounded_reasons.append("article_title")
 
         # Signal 3: Một đoạn text từ context xuất hiện trong answer
         # Check độ dài body (sau khi strip header) mới đúng
@@ -321,6 +491,7 @@ def _rule_based_score(
         # Điều này tránh false positive chỉ vì "Điều 6" xuất hiện
         if signals >= 2:
             context_grounded = True
+            grounded_reasons.append("verbatim_signals")
             break
 
     if not context_grounded and context_blocks:
@@ -365,6 +536,9 @@ def _rule_based_score(
         "score": round(score, 3),
         "issues": issues,
         "grounded_reasons": grounded_reasons,
+        "citation_matched": citation_matched,
+        "overlap_ratio": round(overlap_ratio, 3),
+        "overlap_terms": overlap_terms[:10],
     }
 
 
@@ -551,6 +725,7 @@ def step_verify_answer(
     llm_reason: str | None = None
     llm_conf = 0.0
     llm_issues: list[str] = []
+    judge: dict[str, Any] = {}
     if should_use_llm and verifier_llm is not None:
         judge = _llm_judge(verifier_llm, question, answer, context_blocks)
         llm_used = True
@@ -565,6 +740,41 @@ def step_verify_answer(
         final_score = round(0.6 * rule_score + 0.4 * llm_conf, 3)
     else:
         final_score = rule_score
+
+    # 4b) GROUNDING RESCUE bằng LLM judge
+    #
+    # BUG FIX: rule-based trước đây dùng verbatim match → context_grounded luôn
+    # False với LLM paraphrase → status=FAIL 100% → B8 không bao giờ chạy.
+    # Nay nếu rule chưa grounded NHƯNG có citation hợp lệ (tức đã có căn cứ
+    # pháp lý) và có overlap yếu, ta tin vào LLM judge: nếu judge xác nhận
+    # is_grounded → coi như grounded ("1 signal + LLM judge quyết định").
+    # Điều kiện overlap_weak: nếu KHÔNG có token nào chung với context thì
+    # đó là dấu hiệu hallucination → không cứu được, vẫn FAIL.
+    grounding_basis = "rule"
+    if (
+        not rule["context_grounded"]
+        and rule["citation_matched"]
+        and rule["overlap_ratio"] >= GROUNDED_WEAK_OVERLAP_THRESHOLD
+        and llm_used
+        and judge.get("is_grounded")
+    ):
+        rule["context_grounded"] = True
+        rule["score"] = round(rule["score"] + 0.30, 3)
+        rule_score = rule["score"]
+        if llm_used:
+            final_score = round(0.6 * rule_score + 0.4 * llm_conf, 3)
+        else:
+            final_score = rule_score
+        grounding_basis = "llm_judge_rescue"
+        rule["grounded_reasons"].append("llm_judge_rescue")
+        issues = [
+            i for i in issues
+            if "khớp rõ ràng với context" not in i
+        ]
+        log.info(
+            "[B7] Grounding rescue qua LLM judge (overlap=%.2f)",
+            rule["overlap_ratio"],
+        )
 
     # 5) Quyết định status với điều kiện chặt hơn
     # FAIL nếu: thiếu citation HOẶC citation invalid HOẶC không grounded
@@ -588,12 +798,15 @@ def step_verify_answer(
     status_message = _build_status_message(status, issues)
 
     log.info(
-        "[B7] verify → status=%s score=%.2f citations=%d/%d grounded=%s amend_ok=%s",
+        "[B7] verify → status=%s score=%.2f citations=%d/%d grounded=%s "
+        "basis=%s overlap=%.2f amend_ok=%s",
         status.value,
         final_score,
         rule["valid_citation_count"],
         rule["citation_count"],
         rule["context_grounded"],
+        grounding_basis,
+        rule["overlap_ratio"],
         rule["amendments_compliant"],
     )
 
@@ -607,6 +820,8 @@ def step_verify_answer(
         issues=issues,
         llm_judge_used=llm_used,
         llm_judge_reason=llm_reason,
+        grounding_basis=grounding_basis,
+        grounded_reasons=list(rule["grounded_reasons"]),
     )
 
 

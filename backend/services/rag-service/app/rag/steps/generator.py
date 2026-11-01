@@ -61,46 +61,52 @@ def _build_context_from_evidence(
 ) -> tuple[str, list[str]]:
     """
     Build context string từ evidence list, truncate theo evidence boundaries.
-    
+
+    Mỗi evidence được gắn header đánh số dạng `[N]` (N = 1-based, khớp với
+    thứ tự `sources[]` mà API trả về) → LLM có thể trích dẫn inline bằng
+    `[N]`, và frontend render được citation chip tương tác.
+
     Args:
         evidence: list of evidence dicts với field 'context_block'
         max_chars: soft limit cho context
-    
+
     Returns:
         (context_string, dropped_evidence_ids)
     """
     if not evidence:
         return "", []
-    
+
     blocks: list[str] = []
     dropped_ids: list[str] = []
     total_chars = 0
-    
-    for ev in evidence:
+
+    for idx, ev in enumerate(evidence, start=1):
         block_text = ev.get("context_block", "")
         ev_id = ev.get("evidence_id", "")
-        
+        # Header đánh số để LLM trích dẫn inline [N].
+        header = f"[{idx}]"
+
         # Nếu thêm block này vượt hard limit → drop
         if total_chars + len(block_text) > HARD_CONTEXT_LIMIT:
             if ev_id:
                 dropped_ids.append(ev_id)
             continue
-        
+
         # Nếu vượt soft limit → check xem có nên thêm không
         if total_chars + len(block_text) > max_chars:
             # Thêm header của evidence cuối cùng (ít nhất user biết còn có điều này)
             remaining_budget = max_chars - total_chars
             if remaining_budget > 100:  # Đủ chỗ cho header
-                truncated = block_text[:remaining_budget] + "\n[...còn tiếp...]"
+                truncated = f"{header} " + block_text[:remaining_budget] + "\n[...còn tiếp...]"
                 blocks.append(truncated)
                 total_chars += len(truncated)
             if ev_id:
                 dropped_ids.append(ev_id)
             continue
-        
-        blocks.append(block_text)
+
+        blocks.append(f"{header} {block_text}")
         total_chars += len(block_text)
-    
+
     # Join với separator
     context = "\n\n---\n\n".join(blocks) if blocks else ""
     return context, dropped_ids
@@ -197,6 +203,7 @@ def step_generate_answer(
     history: list[dict[str, str]] | None = None,
     *,
     legal_context: "LegalContext | None" = None,
+    context_summary: str = "",
 ) -> str:
     """
     B6: đưa context + history cho LLM (Groq) và lấy câu trả lời.
@@ -209,6 +216,8 @@ def step_generate_answer(
                        Dùng để duy trì multi-turn conversation mà không hết context.
         legal_context: B5 LegalContext (optional). Nếu có → dùng evidence[] để
                        truncate thông minh theo evidence boundaries thay vì char count.
+        context_summary: Tóm tắt hội thoại từ Memory Manager (B4 summary).
+                       Giúp LLM nắm bối cảnh đã hỏi trước đó → giảm lặp.
 
     Returns:
         Câu trả lời string từ LLM.
@@ -260,20 +269,27 @@ def step_generate_answer(
     # ── History building (P0: fix reordering bug) ───────────────────────
     history_text = _build_history_text(history)
 
+    # ── Context summary (từ Memory Manager) ──────────────────────────────
+    # Tóm tắt hội thoại đã có giúp LLM biết user đã hỏi gì trước đó →
+    # tránh lặp lại và giữ mạch hội thoại khi history đã bị FIFO trim.
+    summary_text = ""
+    if context_summary and context_summary.strip():
+        summary_text = (
+            "Tóm tắt các câu hỏi đã trao đổi trước đó trong cuộc hội thoại này:\n"
+            f"{context_summary.strip()[:800]}\n\n"
+        )
+
     # ── Build user prompt ───────────────────────────────────────────────
+    prompt_parts: list[str] = []
+    if summary_text:
+        prompt_parts.append(summary_text.rstrip())
     if history_text:
-        user_prompt = (
-            "Lịch sử hội thoại gần đây:\n"
-            f"{history_text}\n\n"
-            f"Câu hỏi hiện tại: {question}\n\n"
-            "Các điều luật liên quan:\n"
-            f"{context_text}"
+        prompt_parts.append(
+            "Lịch sử hội thoại gần đây:\n" f"{history_text}"
         )
-    else:
-        user_prompt = (
-            f"Câu hỏi: {question}\n\n"
-            f"Các điều luật liên quan:\n{context_text}"
-        )
+    prompt_parts.append(f"Câu hỏi hiện tại: {question}")
+    prompt_parts.append("Các điều luật liên quan:\n" f"{context_text}")
+    user_prompt = "\n\n".join(prompt_parts)
 
     # ── Call LLM with detailed error handling (P2) ─────────────────────
     start_time = time.monotonic()

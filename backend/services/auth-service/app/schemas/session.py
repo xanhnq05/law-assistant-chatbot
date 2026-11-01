@@ -73,9 +73,18 @@ class SessionPublic(BaseModel):
 
 
 class RefreshTokenRequest(BaseModel):
-    """Body của POST /auth/refresh."""
+    """Body của POST /auth/refresh.
 
-    refresh_token: str = Field(..., min_length=1)
+    `refresh_token` là OPTIONAL:
+    - Client trình duyệt: refresh token nằm trong cookie HttpOnly → gửi body `{}`
+      hoặc không gửi body, server đọc từ cookie.
+    - Client không dùng cookie (Postman, mobile...): gửi `refresh_token` trong body.
+
+    Trước đây field này là REQUIRED → axios `post(url, {})` của frontend nhận
+    422 thay vì 401, khiến luồng refresh luôn thất bại dù cookie còn hợp lệ.
+    """
+
+    refresh_token: Optional[str] = Field(default=None, min_length=1)
 
 
 class RefreshTokenResponse(BaseModel):

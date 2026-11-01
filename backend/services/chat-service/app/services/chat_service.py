@@ -170,13 +170,23 @@ def add_chat_message(
             log.warning("Auto-rename session thất bại: %s", exc)
 
     if role == "user" and generate_answer:
-        # Lấy session hiện tại để trích history gần đây cho RAG
+        # Lấy session hiện tại để trích history gần đây cho RAG.
+        # LƯU Ý: message user hiện tại đã được push vào repo ở trên → phải
+        # loại nó khỏi history, nếu không RAG sẽ nhận câu hỏi 2 lần
+        # (1 lần qua `question`, 1 lần qua `history`) → LLM bị phân tán và
+        # follow-up resolver nhìn thấy "câu hỏi hiện tại" như đã hỏi trước.
         session = get_chat(user_id=user_id, session_id=session_id)
-        history = _extract_history_for_rag(session)
+        current_message_id = msg.get("message_id") if isinstance(msg, dict) else None
+        history = _extract_history_for_rag(
+            session, exclude_message_id=current_message_id
+        )
 
-        # Gọi rag-service bằng HTTP, truyền thêm history
+        # Gọi rag-service bằng HTTP, truyền thêm history + session_id
         rag_result = _rag().ask_sync_safe(
-            content, top_k=top_k, history=history
+            content,
+            top_k=top_k,
+            history=history,
+            session_id=session_id,
         )
         assistant = repo_add_message(
             user_id=user_id,
@@ -184,6 +194,8 @@ def add_chat_message(
             role="assistant",
             content=rag_result.get("answer", ""),
             sources=rag_result.get("sources", []),
+            followups=rag_result.get("followups", []),
+            verification=rag_result.get("verification"),
         )
         if assistant is None:
             log.warning("Không thêm được assistant message")
@@ -197,15 +209,32 @@ def add_chat_message(
     return full_session
 
 
-def _extract_history_for_rag(session: Optional[Dict[str, Any]]) -> List[Dict[str, str]]:
-    """Trích lịch sử hội thoại gần đây (tối đa MAX_HISTORY_MSGS msg) cho RAG."""
+def _extract_history_for_rag(
+    session: Optional[Dict[str, Any]],
+    exclude_message_id: Optional[str] = None,
+) -> List[Dict[str, str]]:
+    """Trích lịch sử hội thoại gần đây (tối đa MAX_HISTORY_MSGS msg) cho RAG.
+
+    Args:
+        session:           session chat (dict) — có thể None.
+        exclude_message_id: id của message user hiện tại để loại khỏi history
+                            (tránh gửi trùng câu hỏi cho RAG).
+    """
     if not session:
         return []
     messages = session.get("messages", [])
     # Lấy tối đa MAX_HISTORY_MSGS tin nhắn cuối cùng (đã bao gồm msg vừa thêm)
     recent = messages[-MAX_HISTORY_MSGS:] if len(messages) > MAX_HISTORY_MSGS else messages
-    return [
-        {"role": m.get("role", "user"), "content": m.get("content", "")}
-        for m in recent
-        if m.get("role") in ("user", "assistant") and m.get("content")
-    ]
+
+    history: List[Dict[str, str]] = []
+    for m in recent:
+        if m.get("role") not in ("user", "assistant"):
+            continue
+        content = m.get("content") or ""
+        if not content:
+            continue
+        # Loại message user hiện tại (đã truyền riêng qua `question`).
+        if exclude_message_id and m.get("message_id") == exclude_message_id:
+            continue
+        history.append({"role": m.get("role"), "content": content})
+    return history

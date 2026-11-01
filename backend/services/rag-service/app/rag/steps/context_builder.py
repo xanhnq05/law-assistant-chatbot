@@ -133,6 +133,47 @@ def build_sources_for_response(blocks: list[dict[str, Any]]) -> list[dict[str, A
     return items
 
 
+def build_sources_from_legal_context(legal_context: LegalContext) -> list[dict[str, Any]]:
+    """
+    Build `sources[]` từ LegalContext.evidence — THỨ TỰ KHỚP 1-1 với
+    chỉ số `[N]` mà B6 gắn vào từng evidence trong context.
+
+    BUG FIX (minh bạch): trước đây `sources[]` được build từ
+    `retrieved_blocks` (dedup theo citation) trong khi `[N]` trong context
+    đánh số theo `legal_context.evidence` (dedup theo stable_id) → hai thứ
+    tự KHÁC NHAU → citation chip `[2]` ở frontend trỏ sang nguồn sai.
+
+    Cách sửa: sources lấy trực tiếp từ evidence, cùng thứ tự, cùng bộ
+    đánh số.
+    """
+    sources: list[dict[str, Any]] = []
+    for ev in legal_context.evidence:
+        meta = ev.metadata or {}
+        citation = (
+            meta.get("citation")
+            or meta.get("vector_id")
+            or ""
+        )
+        sources.append({
+            "citation": citation,
+            "score": round(float(ev.scores.final_score), 4),
+            "context_block": ev.context_block or "",
+            "law_document_type": meta.get("law_document_type", ""),
+            "law_document_number": meta.get("law_document_number", ""),
+            "law_title": meta.get("law_title", ""),
+            "law_date_enacted": meta.get("law_date_enacted", ""),
+            "law_date_effective": meta.get("law_date_effective", ""),
+            "law_issuing_authority": meta.get("law_issuing_authority", ""),
+            "chapter_number": meta.get("chapter_number", ""),
+            "chapter_title": meta.get("chapter_title", ""),
+            "article_number": meta.get("article_number", ""),
+            "article_title": meta.get("article_title", ""),
+            "clause_number": meta.get("clause_number", ""),
+            "related_amendments": ev.amendments or [],
+        })
+    return sources
+
+
 # ============================================================
 # NEW: BUILD LEGAL CONTEXT (B5 official contract, v2 — policy + history)
 # ============================================================

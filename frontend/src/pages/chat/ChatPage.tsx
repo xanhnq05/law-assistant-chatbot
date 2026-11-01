@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Scale,
   X,
@@ -10,13 +10,21 @@ import {
   Stamp,
   Send,
   Lock,
+  MessageCircleQuestion,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { useChatStore, MAX_GUEST_MESSAGES, type Message } from "@/store/useChatStore";
+import { useChatStore, MAX_GUEST_MESSAGES, getGuestRagSessionId, type Message, type FollowupRef, type VerificationRef } from "@/store/useChatStore";
 import { chatService, type ChatSessionResponse } from "@/services/chatService";
 import { authService } from "@/services/authService";
-import { ragAsk } from "@/services/ragService";
+import { ragAsk, type RagFollowup, type RagVerification } from "@/services/ragService";
 import { toast } from "sonner";
+import {
+  AnswerRenderer,
+  CitationPreviewPanel,
+  CitationProvider,
+  type CitationSource,
+} from "@/components/chat";
 
 const SUGGESTIONS = [
   "Mức phạt khi vượt đèn đỏ đối với xe máy hiện nay?",
@@ -49,7 +57,7 @@ function initialsOf(name?: string | null) {
  *  - AUTHENTICATED: dùng backend chat-service, có sidebar lịch sử chat, sources, v.v.
  */
 export default function ChatPage() {
-  const { user, isAuthenticated, signOut } = useAuth();
+  const { user, isAuthenticated, signOut, clearAuth } = useAuth();
 
   // Chat store
   const sessions = useChatStore((s) => s.sessions);
@@ -80,6 +88,34 @@ export default function ChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Ref tới clearAuth để handleAuthExpired có identity ổn định (useCallback
+  // với deps []). Nếu đưa clearAuth vào deps, mỗi lần store đổi identity →
+  // useEffect fetch lịch sử chạy lại → gọi API lặp lại.
+  const clearAuthRef = useRef(clearAuth);
+  useEffect(() => {
+    clearAuthRef.current = clearAuth;
+  }, [clearAuth]);
+
+  /**
+   * Xử lý khi API trả 401/403 (phiên hết hạn hoặc token không hợp lệ).
+   *
+   * QUAN TRỌNG — không được `window.location.reload()` ở đây:
+   * reload sẽ rehydrate lại zustand persist ("auth-storage"). Nếu persist vẫn
+   * còn `user` cũ thì `isAuthenticated` lại true → ChatPage gọi API lần nữa →
+   * 401 lần nữa → reload lần nữa ⇒ toast nhảy liên tục vô hạn.
+   *
+   * `clearAuth()` đã xoá cả state + localStorage + persist key, nên reload
+   * (nếu cần) sẽ vào thẳng chế độ guest.
+   *
+   * Dùng `useCallback` + `useRef` để hàm có identity ổn định: nếu không,
+   * useEffect bên dưới sẽ chạy lại mỗi lần render (dependency đổi) →
+   * gọi API lặp lại → vòng lặp.
+   */
+  const handleAuthExpired = useCallback(() => {
+    clearAuthRef.current();
+    toast.error("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
+  }, []);
+
   // ── Khi authenticated, fetch lịch sử chat từ backend ───────────────────
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -99,6 +135,8 @@ export default function ChatPage() {
               role: m.role,
               content: m.content,
               sources: m.sources,
+              followups: m.followups,
+              verification: m.verification,
               createdAt: m.createdAt,
             })),
           }))
@@ -109,11 +147,7 @@ export default function ChatPage() {
         // Nếu 401 → token chết, về guest
         const status = (err as { response?: { status?: number } })?.response?.status;
         if (status === 401 || status === 403) {
-          localStorage.removeItem("accessToken");
-          localStorage.removeItem("user");
-          toast.error("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");
-          // Reload page để useAuth reset về guest
-          setTimeout(() => window.location.reload(), 800);
+          handleAuthExpired();
           return;
         }
         // Lỗi khác (network, 500...) → cảnh báo nhẹ, vẫn dùng app được
@@ -126,7 +160,7 @@ export default function ChatPage() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, setSessions]);
+  }, [isAuthenticated, setSessions, handleAuthExpired]);
 
   // ── Auto-scroll xuống tin nhắn mới nhất ─────────────────────────────────
   useEffect(() => {
@@ -140,6 +174,21 @@ export default function ChatPage() {
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, [menuOpen]);
+
+  // ── ESC để đóng citation panel ─────────────────────────────────────────
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        // Tránh trigger trên dialog/textarea
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === "TEXTAREA" || tag === "INPUT") return;
+        // Dispatch event để CitationContext đóng panel
+        window.dispatchEvent(new CustomEvent("close-citation"));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // ── Handlers ────────────────────────────────────────────────────────────
   const handleGoogleLogin = () => {
@@ -189,10 +238,7 @@ export default function ChatPage() {
       console.error("handleNewChat:", err);
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 401 || status === 403) {
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("user");
-        toast.error("Phiên đăng nhập hết hạn.");
-        setTimeout(() => window.location.reload(), 800);
+        handleAuthExpired();
         return;
       }
       setBanner({ type: "error", text: "Không tạo được đoạn chat mới." });
@@ -233,8 +279,8 @@ const cleanupEmptySession = async (sessionId: string) => {
   };
 
   // ── Gửi tin nhắn ───────────────────────────────────────────────────────
-  const handleSend = async () => {
-    const content = input.trim();
+  /** Logic gửi dùng chung (composer + click gợi ý câu hỏi tiếp theo). */
+  const sendContent = async (content: string) => {
     if (!content || sending) return;
 
     setBanner(null);
@@ -249,12 +295,10 @@ const cleanupEmptySession = async (sessionId: string) => {
         return;
       }
 
-      // 1) Thêm user message vào store (persist localStorage)
-      addGuestUserMessage(content);
-      setInput("");
-      setSending(true);
-
-      // 2) Lấy history gần đây (tối đa 3 cặp) để gửi cho RAG
+      // 1) Lấy history TRƯỚC khi thêm message hiện tại vào store.
+      // Nếu lấy sau, câu hỏi hiện tại sẽ nằm trong `history` → RAG nhận
+      // câu hỏi 2 lần (qua `question` + qua `history`) → LLM bị phân tán
+      // và follow-up resolver tưởng câu này đã hỏi rồi.
       const guestSession = useChatStore.getState().sessions.find((s) => s.id === "guest");
       const recentMsgs = (guestSession?.messages ?? []).slice(-6); // max 6 msgs
       const history = recentMsgs.map((m) => ({
@@ -262,16 +306,27 @@ const cleanupEmptySession = async (sessionId: string) => {
         content: m.content,
       }));
 
+      // 2) Thêm user message vào store (persist localStorage)
+      addGuestUserMessage(content);
+      setInput("");
+      setSending(true);
+
       try {
         // 3) Gọi rag-service thật (browser → Vite proxy → rag-service:8003)
-        const ragResult = await ragAsk(content, history, 5);
+        // session_id riêng cho từng browser → RAG Memory Manager nhớ lịch
+        // sử multi-turn mà KHÔNG rò dữ liệu giữa các khách.
+        const ragResult = await ragAsk(content, history, 5, getGuestRagSessionId());
         addGuestAssistantMessage(
           ragResult.answer,
           ragResult.sources.map((s) => ({
             title: s.law_title || s.citation || "Nguồn",
             snippet: s.context_block,
             score: s.score,
-          }))
+          })),
+          {
+            followups: (ragResult.followups ?? []) as FollowupRef[],
+            verification: ragResult.verification as VerificationRef | undefined,
+          }
         );
       } catch (err) {
         console.error("RAG error:", err);
@@ -315,10 +370,7 @@ const cleanupEmptySession = async (sessionId: string) => {
         console.error("Lỗi tạo session mới:", err);
         const status = (err as { response?: { status?: number } })?.response?.status;
         if (status === 401 || status === 403) {
-          localStorage.removeItem("accessToken");
-          localStorage.removeItem("user");
-          toast.error("Phiên đăng nhập hết hạn.");
-          setTimeout(() => window.location.reload(), 800);
+          handleAuthExpired();
           return;
         }
         setBanner({ type: "error", text: "Không tạo được phiên chat mới." });
@@ -344,6 +396,8 @@ const cleanupEmptySession = async (sessionId: string) => {
         role: m.role,
         content: m.content,
         sources: m.sources,
+        followups: m.followups,
+        verification: m.verification,
         createdAt: m.createdAt,
       }));
       const currentSessions = useChatStore.getState().sessions;
@@ -383,11 +437,8 @@ const cleanupEmptySession = async (sessionId: string) => {
       console.error("sendMessage error:", err);
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 401 || status === 403) {
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("user");
-        toast.error("Phiên đăng nhập hết hạn.");
+        handleAuthExpired();
         setSending(false);
-        setTimeout(() => window.location.reload(), 800);
         return;
       }
       setBanner({ type: "error", text: "Gửi tin nhắn thất bại. Vui lòng thử lại." });
@@ -403,6 +454,12 @@ const cleanupEmptySession = async (sessionId: string) => {
     }
   };
 
+  const handleSend = async () => {
+    const content = input.trim();
+    if (!content || sending) return;
+    await sendContent(content);
+  };
+
   const handleSuggestionClick = (text: string) => {
     if (sending) return;
     setInput(text);
@@ -411,13 +468,27 @@ const cleanupEmptySession = async (sessionId: string) => {
     }, 0);
   };
 
+  /**
+   * Click vào 1 gợi ý câu hỏi tiếp theo (B8) → điền vào ô nhập và gửi
+   * ngay để người dùng không phải gõ lại.
+   */
+  const handleFollowupClick = (question: string) => {
+    if (sending) return;
+    if (!question || !question.trim()) return;
+    setInput(question.trim());
+    // Gửi ngay (state đã được set ở trên nhưng handleSend đọc `input` cũ,
+    // nên gọi trực tiếp qua helper với nội dung).
+    void sendContent(question.trim());
+  };
+
   // ── Render helpers ────────────────────────────────────────────────────
   const inputDisabled = sending || (!isAuthenticated && !canSendGuest);
   const firstName = (user?.name || "bạn").split(" ").pop() || "bạn";
 
   // ── JSX ────────────────────────────────────────────────────────────────
   return (
-    <div className="app-shell">
+    <CitationProvider>
+      <div className="app-shell">
       {/* ── Sidebar ─────────────────────────────────────────────────── */}
       {isAuthenticated && (
         <aside className={`sidebar ${sidebarOpen ? "" : "closed"}`} id="sidebar">
@@ -627,7 +698,12 @@ const cleanupEmptySession = async (sessionId: string) => {
           ) : (
             <div className="chat-thread">
               {activeSession.messages.map((m) => (
-                <ChatBubble key={m.id} message={m} />
+                <ChatBubble
+                  key={m.id}
+                  message={m}
+                  onFollowupClick={handleFollowupClick}
+                  sending={sending}
+                />
               ))}
               {sending && (
                 <div className="message-row assistant">
@@ -691,12 +767,81 @@ const cleanupEmptySession = async (sessionId: string) => {
           </div>
         </div>
       </div>
+
+      {/* ── Citation Preview Panel (slide-in từ bên phải) ─────────────── */}
+      <CitationPreviewPanel />
     </div>
+    </CitationProvider>
   );
 }
 
 // ── Chat bubble component ─────────────────────────────────────────────────
-function ChatBubble({ message }: { message: Message }) {
+/**
+ * Convert sources từ backend (RagSource / SourceRef) thành CitationSource chuẩn.
+ * Index được gán 1-based để khớp với [1], [2]... trong answer text.
+ */
+function toCitationSources(sources: RagSource[] | SourceRef[] | undefined): CitationSource[] {
+  if (!Array.isArray(sources)) return [];
+  return sources.map((s, i) => {
+    const obj = s as Record<string, unknown>;
+    return {
+      index: i + 1,
+      citation: (obj.citation as string) || (obj.title as string) || "",
+      context_block: (obj.context_block as string) || (obj.snippet as string) || "",
+      law_title: obj.law_title as string | undefined,
+      law_document_type: obj.law_document_type as string | undefined,
+      law_document_number: obj.law_document_number as string | undefined,
+      law_date_enacted: obj.law_date_enacted as string | undefined,
+      law_date_effective: obj.law_date_effective as string | undefined,
+      law_issuing_authority: obj.law_issuing_authority as string | undefined,
+      chapter_number: obj.chapter_number as string | undefined,
+      chapter_title: obj.chapter_title as string | undefined,
+      article_number: obj.article_number as string | undefined,
+      article_title: obj.article_title as string | undefined,
+      clause_number: obj.clause_number as string | undefined,
+      score: typeof obj.score === "number" ? (obj.score as number) : undefined,
+      related_amendments: obj.related_amendments as
+        | Array<Record<string, string>>
+        | undefined,
+    } as CitationSource;
+  });
+}
+
+/** Local minimal type cho source map (RagSource / SourceRef đều dùng chung shape) */
+interface RagSource {
+  citation?: string;
+  context_block?: string;
+  law_title?: string;
+  law_document_type?: string;
+  law_document_number?: string;
+  law_date_enacted?: string;
+  law_date_effective?: string;
+  law_issuing_authority?: string;
+  chapter_number?: string;
+  chapter_title?: string;
+  article_number?: string;
+  article_title?: string;
+  clause_number?: string;
+  score?: number;
+  related_amendments?: Array<Record<string, string>>;
+  [key: string]: unknown;
+}
+interface SourceRef {
+  title?: string;
+  url?: string;
+  snippet?: string;
+  score?: number;
+}
+
+function ChatBubble({
+  message,
+  onFollowupClick,
+  sending,
+}: {
+  message: Message;
+  onFollowupClick?: (question: string) => void;
+  sending?: boolean;
+}) {
   if (message.role === "user") {
     return (
       <div className="message-row user">
@@ -706,43 +851,138 @@ function ChatBubble({ message }: { message: Message }) {
       </div>
     );
   }
-  const sources = Array.isArray(message.sources) ? message.sources : [];
+  const rawSources = Array.isArray(message.sources) ? message.sources : [];
+  const sources = toCitationSources(rawSources);
+  const followups: RagFollowup[] = Array.isArray(message.followups)
+    ? (message.followups as RagFollowup[])
+    : [];
+  const verification = message.verification as RagVerification | undefined;
   return (
     <div className="message-row assistant">
       <div className="stamp-avatar">
         <Stamp width={14} height={14} />
       </div>
       <div className="message-col">
-        <div className="bubble assistant">{message.content}</div>
+        {/* ── Answer text với inline citation chips [1], [2]... ──────────── */}
+        <div className="bubble assistant">
+          <AnswerRenderer text={message.content} sources={sources} />
+        </div>
+
+        {/* ── B7: badge trạng thái kiểm chứng ───────────────────────────── */}
+        {verification && <VerificationBadge verification={verification} />}
+
+        {/* ── Footer: tóm tắt số nguồn + danh sách citations (compact) ───── */}
         {sources.length > 0 && (
-          <details className="sources-card">
-            <summary>{sources.length} nguồn tham khảo</summary>
-            <ul>
+          <div className="sources-strip" aria-label="Danh sách trích dẫn">
+            <div className="sources-strip-header">
+              <span className="sources-strip-icon">📚</span>
+              <span className="sources-strip-count">
+                {sources.length} nguồn trích dẫn
+              </span>
+            </div>
+            <div className="sources-strip-list">
               {sources.map((s, i) => {
                 const title =
-                  (s as { law_title?: string }).law_title ||
-                  (s as { law_document_type?: string }).law_document_type ||
-                  (s as { citation?: string }).citation ||
-                  (s as { title?: string }).title ||
-                  (s as { url?: string }).url ||
+                  s.law_title ||
+                  s.law_document_type ||
+                  s.citation ||
                   "Nguồn";
-                const score =
-                  typeof (s as { score?: number }).score === "number" ? (
-                    <span className="source-score">
-                      {((s as { score: number }).score).toFixed(2)}
-                    </span>
-                  ) : null;
                 return (
-                  <li key={i}>
-                    {title}
-                    {score}
-                  </li>
+                  <button
+                    key={i}
+                    type="button"
+                    className="source-pill"
+                    onClick={() => {
+                      // Click vào pill cũng mở preview (giống chip [N] trong text)
+                      const ev = new CustomEvent("open-citation", {
+                        detail: s,
+                      });
+                      window.dispatchEvent(ev);
+                    }}
+                    title={title}
+                  >
+                    <span className="source-pill-num">[{s.index}]</span>
+                    <span className="source-pill-text">{title}</span>
+                  </button>
                 );
               })}
-            </ul>
-          </details>
+            </div>
+          </div>
+        )}
+
+        {/* ── B8: gợi ý câu hỏi tiếp theo (click để hỏi luôn) ──────────── */}
+        {followups.length > 0 && (
+          <div className="followup-block" aria-label="Gợi ý câu hỏi tiếp theo">
+            <div className="followup-header">
+              <MessageCircleQuestion width={13} height={13} />
+              <span>Câu hỏi tiếp theo gợi ý</span>
+            </div>
+            <div className="followup-list">
+              {followups.map((f, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="followup-chip"
+                  disabled={sending}
+                  onClick={() => onFollowupClick?.(f.question)}
+                  title={f.rationale || "Hỏi tiếp câu này"}
+                >
+                  <MessageCircleQuestion
+                    className="followup-chip-icon"
+                    width={13}
+                    height={13}
+                  />
+                  <span className="followup-chip-text">
+                    <span className="followup-chip-question">{f.question}</span>
+                    {(f.related_article || f.rationale) && (
+                      <span className="followup-chip-meta">
+                        {f.related_article ? `${f.related_article} · ` : ""}
+                        {f.rationale}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+/** B7 — badge hiển thị trạng thái kiểm chứng của câu trả lời. */
+function VerificationBadge({
+  verification,
+}: {
+  verification: RagVerification;
+}) {
+  const status = String(verification?.status ?? "").toLowerCase();
+  const cls =
+    status === "pass" ? "pass" : status === "warn" ? "warn" : "fail";
+  const label =
+    status === "pass"
+      ? "Đã kiểm chứng"
+      : status === "warn"
+        ? "Kiểm chứng: cảnh báo"
+        : "Chưa kiểm chứng được";
+  const conf =
+    typeof verification?.confidence === "number"
+      ? ` · ${Math.round(verification.confidence * 100)}%`
+      : "";
+  const issues = Array.isArray(verification?.issues)
+    ? verification.issues.join(", ")
+    : "";
+  const title = issues ? `${label}${conf}\n${issues}` : `${label}${conf}`;
+
+  return (
+    <span className={`verify-badge ${cls}`} title={title}>
+      <ShieldCheck width={12} height={12} />
+      <span className="verify-badge-dot" />
+      <span>
+        {label}
+        {conf}
+      </span>
+    </span>
   );
 }

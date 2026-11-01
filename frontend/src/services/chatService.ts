@@ -23,7 +23,33 @@ export interface ChatMessageResponse {
   role: "user" | "assistant";
   content: string;
   sources?: SourceResponse[];
+  /** B8 — gợi ý câu hỏi tiếp theo. */
+  followups?: FollowupResponse[];
+  /** B7 — kết quả verification. */
+  verification?: VerificationResponse;
   createdAt: string;
+}
+
+export interface FollowupResponse {
+  question: string;
+  rationale?: string;
+  related_article?: string;
+  confidence?: number;
+}
+
+export interface VerificationResponse {
+  status: string;
+  confidence: number;
+  has_citation?: boolean;
+  citation_count?: number;
+  cites_valid_doc?: boolean;
+  context_grounded?: boolean;
+  issues?: string[];
+  llm_judge_used?: boolean;
+  llm_judge_reason?: string | null;
+  grounding_basis?: string;
+  grounded_reasons?: string[];
+  [key: string]: unknown;
 }
 
 export interface SourceResponse {
@@ -51,6 +77,8 @@ function mapMessage(m: any): ChatMessageResponse {
     role: m.role,
     content: m.content,
     sources: m.sources,
+    followups: Array.isArray(m.followups) ? m.followups : [],
+    verification: m.verification ?? undefined,
     createdAt: m.created_at ?? m.createdAt ?? new Date().toISOString(),
   };
 }

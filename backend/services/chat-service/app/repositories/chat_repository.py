@@ -206,6 +206,8 @@ def add_message(
     role: str,
     content: str,
     sources: Optional[List[dict]] = None,
+    followups: Optional[List[dict]] = None,
+    verification: Optional[dict] = None,
 ) -> Optional[Dict[str, Any]]:
     """Push message vào session và trả về message vừa tạo."""
     if not session_id or not content:
@@ -223,6 +225,12 @@ def add_message(
         "sources": sources or [],
         "created_at": datetime.now(timezone.utc),
     }
+    # Lưu thêm metadata RAG (B7 verification / B8 follow-ups) để frontend
+    # render được trạng thái kiểm chứng + gợi ý câu hỏi tiếp theo.
+    if followups is not None:
+        message["followups"] = followups
+    if verification is not None:
+        message["verification"] = verification
     now = datetime.now(timezone.utc)
     # MongoDB không cho dùng positional projection ($) + return_document='after'
     # → update trước rồi fetch lại session để lấy message cuối.

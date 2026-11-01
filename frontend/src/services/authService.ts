@@ -52,9 +52,14 @@ export const authService = {
     return data;
   },
 
-  /** Gọi refresh endpoint (cookie tự gửi) để lấy access token mới */
+  /**
+   * Gọi refresh endpoint (cookie HttpOnly tự gửi) để lấy access token mới.
+   *
+   * KHÔNG gửi body `{}`: backend nhận `refresh_token` optional nên gửi body
+   * rỗng sẽ bị Pydantic reject với 422 thay vì đọc cookie.
+   */
   async refreshToken(): Promise<RefreshResponse> {
-    const { data } = await authApi.post<RefreshResponse>(API.refresh);
+    const { data } = await authApi.post<RefreshResponse>(API.refresh, null);
     return data;
   },
 

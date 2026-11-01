@@ -10,14 +10,24 @@ Cung cấp cả 2 API:
 
 history là list {role, content} của các message gần đây (tối đa 6 msg).
 rag-service sẽ dùng để duy trì multi-turn conversation.
+
+QUAN TRỌNG (integration fix):
+- Luôn gửi `session_id` xuống rag-service → Memory Manager load/save
+  đúng session thật (trước đây RAG luôn dùng session "default" chung).
+- Bật `verify=True` + `generate_followups=True` để B7/B8 thực sự chạy.
+- Trả về `verification` và `followups` (trước đây bị drop → frontend
+  không bao giờ thấy 2 phần này).
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
 from app.core.config import RAG_SERVICE_URL, RAG_TIMEOUT_SECONDS, log
+
+# Số cặp user/assistant cuối gửi cho RAG (tối đa 6 msg).
+MAX_HISTORY_MSGS = 6
 
 
 class RagClient:
@@ -28,19 +38,70 @@ class RagClient:
         self.timeout = timeout or RAG_TIMEOUT_SECONDS
 
     # ------------------------------------------------------------
+    # PAYLOAD
+    # ------------------------------------------------------------
+    def _build_payload(
+        self,
+        question: str,
+        top_k: int = 5,
+        history: Optional[List[dict[str, str]]] = None,
+        session_id: Optional[str] = None,
+        verify: bool = True,
+        generate_followups: bool = True,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "question": question,
+            "top_k": top_k,
+            # B7 (verification) và B8 (follow-up) phải bật thì web mới
+            # hiển thị được trạng thái kiểm chứng + gợi ý câu hỏi tiếp.
+            "verify": verify,
+            "generate_followups": generate_followups,
+        }
+        if session_id:
+            payload["session_id"] = session_id
+        if history:
+            # Giới hạn 3 cặp cuối (6 msg) — tránh hết context LLM
+            payload["history"] = history[-MAX_HISTORY_MSGS:]
+        return payload
+
+    @staticmethod
+    def _normalize(data: Dict[str, Any]) -> Dict[str, Any]:
+        """Chuẩn hóa response của rag-service (giữ verification/followups)."""
+        verification = data.get("verification")
+        if verification is not None and not isinstance(verification, dict):
+            verification = getattr(verification, "model_dump", dict)()
+        followups = data.get("followups") or []
+        if not isinstance(followups, list):
+            followups = []
+        return {
+            "answer": data.get("answer", ""),
+            "sources": data.get("sources", []) or [],
+            "verification": verification,
+            "followups": followups,
+            "debug": data.get("debug", {}) or {},
+        }
+
+    # ------------------------------------------------------------
     # SYNC
     # ------------------------------------------------------------
     def ask_sync(
         self,
         question: str,
         top_k: int = 5,
-        history: Optional[list[dict[str, str]]] = None,
+        history: Optional[List[dict[str, str]]] = None,
+        session_id: Optional[str] = None,
+        verify: bool = True,
+        generate_followups: bool = True,
     ) -> Dict[str, Any]:
         url = f"{self.base_url}/api/chat"
-        payload: dict[str, Any] = {"question": question, "top_k": top_k}
-        if history:
-            # Giới hạn 3 cặp cuối (6 msg) — tránh hết context LLM
-            payload["history"] = history[-6:]
+        payload = self._build_payload(
+            question,
+            top_k=top_k,
+            history=history,
+            session_id=session_id,
+            verify=verify,
+            generate_followups=generate_followups,
+        )
         try:
             with httpx.Client(timeout=self.timeout) as client:
                 resp = client.post(url, json=payload)
@@ -50,20 +111,26 @@ class RagClient:
             log.warning("rag-service không khả dụng (%s) — trả fallback.", exc)
             return self._fallback(str(exc))
 
-        return {
-            "answer": data.get("answer", ""),
-            "sources": data.get("sources", []),
-            "debug": data.get("debug", {}),
-        }
+        return self._normalize(data)
 
     # Alias để giữ tương thích tên hàm cũ.
     def ask_sync_safe(
         self,
         question: str,
         top_k: int = 5,
-        history: Optional[list[dict[str, str]]] = None,
+        history: Optional[List[dict[str, str]]] = None,
+        session_id: Optional[str] = None,
+        verify: bool = True,
+        generate_followups: bool = True,
     ) -> Dict[str, Any]:
-        return self.ask_sync(question, top_k=top_k, history=history)
+        return self.ask_sync(
+            question,
+            top_k=top_k,
+            history=history,
+            session_id=session_id,
+            verify=verify,
+            generate_followups=generate_followups,
+        )
 
     # ------------------------------------------------------------
     # ASYNC
@@ -72,12 +139,20 @@ class RagClient:
         self,
         question: str,
         top_k: int = 5,
-        history: Optional[list[dict[str, str]]] = None,
+        history: Optional[List[dict[str, str]]] = None,
+        session_id: Optional[str] = None,
+        verify: bool = True,
+        generate_followups: bool = True,
     ) -> Dict[str, Any]:
         url = f"{self.base_url}/api/chat"
-        payload: dict[str, Any] = {"question": question, "top_k": top_k}
-        if history:
-            payload["history"] = history[-6:]
+        payload = self._build_payload(
+            question,
+            top_k=top_k,
+            history=history,
+            session_id=session_id,
+            verify=verify,
+            generate_followups=generate_followups,
+        )
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 resp = await client.post(url, json=payload)
@@ -87,11 +162,7 @@ class RagClient:
             log.warning("rag-service không khả dụng (%s) — trả fallback.", exc)
             return self._fallback(str(exc))
 
-        return {
-            "answer": data.get("answer", ""),
-            "sources": data.get("sources", []),
-            "debug": data.get("debug", {}),
-        }
+        return self._normalize(data)
 
     # ------------------------------------------------------------
     # FALLBACK
@@ -105,6 +176,8 @@ class RagClient:
                 f"(Lý do: {reason})"
             ),
             "sources": [],
+            "verification": None,
+            "followups": [],
             "debug": {"rag_unavailable": True},
         }
 

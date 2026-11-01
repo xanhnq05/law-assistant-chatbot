@@ -138,7 +138,9 @@ MONGODB_URI = os.getenv("MONGODB_URI", "").strip() or None
 MONGODB_DB_NAME = os.getenv("MONGODB_DB_NAME", "rag_memory")
 
 # Background summarization trigger (số message tối thiểu trước khi auto-summarize).
-SUMMARY_TRIGGER_MESSAGES = int(os.getenv("SUMMARY_TRIGGER_MESSAGES", "10"))
+# Đây là SINGLE SOURCE OF TRUTH — app/rag/memory.py import từ đây (không tự
+# định nghĩa lại) để tránh drift giữa config và runtime.
+SUMMARY_TRIGGER_MESSAGES = int(os.getenv("SUMMARY_TRIGGER_MESSAGES", "8"))
 
 
 # ============================================================
