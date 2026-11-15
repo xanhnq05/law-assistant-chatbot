@@ -11,6 +11,15 @@ from typing import Any
 
 
 # ============================================================
+# LIMITS
+# ============================================================
+# Cap độ dài `article_text` in ra context (chỉ dùng cho block cấp Điều).
+# Một Điều trong Nghị định 168/2024 có thể dài 5-15k ký tự ⇒ nếu không cap,
+# context B5 phình lên hàng chục nghìn ký tự và LLM bị loãng.
+MAX_ARTICLE_TEXT_CHARS = 4000
+
+
+# ============================================================
 # NEO4J CONTEXT QUERY (B4 - Hybrid Retrieval)
 # ============================================================
 # Trả về document-level + chapter + article + clause + relationships.
@@ -66,11 +75,28 @@ RETURN d.id                 AS document_id,
 NEO4J_CONTEXT_BATCH_QUERY = """
 UNWIND $matches AS m
 MATCH (d:Document {id: m.document_id})
-OPTIONAL MATCH (c:Chapter {id: m.chapter_id})-[:HAS_ARTICLE]->(a:Article {id: m.article_id})
+MATCH (a:Article {id: m.article_id})
+OPTIONAL MATCH (c:Chapter)-[:HAS_ARTICLE]->(a)
 OPTIONAL MATCH (a)-[:HAS_CLAUSE]->(k:Clause {id: m.clause_id})
+CALL {
+    WITH a
+    OPTIONAL MATCH (a)-[:HAS_CLAUSE]->(ac:Clause)-[:HAS_POINT]->(pt:Point)
+    WITH ac, pt ORDER BY ac.number, pt.number
+    RETURN collect(CASE WHEN pt IS NULL THEN null ELSE {
+        clause: ac.number, number: pt.number, text: pt.text
+    } END) AS article_points
+}
+CALL {
+    WITH k
+    OPTIONAL MATCH (k)-[:HAS_POINT]->(cp:Point)
+    WITH cp ORDER BY cp.number
+    RETURN collect(CASE WHEN cp IS NULL THEN null ELSE {
+        number: cp.number, text: cp.text
+    } END) AS clause_points
+}
 OPTIONAL MATCH (a)-[am:AMENDS|REPLACES|REPEALS|ADDS]->(related)
 OPTIONAL MATCH (a)-[am2:AMENDED_BY|REPLACED_BY|REPEALED_BY|ADDED_IN]->(related2)
-WITH m, d, c, a, k,
+WITH m, d, c, a, k, clause_points, article_points,
      collect(DISTINCT {
          type: type(am),
          target_id: related.id,
@@ -104,6 +130,8 @@ RETURN m.vector_id          AS vector_id,
        k.id                AS clause_id,
        k.number            AS clause_number,
        k.text              AS clause_text,
+       clause_points       AS clause_points,
+       article_points      AS article_points,
        fwd                 AS forward_amendments,
        bwd                 AS backward_amendments
 """
@@ -171,10 +199,40 @@ def build_llm_context(ctx: dict[str, Any]) -> str:
         parts.append(f"  Chương {ctx['chapter_number']}: {ctx.get('chapter_title') or ''}")
     if ctx.get("article_number"):
         parts.append(f"  Điều {ctx['article_number']}: {ctx.get('article_title') or ''}")
-        if ctx.get("article_text"):
-            parts.append(f"    Nội dung: {ctx['article_text']}")
+        # `article_text` là TOÀN BỘ nội dung Điều (gồm mọi Khoản + Điểm).
+        # Chỉ in khi block KHÔNG gắn với 1 Khoản cụ thể — nếu đã có Khoản thì
+        # article_text là dữ liệu lặp lại ⇒ phình context gấp nhiều lần mà
+        # không thêm thông tin cho LLM.
+        if ctx.get("article_text") and not ctx.get("clause_number"):
+            article_text = str(ctx["article_text"])
+            if len(article_text) > MAX_ARTICLE_TEXT_CHARS:
+                article_text = (
+                    article_text[:MAX_ARTICLE_TEXT_CHARS].rstrip()
+                    + f"\n    [... (còn {len(ctx['article_text']) - MAX_ARTICLE_TEXT_CHARS} ký tự)]"
+                )
+            parts.append(f"    Nội dung: {article_text}")
     if ctx.get("clause_number"):
         parts.append(f"    Khoản {ctx['clause_number']}: {ctx.get('clause_text') or ''}")
+
+    # --- Điểm (Point) ---
+    # Điểm là nơi chứa MÔ TẢ HÀNH VI VI PHẠM cụ thể (mức phạt nằm ở Khoản,
+    # hành vi nằm ở Điểm). Không có Điểm → LLM không biết hành vi cụ thể
+    # nào bị phạt → trả lời sai hoặc thiếu.
+    # Chỉ in Điểm của đúng Khoản đang match; nếu match ở cấp Điều thì in
+    # Điểm của tất cả Khoản trong Điều (đã gộp theo Khoản trong query).
+    clause_points = [p for p in (ctx.get("clause_points") or []) if p]
+    if clause_points:
+        parts.append(f"    Các điểm của Khoản {ctx.get('clause_number')}:")
+        for p in clause_points:
+            parts.append(f"      {p.get('number')}) {p.get('text') or ''}")
+    else:
+        article_points = [p for p in (ctx.get("article_points") or []) if p]
+        if article_points and not ctx.get("clause_number"):
+            parts.append("    Các điểm:")
+            for p in article_points:
+                parts.append(
+                    f"      Khoản {p.get('clause')}, điểm {p.get('number')}: {p.get('text') or ''}"
+                )
 
     # Phần relationships (B5 - Context Builder sẽ dùng để highlight quan hệ)
     amendments = (ctx.get("forward_amendments") or []) + (ctx.get("backward_amendments") or [])

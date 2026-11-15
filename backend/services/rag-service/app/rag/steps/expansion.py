@@ -29,16 +29,27 @@ ExpansionKind = Literal["anchor", "horizontal", "up", "down", "neighbor"]
 # CYPHER HELPERS
 # ============================================================
 
-# Lấy tất cả Clause cùng Article (HORIZONTAL siblings)
+# Lấy tất cả Clause cùng Article (HORIZONTAL siblings) + Điểm của mỗi Khoản
 CYPHER_SIBLINGS_CLAUSES = """
 MATCH (a:Article {id: $article_id})
 OPTIONAL MATCH (a)-[:HAS_CLAUSE]->(k:Clause)
+CALL {
+    WITH k
+    OPTIONAL MATCH (k)-[:HAS_POINT]->(p:Point)
+    WITH p ORDER BY p.number
+    RETURN collect(CASE WHEN p IS NULL THEN null ELSE {number: p.number, text: p.text} END)
+           AS clause_points
+}
+OPTIONAL MATCH (d:Document {id: a.document_id})
 RETURN a.id AS article_id,
        a.number AS article_number,
        a.title AS article_title,
+       d.type AS document_type,
+       d.number AS document_number,
        k.id AS clause_id,
        k.number AS clause_number,
-       k.text AS clause_text
+       k.text AS clause_text,
+       clause_points AS clause_points
 """
 
 # Lấy toàn bộ Article con của Chapter (DOWN 1 cấp từ Chapter)
@@ -172,6 +183,21 @@ def check_document_status(
 # ============================================================
 # EXPANSION ENGINE
 # ============================================================
+def _format_points(points: list[dict[str, Any]] | None, *, with_clause: bool) -> str:
+    """Format list Điểm (Point) thành text cho context_block."""
+    lines: list[str] = []
+    for p in points or []:
+        if not p:
+            continue
+        num = p.get("number") or ""
+        txt = p.get("text") or ""
+        if with_clause and p.get("clause"):
+            lines.append(f"      Khoản {p['clause']}, điểm {num}: {txt}")
+        else:
+            lines.append(f"      {num}) {txt}")
+    return "\n".join(lines)
+
+
 def _build_block_from_clause_row(
     row: dict[str, Any], anchor_vector_id: str, document_id: str
 ) -> dict[str, Any] | None:
@@ -180,6 +206,16 @@ def _build_block_from_clause_row(
     article_id = row.get("article_id")
     if not clause_id or not article_id:
         return None
+    clause_points = [p for p in (row.get("clause_points") or []) if p]
+    points_text = _format_points(clause_points, with_clause=False)
+    context_block = (
+        f"Điều {row.get('article_number') or ''}"
+        + (f" - {row.get('article_title') or ''}" if row.get('article_title') else "")
+        + (f"\n    Khoản {row.get('clause_number') or ''}: {row.get('clause_text') or ''}"
+           if row.get('clause_text') else "")
+    )
+    if points_text:
+        context_block += f"\n    Các điểm của Khoản {row.get('clause_number')}:\n{points_text}"
     return {
         "vector_id": f"expanded:{clause_id}",
         "type": "clause",
@@ -188,21 +224,20 @@ def _build_block_from_clause_row(
         "pinecone_score": 0.0,  # expansion không có score gốc
         "score": 0.0,           # sẽ được sắp xếp bởi B5
         "boosted": False,
-        "context_block": (
-            f"Điều {row.get('article_number') or ''}"
-            + (f" - {row.get('article_title') or ''}" if row.get('article_title') else "")
-            + (f"\n    Khoản {row.get('clause_number') or ''}: {row.get('clause_text') or ''}"
-               if row.get('clause_text') else "")
-        ),
+        "context_block": context_block,
         "citation": (
             f"Điều {row.get('article_number') or ''}"
             + (f", Khoản {row.get('clause_number') or ''}" if row.get('clause_number') else "")
         ),
         "law_document_id": document_id,
+        "law_document_type": row.get("document_type") or "",
+        "law_document_number": row.get("document_number") or "",
         "article_number": str(row.get("article_number") or ""),
         "article_title": row.get("article_title") or "",
         "clause_number": str(row.get("clause_number") or ""),
         "clause_text": row.get("clause_text") or "",
+        "clause_points": clause_points,
+        "article_points": [],
         "chapter_number": "",
         "chapter_title": "",
         "related_amendments": [],
@@ -227,6 +262,23 @@ def _build_block_from_article_row(
     if not article_id:
         return None
     clause_id = row.get("clause_id") or ""
+    clause_points = [p for p in (row.get("clause_points") or []) if p]
+    article_points = [p for p in (row.get("article_points") or []) if p]
+    points_text = _format_points(
+        clause_points or article_points,
+        with_clause=not clause_points,
+    )
+    context_block = (
+        f"Điều {row.get('article_number') or ''}"
+        + (f" - {row.get('article_title') or ''}" if row.get('article_title') else "")
+        + (f"\n    Khoản {row.get('clause_number') or ''}: {row.get('clause_text') or ''}"
+           if row.get('clause_text') else "")
+    )
+    if points_text:
+        context_block += (
+            f"\n    Các điểm của Khoản {row.get('clause_number')}:"
+            if clause_points else "\n    Các điểm:"
+        ) + f"\n{points_text}"
     return {
         "vector_id": f"expanded:{article_id}{':' + clause_id if clause_id else ''}",
         "type": "clause" if clause_id else "article",
@@ -235,21 +287,20 @@ def _build_block_from_article_row(
         "pinecone_score": 0.0,
         "score": 0.0,
         "boosted": False,
-        "context_block": (
-            f"Điều {row.get('article_number') or ''}"
-            + (f" - {row.get('article_title') or ''}" if row.get('article_title') else "")
-            + (f"\n    Khoản {row.get('clause_number') or ''}: {row.get('clause_text') or ''}"
-               if row.get('clause_text') else "")
-        ),
+        "context_block": context_block,
         "citation": (
             f"Điều {row.get('article_number') or ''}"
             + (f", Khoản {row.get('clause_number') or ''}" if row.get('clause_number') else "")
         ),
         "law_document_id": document_id,
+        "law_document_type": row.get("document_type") or "",
+        "law_document_number": row.get("document_number") or "",
         "article_number": str(row.get("article_number") or ""),
         "article_title": row.get("article_title") or "",
         "clause_number": str(row.get("clause_number") or ""),
         "clause_text": row.get("clause_text") or "",
+        "clause_points": clause_points,
+        "article_points": article_points,
         "chapter_number": str(row.get("chapter_number") or ""),
         "chapter_title": row.get("chapter_title") or "",
         "related_amendments": [],
@@ -299,14 +350,18 @@ def expand_anchor(
     try:
         with neo_session() as s:
             # ---- HORIZONTAL: siblings cùng Article ----
-            if expansion in ("siblings", "neighbors") and article_id and not clause_id:
-                # Chỉ expand từ Article level (không từ Clause - tránh trùng)
-                rows = s.run(
-                    CYPHER_SIBLINGS_CLAUSES, article_id=article_id
-                )
+            # Anchor có thể là Clause (đa số trường hợp) hoặc Article.
+            # - Anchor = Article → lấy toàn bộ Khoản của Điều đó.
+            # - Anchor = Clause  → lấy các Khoản KHÁC cùng Điều (không lấy
+            #   lại chính khoản đã match, tránh trùng).
+            if expansion in ("siblings", "neighbors") and article_id:
+                rows = s.run(CYPHER_SIBLINGS_CLAUSES, article_id=article_id)
                 for raw in rows:
                     row = dict(raw)
                     if not row.get("clause_id"):
+                        continue
+                    # Bỏ qua chính khoản đã là anchor (đã có sẵn text đầy đủ).
+                    if clause_id and row.get("clause_id") == clause_id:
                         continue
                     block = _build_block_from_clause_row(row, anchor_vid, document_id)
                     if block:
@@ -418,6 +473,19 @@ def expand_all(
 
     expanded: list[dict[str, Any]] = []
     kind_counts: dict[str, int] = {}
+    # Dedup theo (loại node, id) — nhiều anchor có thể cùng Điều ⇒ cùng
+    # trả về cùng tập sibling ⇒ trùng lặp block, phình context & lãng phí
+    # token cho LLM.
+    seen_node_ids: set[tuple[str, str]] = set()
+    # Node đã là anchor thì không cần expand lại (đã có text đầy đủ).
+    anchor_clause_ids: set[str] = set()
+    anchor_article_ids: set[str] = set()
+    for a in anchors:
+        m = a.get("pinecone_meta") or {}
+        if m.get("clause_id"):
+            anchor_clause_ids.add(str(m["clause_id"]))
+        if m.get("article_id"):
+            anchor_article_ids.add(str(m["article_id"]))
 
     for anchor in anchors:
         meta = anchor.get("pinecone_meta") or {}
@@ -438,6 +506,17 @@ def expand_all(
 
         new_blocks = expand_anchor(neo_session, anchor, expansion)
         for b in new_blocks:
+            bmeta = b.get("pinecone_meta") or {}
+            node_key = (
+                str(b.get("type") or ""),
+                str(bmeta.get("clause_id") or bmeta.get("article_id") or b.get("vector_id")),
+            )
+            # Bỏ nếu node đã có trong list, hoặc node đó chính là anchor.
+            if node_key in seen_node_ids:
+                continue
+            if node_key[1] in anchor_clause_ids or node_key[1] in anchor_article_ids:
+                continue
+            seen_node_ids.add(node_key)
             expanded.append(b)
             kind_counts[b["expansion_kind"]] = kind_counts.get(b["expansion_kind"], 0) + 1
 
