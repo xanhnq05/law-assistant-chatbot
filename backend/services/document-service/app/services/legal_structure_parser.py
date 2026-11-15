@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Literal, Optional, Tuple
 
 from app.services.docx_parser import Paragraph
+from app.services.document_metadata_extractor import extract_document_metadata
 
 log = logging.getLogger("document-service.legal_parser")
 
@@ -211,6 +212,9 @@ class LegalStructureParser:
 
         # --- Output ---
         self.chapters: List[Chapter] = []
+        # Metadata cấp văn bản (number/type/title/dates/authority) — fill trong
+        # feed_paragraphs() từ nội dung file.
+        self.document_meta: Dict[str, Any] = {}
 
         # --- Counters ---
         self._article_counter: int = 0  # for AMENDMENT mode (sequential)
@@ -223,6 +227,10 @@ class LegalStructureParser:
     # ============================================================
     def feed_paragraphs(self, paragraphs: List[Paragraph]) -> None:
         """Main entry: feed ordered paragraphs through state machine."""
+        # Trích metadata cấp văn bản TRƯỚC khi parse (header + điều khoản
+        # hiệu lực nằm ngoài cấu trúc Chương/Điều/Khoản/Điểm).
+        self.document_meta = extract_document_metadata(paragraphs)
+
         for para in paragraphs:
             self._process_paragraph(para)
 
@@ -232,12 +240,20 @@ class LegalStructureParser:
 
     def build_document_dict(self) -> Dict:
         """Build final JSON dict matching doc/document/schema.json."""
+        document: Dict[str, Any] = {
+            "id": self.doc_id,
+            "source_file": ", ".join(self.source_filenames),
+        }
+        # Ghi đè các key rỗng bằng giá trị đã trích từ nội dung file.
+        # (id/source_file luôn giữ nguyên — trích từ nội dung không có.)
+        for key, value in (self.document_meta or {}).items():
+            if value in (None, ""):
+                continue
+            document[key] = value
+
         doc_dict = {
             "schema_version": "1.1.0",
-            "document": {
-                "id": self.doc_id,
-                "source_file": ", ".join(self.source_filenames),
-            },
+            "document": document,
             "chapters": self._build_chapters_list(),
         }
         return doc_dict
@@ -412,6 +428,25 @@ class LegalStructureParser:
         self._stats["articles"] += 1
         log.debug("New article: %s", art_id)
 
+    def _unique_clause_id(self, number: str) -> str:
+        """Sinh clause ID DUY NHẤT trong phạm vi article hiện tại.
+
+        Vì sao cần: một số văn bản (VD Nghị định 236/2026/NĐ-CP, Điều 19 —
+        phụ lục mẫu biểu) lặp lại số khoản nhiều lần trong cùng một Điều.
+        Nếu ID trùng (`...-A-19-K1` xuất hiện 10 lần) thì:
+          - Pinecone: các vector ghi đè lẫn nhau ⇒ mất nội dung.
+          - Neo4j: MERGE gộp làm 1 node ⇒ sai cấu trúc.
+        ⇒ Ghi suffix `-2`, `-3`... cho các lần lặp sau.
+        """
+        base = f"{self.current_article.id}-K{number}"
+        used = {c.id for c in self.current_article.clauses}
+        if base not in used:
+            return base
+        suffix = 2
+        while f"{base}-{suffix}" in used:
+            suffix += 1
+        return f"{base}-{suffix}"
+
     def _handle_clause(self, number: str, text: str) -> None:
         """Handle a new clause ( Khoản X. text )."""
         self._flush_clause()  # flush previous
@@ -425,7 +460,7 @@ class LegalStructureParser:
             return
 
         self.state = State.CLAUSE_BODY
-        clause_id = f"{self.current_article.id}-K{number}"
+        clause_id = self._unique_clause_id(number)
         self.current_clause = Clause(
             id=clause_id,
             document_id=self.doc_id,

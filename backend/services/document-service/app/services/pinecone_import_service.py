@@ -90,6 +90,25 @@ def _build_clause_blob(
     return "\n".join(parts).strip()
 
 
+def _iter_articles(chapters: List[Dict[str, Any]]):
+    """Yield (article, chapter) cho tất cả articles trong document.
+
+    Articles có thể nằm:
+      - trực tiếp trong chapter: chapter["articles"][]
+      - lồng trong section:      chapter["sections"][].articles[]
+
+    Cả 2 đều phải được index — nếu bỏ qua sections[] thì toàn bộ Điều nằm trong
+    Mục/Chương II+ (vd Nghị định 168/2024: Điều 6-40) sẽ không có trong Pinecone
+    → retrieval không bao giờ tìm được điều luật xử phạt.
+    """
+    for chapter in chapters:
+        for article in chapter.get("articles", []) or []:
+            yield article, chapter
+        for section in chapter.get("sections", []) or []:
+            for article in section.get("articles", []) or []:
+                yield article, chapter
+
+
 def build_units(documents: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Emit Article vector + Clause vector (gộp points) cho mỗi document."""
     units: List[Dict[str, Any]] = []
@@ -109,7 +128,7 @@ def build_units(documents: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             chapter_id = chapter.get("id")
             chapter_title = _safe(chapter.get("title"))
 
-            for article in chapter.get("articles", []) or []:
+            for article, owner_chapter in _iter_articles([chapter]):
                 article_id = article.get("id")
                 article_text = _safe(article.get("text") or article.get("content") or "")
 

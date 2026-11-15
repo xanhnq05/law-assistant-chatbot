@@ -30,6 +30,9 @@ class RagEngine:
     def __init__(self) -> None:
         # B6 - Generation LLM (Groq main model).
         self.llm: ChatGroq | None = None
+        # B2 - Query Cleaner LLM (Groq fast model — chỉ cần trích xuất JSON có cấu trúc).
+        # Dùng model riêng để không cạn quota TPD của model chính (B6 sinh câu trả lời dài).
+        self.cleaner_llm: ChatGroq | None = None
         # B7 - Verifier LLM (Groq fast model - đủ tốt cho symbolic check).
         self.verifier_llm: ChatGroq | None = None
         # B3 - Embedding model.
@@ -49,6 +52,12 @@ class RagEngine:
         self.llm = ChatGroq(
             model=GROQ_MODEL,
             temperature=GROQ_TEMPERATURE,
+            api_key=GROQ_API_KEY,
+        )
+        # B2 dùng model fast: tác vụ trích xuất JSON, không cần model lớn.
+        self.cleaner_llm = ChatGroq(
+            model=GROQ_MODEL_FAST,
+            temperature=0,
             api_key=GROQ_API_KEY,
         )
         self.verifier_llm = ChatGroq(
@@ -92,6 +101,10 @@ class RagEngine:
     def get_llm(self):
         """B6 - answer generation."""
         return self.llm
+
+    def get_cleaner_llm(self):
+        """B2 - query cleaning (model fast, quota riêng với B6)."""
+        return self.cleaner_llm or self.llm
 
     def get_verifier_llm(self):
         """B7 - symbolic verifier."""

@@ -96,6 +96,15 @@ def build_payload(case: dict[str, Any], override: dict[str, Any] | None = None) 
     payload.setdefault("top_k", 5)
     payload.setdefault("verify", False)
 
+    # --- Test isolation: mỗi case là 1 session độc lập ---
+    # Nếu không set session_id, rag-service dùng session "default" và Memory
+    # Manager gom MỌI câu hỏi của 25 case vào 1 lịch sử chung. B2 resolve
+    # follow-up rồi đọc lịch sử đó → câu hỏi của case sau bị "dính" ngữ cảnh
+    # của case trước (vd T10 bị ghép thêm "Chạy quá tốc độ ở khu vực đông
+    # dân cư" từ T03) → cleaned_query sai, intent/missing_facts sai.
+    # ⇒ Mỗi case dùng session_id riêng để chắc chắn độc lập.
+    payload.setdefault("session_id", f"test-{case.get('testcase_id', 'case')}")
+
     if override:
         for key, value in override.items():
             if key in ALLOWED_PAYLOAD_KEYS and value is not None:
@@ -365,9 +374,13 @@ def test_all_cases(body: dict[str, Any] | None = None):
         if error:
             item["error"] = error
         if contract is not None:
+            # Luôn kèm "sources" — evaluate.py đọc `result.sources` để kiểm tra
+            # `must_contain_citation`. Trước đây chỉ trả sources khi verbose=True
+            # ⇒ mọi check citation đều rỗng (vacuous pass) dù thực tế sai.
             item["result"] = contract if verbose else {
                 "B5_contract": contract["B5_contract"],
                 "B2_echo": contract["B2_echo"],
+                "sources": contract.get("sources", []),
                 "answer_short": contract["answer_short"],
             }
         results.append(item)

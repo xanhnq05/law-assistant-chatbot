@@ -59,13 +59,15 @@ _HEURISTIC_INTENT_PATTERNS: list[tuple[Intent, tuple[str, ...]]] = [
         (
             "có những điều nào", "gồm những điều", "liệt kê các điều",
             "các điều của chương", "điều nào trong chương",
+            "có những điều luật nào", "những điều luật nào",
         ),
     ),
     (
         "list_chapters",
         (
             "có những chương nào", "gồm những chương", "liệt kê các chương",
-            "cấu trúc văn bản", "tổng quan văn bản",
+            "cấu trúc văn bản", "tổng quan văn bản", "tổng quan nghị định",
+            "nội dung gì", "gồm những nội dung nào",
         ),
     ),
     # Lookup intents (giữ từ bản gốc)
@@ -73,6 +75,8 @@ _HEURISTIC_INTENT_PATTERNS: list[tuple[Intent, tuple[str, ...]]] = [
         "penalty_lookup",
         (
             "phạt bao nhiêu", "mức phạt", "tiền phạt", "xử phạt", "phạt tiền",
+            "bị phạt", "phạt như thế nào", "bị xử phạt", "mức xử phạt",
+            "tước giấy phép", "bị tước",
         ),
     ),
     (
@@ -80,6 +84,9 @@ _HEURISTIC_INTENT_PATTERNS: list[tuple[Intent, tuple[str, ...]]] = [
         (
             "quy tắc", "được phép", "không được", "có được phép",
             "có quyền", "nghĩa vụ",
+            "tốc độ tối đa", "tốc độ cho phép", "thời hạn bao lâu",
+            "được quyền ưu tiên", "ưu tiên đi trước", "bao nhiêu km/h",
+            "điều kiện được phép",
         ),
     ),
     (
@@ -87,9 +94,71 @@ _HEURISTIC_INTENT_PATTERNS: list[tuple[Intent, tuple[str, ...]]] = [
         (
             "thủ tục", "đăng ký", "thi ", "cấp ", "đổi ", "làm thế nào để",
             "trình tự",
+            "gồm những bước", "cần những giấy tờ",
+            "khiếu nại",
         ),
     ),
 ]
+
+# ============================================================
+# HIGH-PRIORITY SIGNALS (thắng các pattern tổng quát bên dưới)
+# ============================================================
+# Ví dụ "Khi bị phạt oan, tôi có quyền khiếu nại ở đâu?" chứa cả "bị phạt"
+# (→ penalty_lookup) lẫn "khiếu nại" (→ procedure_lookup). Câu hỏi thực chất
+# hỏi về THỦ TỤC khiếu nại → phải ưu tiên procedure_lookup.
+_PRIORITY_INTENT_PATTERNS: list[tuple[Intent, tuple[str, ...]]] = [
+    (
+        "procedure_lookup",
+        (
+            "khiếu nại", "thủ tục khiếu nại", "khiếu nại ở đâu",
+            "quyền khiếu nại", "tốc độ xử lý vụ vi phạm",
+        ),
+    ),
+]
+
+# ============================================================
+# BIỆN PHÁP XỬ PHẠT (sanction) — câu hỏi về hình thức xử phạt
+# ============================================================
+# "Bị tước giấy phép lái xe tối đa bao nhiêu tháng?" là câu hỏi về MỨC XỬ PHẠT
+# (penalty_lookup), không phải về "quy tắc" (rule_lookup) — dù LLM đôi khi
+# xếp nhầm vì có chữ "giấy phép"/"tối đa".
+_SANCTION_KEYWORDS: tuple[str, ...] = (
+    "tước giấy phép lái", "tước quyền sử dụng", "bị tước", "tước giấy phép",
+    "thu hồi giấy phép", "đình chỉ hoạt động", "tịch thu phương tiện",
+    "trừ điểm giấy phép", "xử phạt", "mức phạt", "mức xử phạt",
+)
+
+# ============================================================
+# CÂU HỎI CHUNG CHUNG VỀ "VI PHẠM GIAO THÔNG"
+# ============================================================
+# "Vi phạm giao thông bị phạt bao nhiêu?" KHÔNG nêu hành vi cụ thể → không
+# tra được điều luật cụ thể → general_info (mở rộng đa hướng) thay vì
+# penalty_lookup (chỉ mở rộng siblings 1 điều).
+_GENERIC_VIOLATION_PHRASES: tuple[str, ...] = (
+    "vi phạm giao thông",
+    "lỗi giao thông",
+    "vi phạm",
+)
+
+# Hành vi cụ thể — nếu câu hỏi có 1 trong các cụm này thì KHÔNG phải câu hỏi
+# chung chung (dù câu có chứa "vi phạm giao thông").
+_SPECIFIC_VIOLATION_ACTS: tuple[str, ...] = (
+    "không nhường đường", "nhường đường",
+    "vượt đèn đỏ", "đèn đỏ",
+    "quá tốc độ", "vượt tốc độ", "chạy quá tốc độ",
+    "nồng độ cồn", "cồn",
+    "mũ bảo hiểm", "đội mũ",
+    "ngược chiều", "một chiều",
+    "dừng xe", "đậu xe", "tạm dừng",
+    "chở quá số người", "chở người",
+    "người đi bộ",
+    "tước giấy phép lái", "thu hồi giấy phép", "tịch thu", "trừ điểm",
+    "đi sai làn", "chuyển làn",
+    "rú ga", "còi", "đèn chiếu xa",
+    "lạng lách", "đánh võng",
+    "tai nạn giao thông",
+    "giấy phép lái xe hạng",
+)
 
 
 def detect_intent_heuristic(question: str) -> Intent:
@@ -100,11 +169,58 @@ def detect_intent_heuristic(question: str) -> Intent:
     q = question.lower().strip()
     if not q:
         return "general_info"
+    # Signal đặc thù (ưu tiên cao) — ví dụ "khiếu nại" trong câu hỏi về
+    # thủ tục khiếu nại, dù câu đó cũng chứa "bị phạt".
+    for intent, keywords in _PRIORITY_INTENT_PATTERNS:
+        if any(kw in q for kw in keywords):
+            return intent
+    # Câu hỏi chung chung về "vi phạm giao thông" mà KHÔNG nêu hành vi cụ thể
+    # → general_info (không đủ dữ kiện để khoanh vùng điều luật).
+    if any(p in q for p in _GENERIC_VIOLATION_PHRASES) and not any(
+        a in q for a in _SPECIFIC_VIOLATION_ACTS
+    ):
+        return "general_info"
     # Match theo thứ tự ưu tiên (list_* trước, lookup sau)
     for intent, keywords in _HEURISTIC_INTENT_PATTERNS:
         if any(kw in q for kw in keywords):
             return intent
     return "general_info"
+
+
+def reconcile_intent(llm_intent: str, heuristic_intent: str, query: str) -> str:
+    """
+    Đối chiếu intent từ LLM với intent từ heuristic để chọn cái đúng.
+
+    LLM thường đúng, nhưng có 2 lỗi lặp lại:
+      1. Câu hỏi về BIỆN PHÁP XỬ PHẠT ("bị tước giấy phép lái xe tối đa bao nhiêu
+         tháng?") bị xếp thành rule_lookup vì có chữ "giấy phép"/"tối đa".
+      2. Câu hỏi CHUNG CHUNG ("vi phạm giao thông bị phạt bao nhiêu?") bị xếp
+         thành penalty_lookup dù không nêu hành vi cụ thể → không tra được điều luật.
+
+    Args:
+        llm_intent:      intent LLM trả về.
+        heuristic_intent: intent từ detect_intent_heuristic.
+        query:           câu hỏi (đã resolve history nếu có).
+
+    Returns:
+        intent đã hiệu chỉnh.
+    """
+    q = (query or "").lower()
+    if not q:
+        return llm_intent or heuristic_intent
+
+    # 1) Câu hỏi chung chung về "vi phạm giao thông" → general_info.
+    if any(p in q for p in _GENERIC_VIOLATION_PHRASES) and not any(
+        a in q for a in _SPECIFIC_VIOLATION_ACTS
+    ):
+        return "general_info"
+
+    # 2) Câu hỏi về biện pháp xử phạt → penalty_lookup (không phải rule_lookup).
+    if llm_intent == "rule_lookup" and heuristic_intent == "penalty_lookup":
+        if any(kw in q for kw in _SANCTION_KEYWORDS):
+            return "penalty_lookup"
+
+    return llm_intent or heuristic_intent
 
 
 # ============================================================
@@ -126,6 +242,38 @@ _MISSING_FACT_HINTS: dict[str, tuple[str, ...]] = {
         "từ năm", "trước năm", "sau năm", "hiện nay", "hiện tại",
     ),
 }
+
+# ============================================================
+# VEHICLE TYPES (đủ để nhận diện "đã nêu loại xe")
+# ============================================================
+_VEHICLE_TYPES: tuple[str, ...] = (
+    "xe máy", "xe ô tô", "ô tô", "mô tô", "xe gắn máy", "xe đạp",
+    "xe đạp máy", "xe tải", "container", "xe khách", "xe buýt",
+    "xe máy chuyên dùng", "xe thô sơ", "xe cơ giới", "mô tô",
+)
+
+# ============================================================
+# VIOLATION-SPECIFIC BEHAVIOURS (mức phạt phụ thuộc loại xe)
+# ============================================================
+# Chỉ những hành vi mà Nghị định quy định mức phạt KHÁC NHAU theo loại xe
+# mới thực sự cần biết vehicle_type.
+# (Không tính các hành vi chung như "vượt đèn đỏ" — áp dụng chung mọi loại xe
+#  theo cùng một mức, nên không bắt buộc phải hỏi lại.)
+_VEHICLE_SPECIFIC_VIOLATIONS: tuple[str, ...] = (
+    "không đội mũ bảo hiểm",
+    "đội mũ bảo hiểm",
+    "chở quá số người",
+    "chở hàng",
+    "chạy quá tốc độ",
+    "vượt tốc độ",
+    "nồng độ cồn",
+    "không nhường đường",
+    "đi ngược chiều",
+    "đi sai làn",
+    "dừng xe",
+    "đậu xe",
+    "tạm dừng",
+)
 
 
 def detect_missing_facts(
@@ -152,13 +300,14 @@ def detect_missing_facts(
     if intent.startswith("list_"):
         return missing
 
-    # Penalty lookup thường cần vehicle_type rõ ràng
+    # Penalty lookup thường cần vehicle_type rõ ràng — NHƯNG chỉ khi mức phạt
+    # thực sự phụ thuộc loại xe. Câu hỏi đã nêu loại xe → không thiếu.
     if intent == "penalty_lookup":
-        has_vehicle = any(
-            v in q
-            for v in ("xe máy", "xe ô tô", "ô tô", "mô tô", "xe đạp", "xe tải", "container")
+        has_vehicle = any(v in q for v in _VEHICLE_TYPES)
+        has_vehicle_specific_violation = any(
+            v in q for v in _VEHICLE_SPECIFIC_VIOLATIONS
         )
-        if not has_vehicle:
+        if not has_vehicle and has_vehicle_specific_violation:
             missing.append("vehicle_type")
 
     # Các intent khác: detect chung
@@ -190,7 +339,9 @@ _EXPANSION_BY_INTENT: dict[Intent, Expansion] = {
     "penalty_lookup": "siblings",    # mặc định: lấy các Khoản cùng Điều
     "rule_lookup": "siblings",
     "procedure_lookup": "parent",      # thủ tục thường nằm ở level cao hơn
-    "general_info": "siblings",
+    # Câu hỏi chung chung ("vi phạm giao thông bị phạt bao nhiêu?") không
+    # xác định được điều luật → cần mở rộng đa hướng để không bỏ sót.
+    "general_info": "neighbors",
     "list_chapters": "none",          # list, không mở rộng
     "list_articles": "none",
     "list_clauses": "none",
@@ -216,15 +367,16 @@ _FILTERS_BY_INTENT: dict[Intent, dict[str, Any]] = {
         "require_active": True,
         "document_type": "Nghị định",
     },
-    # Rule thường ở Luật; cần active
+    # Rule: trong bộ văn bản hiện có (Nghị định 168/2024, 236/2026) các quy tắc
+    # giao thông đều nằm trong Nghị định → filter "Nghị định".
     "rule_lookup": {
         "require_active": True,
-        "document_type": "Luật",
+        "document_type": "Nghị định",
     },
-    # Procedure có thể ở Luật hoặc Nghị định; cần active
+    # Procedure: thủ tục đăng ký/giấy phép cũng nằm trong Nghị định.
     "procedure_lookup": {
         "require_active": True,
-        "document_type": None,
+        "document_type": "Nghị định",
     },
     # List overview → không filter active (xem cả structure)
     "list_chapters": {
@@ -245,8 +397,8 @@ _FILTERS_BY_INTENT: dict[Intent, dict[str, Any]] = {
         "document_type": None,
     },
     "general_info": {
-        "require_active": False,
-        "document_type": None,
+        "require_active": True,
+        "document_type": "Nghị định",
     },
 }
 
@@ -297,14 +449,14 @@ def build_retrieval_policy(
         if policy["expansion"] == "siblings":
             policy["expansion"] = "neighbors"
 
-    # Áp dụng expansion_hint (nếu khác default)
-    if expansion_hint == "broad" and policy["expansion"] == "siblings":
-        policy["expansion"] = "neighbors"
-    elif expansion_hint == "list_view" and policy["intensity"] != "list":
+    # Áp dụng expansion_hint.
+    # Chỉ "list_view" được phép override, và chỉ khi intent thực sự là list_*.
+    # "broad"/"focused" KHÔNG override expansion: intent đã quyết định mức mở
+    # rộng, còn hint chỉ là gợi ý mờ — override ở đây làm policy lệch khỏi
+    # intent (vd penalty_lookup bị đổi sang neighbors chỉ vì hint="broad").
+    if expansion_hint == "list_view" and safe_intent.startswith("list_"):
         policy["expansion"] = "none"
         policy["intensity"] = "list"
-    elif expansion_hint == "focused" and policy["expansion"] == "neighbors":
-        policy["expansion"] = "siblings"
 
     # Áp dụng overrides (nếu có)
     if overrides:

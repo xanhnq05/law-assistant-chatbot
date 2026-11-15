@@ -126,7 +126,10 @@ def run_pipeline(
     # B2 - CLEANER
     # ============================================================
     log.info("[B2] Cleaning query ...")
-    state.cleaned = step_clean_query(engine.get_llm(), question)
+    # Phải truyền `history` để B2 resolve câu follow-up ("Còn ô tô thì sao?")
+    # thành câu độc lập — nếu không, resolved_query giữ nguyên đại từ tham chiếu
+    # và retrieval sẽ không tìm được điều luật tương ứng.
+    state.cleaned = step_clean_query(engine.get_cleaner_llm(), question, history=history)
 
     # ============================================================
     # B3 - EMBEDDING

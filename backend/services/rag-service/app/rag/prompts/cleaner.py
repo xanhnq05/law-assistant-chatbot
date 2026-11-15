@@ -50,10 +50,25 @@ QUY TẮC:
    - "focused" khi câu hỏi cụ thể 1 điều luật cụ thể
    - "broad" khi câu hỏi mơ hồ, thiếu dữ kiện
    - "default" khi không rõ
-7. missing_facts: phát hiện những gì thiếu để B4 mở rộng phù hợp:
-   - "Phạt bao nhiêu khi vượt đèn đỏ?" → missing_facts=["vehicle_type"]
-   - "Nghị định nào quy định phạt xe máy?" → missing_facts=[]
-   - "Văn bản này có những chương nào?" → missing_facts=[]
+7. missing_facts: CHỈ liệt kê dữ kiện THỰC SỰ còn thiếu và CẦN để xác định
+   điều luật áp dụng. Mặc định là [] — thiếu dữ kiện là trường hợp HIẾM.
+   - "vehicle_type": CHỈ khi mức phạt PHÂN BIỆT theo loại xe VÀ câu hỏi không
+     nêu loại xe. Ví dụ "Phạt bao nhiêu khi vượt đèn đỏ?" → ["vehicle_type"].
+     Nếu câu đã nêu loại xe ("xe máy", "ô tô") → KHÔNG liệt kê.
+   - "specific_article": CHỈ khi câu hỏi thực sự không xác định được điều luật.
+     Hầu hết câu hỏi về hành vi giao thông đều tra được theo mô tả hành vi
+     → KHÔNG liệt kê.
+   - "document_scope": CHỈ khi câu hỏi thực sự không nêu văn bản nào và không
+     suy ra được (vd "văn bản nào quy định..."). Nếu câu đã nêu tên văn bản,
+     hoặc đây là bội của luật giao thông → KHÔNG liệt kê.
+   - "time_period": CHỈ khi câu hỏi thực sự phụ thuộc thời điểm áp dụng.
+   Ví dụ:
+   - "Phạt bao nhiêu khi đi xe máy không nhường đường cho người đi bộ?" → []
+   - "Ô tô chạy quá tốc độ ở khu vực đông dân cư phạt bao nhiêu?" → []
+   - "Lái xe khi nồng độ cồn vượt quá 0.4 phần nghìn bị phạt bao nhiêu?" → []
+   - "Văn bản này có những chương nào?" → []
+   - "Nghị định 168/2024/NĐ-CP có những chương nào?" → []
+8. Nếu không chắc chắn thì trả [] — sai lệch sang thừa còn tệ hơn bỏ sót.
 """
 
 
