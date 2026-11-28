@@ -1,17 +1,57 @@
-# b2_b5_test — Test harness B1→B5 qua API thật (dùng Postman)
+# b2_b5_test — Offline regression tests và API harness
 
 Test E2E cho pipeline RAG chạy qua API thật (`POST /api/chat` của rag-service port 8003).
 Output là `LegalContext` rút gọn (5 contract B5 + echo B2 + sources + answer ngắn) để đối chiếu
 trực quan với `expected_contracts/T*.json`.
 
-> **Không có auto-test nào trong repo.** Bạn tự chạy server, tự gọi bằng Postman,
-> tự so kết quả với file `expected_contracts/`.
+Ngoài harness Postman, thư mục này có regression tests tự động dùng mocks.
+Các test yêu cầu hành vi đúng, không dùng `xfail` để che lỗi.
+Sau đợt sửa B2–B5, cả 29 regression cases đã PASS offline; xem
+[FIX_RESULTS.md](FIX_RESULTS.md) để đối chiếu diff, evidence/IDs và rủi ro.
+
+## Chạy regression tests offline
+
+Từ `backend/services/rag-service`:
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE = "1"
+python -m pytest tests/b2_b5_test -c tests/pytest.ini -p no:cacheprovider -q --tb=short
+```
+
+Không cần khởi động API, Pinecone, Neo4j, MongoDB hoặc tải embedding model.
+Fixture chặn kết nối mạng, tắt tracing/model downloads và mock memory/B6.
+Một lần thử kết nối vẫn làm test lỗi dù application bắt và nuốt exception.
+
+| File | Nội dung kiểm tra |
+|---|---|
+| `test_query_regressions.py` | B2 chỉ chạy một lần, query/history nhất quán, B5 echo đúng text B3; tái dùng input T15/T22 |
+| `test_retrieval_regressions.py` | Lexical-only candidates, Pinecone candidate budget, text khi enrichment lỗi/miss |
+| `test_expansion_regressions.py` | Parent/down/sibling text, Article/Clause/Point, hierarchy và các anchor nguồn |
+| `test_pruning_regressions.py` | Khoản/Điểm được tham chiếu, phân biệt Document, truy vết IDs bị loại |
+| `test_legal_context_regressions.py` | Raw Article tail, Points trong content, cap/format, rerank, dedup, citation/source mapping |
+
+Expected/actual của từng test được in trong assertion và có trong
+[REGRESSION_RESULTS.md](REGRESSION_RESULTS.md) (baseline trước sửa),
+[FIX_RESULTS.md](FIX_RESULTS.md) (sau sửa). Có thể xuất JUnit bằng:
+
+```powershell
+python -m pytest tests/b2_b5_test -c tests/pytest.ini -p no:cacheprovider -q --tb=short -o junit_family=xunit1 --junitxml="$env:TEMP/rag-b2-b5-regression-results.xml"
+```
+
+Text `SYNTHETIC_*` chỉ là marker kiểm tra tính toàn vẹn, không phải trích dẫn luật.
+Mock Neo4j định tuyến query theo ID và chỉ trả các alias mà query yêu cầu;
+không giả lập một Cypher engine. Bộ này kiểm tra Python call flow và contract,
+không xác nhận cú pháp Cypher hay dữ liệu trong DB thật.
 
 ## Cấu trúc
 
 ```
 tests/b2_b5_test/
-├── harness.py              # ⭐ FILE DUY NHẤT — server + loader testcase
+├── harness.py              # server + loader testcase cho Postman
+├── conftest.py             # fixture chặn mạng và mocks
+├── _support.py             # synthetic evidence + mock Pinecone/Neo4j
+├── test_*_regressions.py    # regression tests tự động
+├── REGRESSION_RESULTS.md   # kết quả expected/actual
 ├── expected_contracts/     # 25 file JSON: vừa là INPUT, vừa là EXPECTED
 │   ├── T01.json
 │   ├── ...
@@ -20,7 +60,7 @@ tests/b2_b5_test/
 └── README.md
 ```
 
-**Nguồn dữ liệu duy nhất:** `expected_contracts/T*.json`.
+**Nguồn dữ liệu cho harness Postman:** `expected_contracts/T*.json`.
 `harness.py` đọc trực tiếp từ đây lúc khởi động → không còn file `test_inputs.py`
 riêng để phải đồng bộ thủ công.
 
@@ -300,7 +340,8 @@ Response: `{ "request_payload": {...}, "result": { ... } }` (cùng shape `result
 - `app/api/routes/chat.py`: bỏ `session_id=...` khi gọi `run_pipeline` (bug hiện có, không nằm trong scope B2-B4 nhưng cần để API hoạt động).
 - Folder `b2-b5-test` → đổi thành `b2_b5_test` (dấu `-` không hợp lệ với Python package).
 - Gộp `api_one_by_one.py` + `test_inputs.py` + `test_pipeline_to_b5.py` → `harness.py` (1 file duy nhất, nguồn data là `expected_contracts/*.json`).
-- Bỏ toàn bộ phần auto-test (pytest assert) — kiểm thử thủ công bằng Postman.
+- Trước đây bỏ phần auto-test để kiểm thử thủ công bằng Postman; hiện có thêm
+  bộ regression tests offline ở trên, độc lập với API harness.
 
 ---
 

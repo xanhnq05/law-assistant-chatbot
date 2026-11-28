@@ -1,0 +1,663 @@
+diff --git a/backend/services/rag-service/app/rag/orchestrator.py b/backend/services/rag-service/app/rag/orchestrator.py
+index e3e96ef..aab21f2 100644
+--- a/backend/services/rag-service/app/rag/orchestrator.py
++++ b/backend/services/rag-service/app/rag/orchestrator.py
+@@ -35,7 +35,7 @@ from app.rag.steps.context_builder import (
+     build_sources_for_response,
+     build_sources_from_legal_context,
+ )
+-from app.rag.steps.embedding import step_embed_cleaned_query
++from app.rag.steps.embedding import build_embedding_text, step_embed_cleaned_query
+ from app.rag.steps.followup_generator import step_generate_followups
+ from app.rag.steps.generator import step_generate_answer
+ from app.rag.steps.retrieval import step_retrieve_hybrid
+@@ -189,7 +189,7 @@ def run_pipeline(
+     # BUG FIX: trước đây KHÔNG truyền `history` vào step_clean_query →
+     # _resolve_followup() không bao giờ chạy → câu follow-up chứa đại từ
+     # tham chiếu ("Còn ô tô thì sao?") không được resolve.
+-    state.cleaned = step_clean_query(engine.get_llm(), question, history=history)
++    state.cleaned = step_clean_query(engine.get_cleaner_llm(), question, history=history)
+ 
+     # Câu hỏi đã resolve (độc lập, không cần đọc history) dùng cho retrieval
+     # → B3 embed + B4 search trên câu đã làm rõ, chính xác hơn.
+@@ -209,12 +209,6 @@ def run_pipeline(
+         b6_history = None
+     else:
+         b6_history = history
+-    log.info("[B2] Cleaning query ...")
+-    # Phải truyền `history` để B2 resolve câu follow-up ("Còn ô tô thì sao?")
+-    # thành câu độc lập — nếu không, resolved_query giữ nguyên đại từ tham chiếu
+-    # và retrieval sẽ không tìm được điều luật tương ứng.
+-    state.cleaned = step_clean_query(engine.get_cleaner_llm(), question, history=history)
+-
+     # ============================================================
+     # B3 - EMBEDDING
+     # ============================================================
+@@ -246,15 +240,7 @@ def run_pipeline(
+         len(state.retrieved_blocks),
+         B5_MAX_EVIDENCE,
+     )
+-    # retrieval_query ưu tiên từ B3 enriched (cleaned + key_terms).
+-    # B3 đã có hàm step_embed_cleaned_query trả vector, nhưng text enriched
+-    # ta reconstruct lại ở đây để LegalContext.request.retrieval_query là
+-    # chính xác text đã embed.
+-    rq_parts = [state.cleaned.get("cleaned_query") or state.question]
+-    terms = state.cleaned.get("key_legal_terms") or []
+-    if terms:
+-        rq_parts.append("Thuật ngữ: " + " ".join(terms[:5]))
+-    retrieval_query = "\n".join(rq_parts)
++    retrieval_query = build_embedding_text(state.cleaned)
+ 
+     state.legal_context = build_legal_context(
+         question=state.question,
+diff --git a/backend/services/rag-service/app/rag/schemas/legal_context.py b/backend/services/rag-service/app/rag/schemas/legal_context.py
+index 53797c2..52841ec 100644
+--- a/backend/services/rag-service/app/rag/schemas/legal_context.py
++++ b/backend/services/rag-service/app/rag/schemas/legal_context.py
+@@ -369,11 +369,15 @@ class LegalContextBuilder:
+           2. article_text
+           3. context_block (fallback cuối — đã format đẹp nhưng không phải raw legal text)
+         """
+-        # B4 hiện tại chưa populate clause_text / article_text trực tiếp vào block —
+-        # chúng nằm trong Neo4j ctx row. Orchestrator chỉ truyền context_block đã format.
+-        # Nên fallback an toàn nhất là context_block.
+         if block.get("clause_text"):
+-            return str(block["clause_text"])
++            text = str(block["clause_text"])
++            for point in block.get("clause_points") or []:
++                if point and point.get("text") and point["text"] not in text:
++                    text += f"\n{point.get('number') or ''}) {point['text']}"
++            points_text = str(block.get("points_text") or "")
++            if points_text and points_text not in text:
++                text += "\n" + points_text
++            return text
+         if block.get("article_text"):
+             return str(block["article_text"])
+         return str(block.get("context_block") or "")
+@@ -440,6 +444,10 @@ class LegalContextBuilder:
+             "kept_count": 0,
+             "dropped_count": 0,
+         }
++        for block in retrieved_blocks:
++            if block.get("pruning_stats") is not None:
++                stats["pruning"] = block["pruning_stats"]
++                break
+ 
+         if not retrieved_blocks:
+             return LegalContext(
+@@ -455,13 +463,14 @@ class LegalContextBuilder:
+         deduped = self._dedup(retrieved_blocks)
+         stats["deduped_count"] = len(deduped)
+ 
+-        # 2) Sort by final_score desc
+-        deduped.sort(key=lambda b: float(b.get("score", 0.0) or 0.0), reverse=True)
++        # Reranked anchors retain their order ahead of unranked expansions.
++        deduped.sort(key=self._priority, reverse=True)
+ 
+         # 3) Cap
+         kept = deduped[: self._max_evidence]
+         stats["kept_count"] = len(kept)
+         stats["dropped_count"] = max(0, len(deduped) - len(kept))
++        stats["dropped_ids"] = [b.get("vector_id") for b in deduped[self._max_evidence:]]
+ 
+         # 4) Build evidence
+         evidence_items: list[EvidenceItem] = []
+@@ -542,6 +551,11 @@ class LegalContextBuilder:
+         )
+ 
+     # ---------- internals ----------
++    @staticmethod
++    def _priority(block: dict[str, Any]) -> tuple[bool, float]:
++        rerank = block.get("rerank_score")
++        return rerank is not None, float(rerank if rerank is not None else block.get("score") or 0.0)
++
+     @staticmethod
+     def _dedup(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+         """Dedup theo stable_id (Neo4j IDs). Giữ block có final_score cao nhất.
+@@ -551,21 +565,14 @@ class LegalContextBuilder:
+         """
+         seen: dict[str, dict[str, Any]] = {}
+         for b in blocks:
+-            meta = b.get("pinecone_meta") or {}
+-            key_parts = [
+-                b.get("law_document_id") or meta.get("document_id") or "",
+-                meta.get("chapter_id") or b.get("chapter_id") or "",
+-                meta.get("article_id") or b.get("article_id") or "",
+-                meta.get("clause_id") or b.get("clause_id") or "",
+-                meta.get("point_id") or b.get("point_id") or "",
+-            ]
+-            key = "|".join(key_parts)
+-            if not key.strip("|"):
++            stable_id = LegalContextBuilder._extract_stable_id(b)
++            node_key = stable_id.dedup_key()
++            key = f"{stable_id.document_id or ''}|{node_key}"
++            if not node_key:
+                 # Không có stable ID — fallback dùng citation string
+                 key = f"fallback:{b.get('citation') or b.get('vector_id') or id(b)}"
+ 
+-            score = float(b.get("score", 0.0) or 0.0)
+-            if key not in seen or float(seen[key].get("score", 0.0) or 0.0) < score:
++            if key not in seen or LegalContextBuilder._priority(seen[key]) < LegalContextBuilder._priority(b):
+                 seen[key] = b
+         return list(seen.values())
+ 
+diff --git a/backend/services/rag-service/app/rag/steps/cleaner.py b/backend/services/rag-service/app/rag/steps/cleaner.py
+index 72a9e91..795cb2b 100644
+--- a/backend/services/rag-service/app/rag/steps/cleaner.py
++++ b/backend/services/rag-service/app/rag/steps/cleaner.py
+@@ -45,7 +45,7 @@ from app.core.config import log
+ _FILLER_PATTERN = re.compile(
+     r"(?:^|(?<=[^a-zA-ZÀ-ỹà-ỹ0-9_]))("
+     r"cho mình hỏi|cho tôi hỏi|xin hỏi|cho hỏi|mình hỏi|"
+-    r"vậy ạ|vậy nhỉ|ạ|nhỉ|thế|nhé|xin được hỏi"
++    r"vậy ạ|vậy nhỉ|ạ|nhỉ|nhé|xin được hỏi"
+     r")(?:$|(?=[^a-zA-ZÀ-ỹà-ỹ0-9_]))",
+     flags=re.IGNORECASE,
+ )
+@@ -203,7 +203,7 @@ def _rule_based_resolve_followup(
+         "history_dependent": False,
+         "context_summary": "",
+     }
+-    if not history:
++    if not history or not _has_reference_marker(question):
+         return empty
+ 
+     prev_user = ""
+diff --git a/backend/services/rag-service/app/rag/steps/context_builder.py b/backend/services/rag-service/app/rag/steps/context_builder.py
+index 8af8d69..61051c1 100644
+--- a/backend/services/rag-service/app/rag/steps/context_builder.py
++++ b/backend/services/rag-service/app/rag/steps/context_builder.py
+@@ -63,12 +63,13 @@ def build_context_for_llm(blocks: list[dict[str, Any]]) -> str:
+     # 2. Sắp xếp theo score giảm dần
+     # ============================================================
+     deduped.sort(key=lambda b: b.get("score", 0.0), reverse=True)
++    return _format_context_blocks(deduped)
+ 
+-    # ============================================================
+-    # 3. Format LLM-ready
+-    # ============================================================
++
++def _format_context_blocks(blocks: list[dict[str, Any]]) -> str:
++    """Format an already selected sequence without changing evidence identity/order."""
+     lines: list[str] = []
+-    for i, b in enumerate(deduped, start=1):
++    for i, b in enumerate(blocks, start=1):
+         score = b.get("score", 0.0)
+         header = f"--- Nguồn {i} (độ tương đồng: {score:.3f}) ---"
+         body = b.get("context_block") or ""
+@@ -205,8 +206,8 @@ def build_legal_context(
+ 
+     Lưu ý:
+         - Hàm này KHÔNG gọi LLM, KHÔNG retrieval.
+-        - `formatted_context` reuse `build_context_for_llm()` cũ để
+-          KHÔNG phá vỡ format mà B6 đã test.
++        - `formatted_context` dùng cùng format cũ trên evidence đã giữ,
++          cùng thứ tự citations/sources.
+         - `evidence` và `citations` derive từ B4 block + dedup theo stable_id.
+     """
+     # ===== Build RequestInfo (đã có policy + history_dependent) =====
+@@ -241,12 +242,10 @@ def build_legal_context(
+         retrieval_policy=retrieval_policy,
+     )
+ 
+-    # Reuse existing formatter để B6 không phải đổi
+-    formatted_context = build_context_for_llm(retrieved_blocks)
+-
+     builder = LegalContextBuilder(max_evidence=max_evidence)
+-    return builder.build(
++    context = builder.build(
+         request=request,
+         retrieved_blocks=retrieved_blocks,
+-        formatted_context=formatted_context,
+     )
++    context.formatted_context = _format_context_blocks([ev.metadata for ev in context.evidence])
++    return context
+diff --git a/backend/services/rag-service/app/rag/steps/embedding.py b/backend/services/rag-service/app/rag/steps/embedding.py
+index d69aaac..801f21e 100644
+--- a/backend/services/rag-service/app/rag/steps/embedding.py
++++ b/backend/services/rag-service/app/rag/steps/embedding.py
+@@ -34,8 +34,8 @@ def step_embed_batch(engine, texts: list[str]) -> list[list[float]]:
+     ).tolist()
+ 
+ 
+-def step_embed_cleaned_query(engine, cleaned: dict[str, Any]) -> list[float]:
+-    """Embed cleaned_query (kết hợp query + key_legal_terms để retrieval tốt hơn).
++def build_embedding_text(cleaned: dict[str, Any]) -> str:
++    """Text dùng chung cho B3 encode và B5 request.retrieval_query.
+ 
+     Ưu tiên `resolved_query` (câu đã resolve đại từ tham chiếu từ history)
+     vì nó độc lập → embed khớp context tốt hơn câu gốc chứa đại từ.
+@@ -52,4 +52,9 @@ def step_embed_cleaned_query(engine, cleaned: dict[str, Any]) -> list[float]:
+         enriched = f"{base}\nThuật ngữ: {' '.join(terms[:5])}"
+     else:
+         enriched = base
+-    return step_embed_question(engine, enriched)
++    return enriched
++
++
++def step_embed_cleaned_query(engine, cleaned: dict[str, Any]) -> list[float]:
++    """Embed resolved query và key terms bằng cùng text B5 ghi nhận."""
++    return step_embed_question(engine, build_embedding_text(cleaned))
+diff --git a/backend/services/rag-service/app/rag/steps/expansion.py b/backend/services/rag-service/app/rag/steps/expansion.py
+index 63b8835..44e1080 100644
+--- a/backend/services/rag-service/app/rag/steps/expansion.py
++++ b/backend/services/rag-service/app/rag/steps/expansion.py
+@@ -41,27 +41,45 @@ CALL {
+            AS clause_points
+ }
+ OPTIONAL MATCH (d:Document {id: a.document_id})
++OPTIONAL MATCH (ch:Chapter)-[:HAS_ARTICLE]->(a)
+ RETURN a.id AS article_id,
+        a.number AS article_number,
+        a.title AS article_title,
+        d.type AS document_type,
+        d.number AS document_number,
++       ch.id AS chapter_id,
++       ch.number AS chapter_number,
++       ch.title AS chapter_title,
+        k.id AS clause_id,
+        k.number AS clause_number,
+        k.text AS clause_text,
+        clause_points AS clause_points
+ """
+ 
++_ARTICLE_POINTS_QUERY = """
++CALL {
++    WITH a
++    OPTIONAL MATCH (a)-[:HAS_CLAUSE]->(ac:Clause)-[:HAS_POINT]->(p:Point)
++    WITH ac, p ORDER BY ac.number, p.number
++    RETURN collect(CASE WHEN p IS NULL THEN null ELSE {
++        clause: ac.number, number: p.number, text: p.text
++    } END) AS article_points
++}
++"""
++
+ # Lấy toàn bộ Article con của Chapter (DOWN 1 cấp từ Chapter)
+ CYPHER_DOWN_CHAPTER_TO_ARTICLES = """
+ MATCH (c:Chapter {id: $chapter_id})
+ OPTIONAL MATCH (c)-[:HAS_ARTICLE]->(a:Article)
++""" + _ARTICLE_POINTS_QUERY + """
+ RETURN c.id AS chapter_id,
+        c.number AS chapter_number,
+        c.title AS chapter_title,
+        a.id AS article_id,
+        a.number AS article_number,
+-       a.title AS article_title
++       a.title AS article_title,
++       a.text AS article_text,
++       article_points AS article_points
+ """
+ 
+ # Lấy Chapter cha của Article (UP 1 cấp từ Article)
+@@ -78,10 +96,16 @@ RETURN a.id AS article_id,
+ CYPHER_UP_CLAUSE_TO_ARTICLE = """
+ MATCH (k:Clause {id: $clause_id})
+ OPTIONAL MATCH (a:Article)-[:HAS_CLAUSE]->(k)
+-RETURN k.id AS clause_id,
+-       a.id AS article_id,
++OPTIONAL MATCH (c:Chapter)-[:HAS_ARTICLE]->(a)
++""" + _ARTICLE_POINTS_QUERY + """
++RETURN a.id AS article_id,
+        a.number AS article_number,
+-       a.title AS article_title
++       a.title AS article_title,
++       a.text AS article_text,
++       article_points AS article_points,
++       c.id AS chapter_id,
++       c.number AS chapter_number,
++       c.title AS chapter_title
+ """
+ 
+ # Lấy Document header để biết status + effective
+@@ -238,12 +262,13 @@ def _build_block_from_clause_row(
+         "clause_text": row.get("clause_text") or "",
+         "clause_points": clause_points,
+         "article_points": [],
+-        "chapter_number": "",
+-        "chapter_title": "",
++        "chapter_number": str(row.get("chapter_number") or ""),
++        "chapter_title": row.get("chapter_title") or "",
+         "related_amendments": [],
+         "pinecone_meta": {
+             "type": "clause",
+             "document_id": document_id,
++            "chapter_id": row.get("chapter_id"),
+             "article_id": article_id,
+             "clause_id": clause_id,
+         },
+@@ -279,6 +304,8 @@ def _build_block_from_article_row(
+             f"\n    Các điểm của Khoản {row.get('clause_number')}:"
+             if clause_points else "\n    Các điểm:"
+         ) + f"\n{points_text}"
++    if not clause_id and row.get("article_text"):
++        context_block += "\n    Nội dung: " + str(row["article_text"])
+     return {
+         "vector_id": f"expanded:{article_id}{':' + clause_id if clause_id else ''}",
+         "type": "clause" if clause_id else "article",
+@@ -299,6 +326,7 @@ def _build_block_from_article_row(
+         "article_title": row.get("article_title") or "",
+         "clause_number": str(row.get("clause_number") or ""),
+         "clause_text": row.get("clause_text") or "",
++        "article_text": row.get("article_text") or "",
+         "clause_points": clause_points,
+         "article_points": article_points,
+         "chapter_number": str(row.get("chapter_number") or ""),
+@@ -307,6 +335,7 @@ def _build_block_from_article_row(
+         "pinecone_meta": {
+             "type": "article" if not clause_id else "clause",
+             "document_id": document_id,
++            "chapter_id": row.get("chapter_id"),
+             "article_id": article_id,
+             "clause_id": clause_id or None,
+         },
+@@ -377,6 +406,9 @@ def expand_anchor(
+                     up_rows = s.run(CYPHER_UP_CLAUSE_TO_ARTICLE, clause_id=clause_id)
+                     for raw in up_rows:
+                         row = dict(raw)
++                        # The requested node is the parent Article, not its child.
++                        for key in ("clause_id", "clause_number", "clause_text", "clause_points"):
++                            row.pop(key, None)
+                         kind = "neighbor" if expansion == "neighbors" else "up"
+                         block = _build_block_from_article_row(
+                             row, anchor_vid, document_id, kind=kind
+@@ -476,7 +508,7 @@ def expand_all(
+     # Dedup theo (loại node, id) — nhiều anchor có thể cùng Điều ⇒ cùng
+     # trả về cùng tập sibling ⇒ trùng lặp block, phình context & lãng phí
+     # token cho LLM.
+-    seen_node_ids: set[tuple[str, str]] = set()
++    seen_node_ids: dict[tuple[str, str], dict[str, Any]] = {}
+     # Node đã là anchor thì không cần expand lại (đã có text đầy đủ).
+     anchor_clause_ids: set[str] = set()
+     anchor_article_ids: set[str] = set()
+@@ -484,7 +516,7 @@ def expand_all(
+         m = a.get("pinecone_meta") or {}
+         if m.get("clause_id"):
+             anchor_clause_ids.add(str(m["clause_id"]))
+-        if m.get("article_id"):
++        elif m.get("article_id"):
+             anchor_article_ids.add(str(m["article_id"]))
+ 
+     for anchor in anchors:
+@@ -513,10 +545,15 @@ def expand_all(
+             )
+             # Bỏ nếu node đã có trong list, hoặc node đó chính là anchor.
+             if node_key in seen_node_ids:
++                previous = seen_node_ids[node_key]
++                previous["expanded_from"] = list(dict.fromkeys(
++                    previous["expanded_from"] + b["expanded_from"]
++                ))
+                 continue
+-            if node_key[1] in anchor_clause_ids or node_key[1] in anchor_article_ids:
++            if ((node_key[0] == "clause" and node_key[1] in anchor_clause_ids)
++                    or (node_key[0] == "article" and node_key[1] in anchor_article_ids)):
+                 continue
+-            seen_node_ids.add(node_key)
++            seen_node_ids[node_key] = b
+             expanded.append(b)
+             kind_counts[b["expansion_kind"]] = kind_counts.get(b["expansion_kind"], 0) + 1
+ 
+diff --git a/backend/services/rag-service/app/rag/steps/retrieval.py b/backend/services/rag-service/app/rag/steps/retrieval.py
+index dd6cf6b..f4c876e 100644
+--- a/backend/services/rag-service/app/rag/steps/retrieval.py
++++ b/backend/services/rag-service/app/rag/steps/retrieval.py
+@@ -24,6 +24,7 @@ Luồng:
+ """
+ from __future__ import annotations
+ 
++from types import SimpleNamespace
+ from typing import Any
+ 
+ from app.core.config import PINECONE_TOP_K, RERANKER_ENABLED, RERANKER_TOP_N, log
+@@ -207,6 +208,24 @@ def _today_iso() -> str:
+     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+ 
+ 
++def _metadata_context(meta: dict[str, Any]) -> dict[str, Any]:
++    """Use stored text as a labelled fallback when the graph row is missing."""
++    return {
++        "document_id": meta.get("document_id"),
++        "document_type": meta.get("document_type"),
++        "document_number": meta.get("document_number"),
++        "document_title": meta.get("document_title"),
++        "document_issuing_authority": meta.get("issuing_authority"),
++        "document_date_enacted": meta.get("date_enacted"),
++        "document_date_effective": meta.get("date_effective"),
++        **{key: meta.get(key) for key in (
++            "chapter_id", "chapter_number", "chapter_title",
++            "article_id", "article_number", "article_title", "article_text",
++            "clause_id", "clause_number", "clause_text",
++        )},
++    }
++
++
+ # ============================================================
+ # B4g. PRUNE — cắt phần không liên quan sau expansion
+ # ============================================================
+@@ -316,6 +335,8 @@ def prune_blocks(
+         "anchor_kept": 0,
+         "expanded_kept": 0,
+         "expanded_dropped": 0,
++        "dropped_ids": [],
++        "drop_reasons": {},
+     }
+     if not blocks:
+         return [], stats
+@@ -323,10 +344,37 @@ def prune_blocks(
+     query_tokens = _tokenize(query_text)
+ 
+     # Gom theo Điều để xét quan hệ cấu trúc giữa anchor và block mở rộng.
+-    anchor_articles: set[str] = set()
++    def document_id(block):
++        return block.get("law_document_id") or (block.get("pinecone_meta") or {}).get("document_id") or ""
++
++    def article_key(block):
++        meta = block.get("pinecone_meta") or {}
++        return document_id(block), meta.get("article_id") or block.get("article_id") or block.get("article_number")
++
++    def drop(block, reason):
++        block_id = block.get("vector_id") or (block.get("pinecone_meta") or {}).get("clause_id")
++        if block_id:
++            stats["dropped_ids"].append(block_id)
++            stats["drop_reasons"][block_id] = reason
++
++    anchor_articles: set[tuple[str, str]] = set()
++    referenced_clauses: set[tuple[str, str, str]] = set()
++    import re
++
+     for b in blocks:
+-        if b.get("expansion_kind") == "anchor" and b.get("article_number"):
+-            anchor_articles.add(str(b["article_number"]))
++        if b.get("expansion_kind") == "anchor":
++            if b.get("article_number"):
++                anchor_articles.add(article_key(b))
++            # Only recognize explicit same-document references to available clauses.
++            for clause, article in re.findall(
++                r"khoản\s+(\d+\w*)\s+(?:của\s+)?Điều\s+(\d+\w*)",
++                b.get("context_block") or "", re.IGNORECASE,
++            ):
++                referenced_clauses.add((document_id(b), article, clause))
++
++    def is_referenced(block):
++        return (document_id(block), str(block.get("article_number") or ""),
++                str(block.get("clause_number") or "")) in referenced_clauses
+ 
+     # Token của toàn bộ anchor (dùng để mở rộng "chủ đề" của câu hỏi).
+     anchor_tokens: set[str] = set()
+@@ -364,12 +412,13 @@ def prune_blocks(
+                 stats["anchor_kept"] += 1
+             else:
+                 stats["dropped"] += 1
++                drop(b, "anchor_disabled")
+             continue
+ 
+         # --- Block mở rộng: chấm điểm độ liên quan ---
+         same_article = bool(
+             b.get("article_number")
+-            and str(b["article_number"]) in anchor_articles
++            and article_key(b) in anchor_articles
+         )
+ 
+         block_tokens = block_token_sets[idx_b]
+@@ -388,7 +437,7 @@ def prune_blocks(
+ 
+         # Cùng Điều với anchor → sibling clause, chắc chắn liên quan về mặt
+         # cấu trúc (cùng chủ đề xử phạt) ⇒ giữ với điểm ưu tiên.
+-        if same_article:
++        if same_article or is_referenced(b):
+             relevance = max(relevance, PRUNE_MIN_RELEVANCE)
+ 
+         if relevance >= PRUNE_MIN_RELEVANCE:
+@@ -397,17 +446,19 @@ def prune_blocks(
+         else:
+             stats["expanded_dropped"] += 1
+             stats["dropped"] += 1
++            drop(b, "below_relevance")
+ 
+     # Sắp xếp theo điểm giảm dần, giữ tối đa PRUNE_MAX_EXPANDED block.
+     # Ưu tiên anchor trước, block mở rộng sau (để B5 cắt max_evidence theo
+     # thứ tự độ liên quan nhất).
+-    scored_expanded.sort(key=lambda x: (-x[0], x[1]))
++    scored_expanded.sort(key=lambda x: (not is_referenced(x[2]), -x[0], x[1]))
+     for _rel, _idx_b, b in scored_expanded[:PRUNE_MAX_EXPANDED]:
+         kept.append(b)
+         stats["expanded_kept"] += 1
+     for _rel, _idx_b, _b in scored_expanded[PRUNE_MAX_EXPANDED:]:
+         stats["expanded_dropped"] += 1
+         stats["dropped"] += 1
++        drop(_b, "expansion_budget")
+ 
+     stats["kept"] = len(kept)
+     return kept, stats
+@@ -442,7 +493,7 @@ def step_retrieve_hybrid(
+       - Vẫn trả về list dict có các field cũ: citation, context_block, scores,...
+       - Thêm field mới: is_active, effective_from/to, expansion_kind, expanded_from.
+     """
+-    pinecone_top = extra_top_k or PINECONE_TOP_K
++    pinecone_top = max(top_k, extra_top_k or PINECONE_TOP_K)
+     intent = cleaned.get("intent", "general_info")
+     policy = cleaned.get("retrieval_policy") or {}
+     index = engine.get_pinecone_index()
+@@ -462,7 +513,6 @@ def step_retrieve_hybrid(
+ 
+     if not raw_matches:
+         log.info("Hybrid retrieval: Pinecone trả về 0 match.")
+-        return []
+ 
+     # ============================================================
+     # B4b. Soft intent boost (P1) — KHÔNG hard filter
+@@ -487,11 +537,8 @@ def step_retrieve_hybrid(
+     #   - Chạy lexical search → map {clause_id: score 0..1}.
+     #   - Block nào của Pinecone trùng clause_id đó → cộng thêm điểm
+     #     (LEXICAL_BOOST_WEIGHT * score) ⇒ đúng Điều được đưa lên đầu.
+-    #   - Clause trong lexical mà Pinecone KHÔNG trả về → không thêm (tránh
+-    #     phình context); kênh lexical chỉ đóng vai trò RE-RANK.
+-    #
+-    # ⇒ Đây là re-rank trên tập ứng viên của Pinecone, không phải thêm node
+-    #   mới ⇒ không ảnh hưởng expansion/prune, không đụng B5+.
++    #   - Clause chỉ có ở lexical cũng đi qua batch enrich/status/rerank.
++    #     Giữ nguyên boost của vector hits và giới hạn lexical bằng LEXICAL_LIMIT.
+     lexical_query = (
+         cleaned.get("resolved_query")
+         or cleaned.get("cleaned_query")
+@@ -499,6 +546,7 @@ def step_retrieve_hybrid(
+         or ""
+     )
+     lexical_map: dict[str, float] = {}
++    lex_rows: list[dict[str, Any]] = []
+     if lexical_query:
+         try:
+             lex_rows = lexical_search(
+@@ -535,10 +583,29 @@ def step_retrieve_hybrid(
+         except Exception as exc:
+             log.warning("Lexical channel failed: %s", exc)
+ 
++    seen_clauses = {
++        ((m.metadata or {}).get("document_id"), (m.metadata or {}).get("clause_id"))
++        for _, m in boosted
++    }
++    for row in lex_rows:
++        doc_id, article_id, clause_id = (
++            row.get("document_id"), row.get("article_id"), row.get("clause_id")
++        )
++        if not doc_id or not article_id or not clause_id or (doc_id, clause_id) in seen_clauses:
++            continue
++        seen_clauses.add((doc_id, clause_id))
++        boosted.append((
++            LEXICAL_BOOST_WEIGHT * lexical_map.get(clause_id, 0.0),
++            SimpleNamespace(
++                id=f"lexical:{clause_id}", score=None,
++                metadata={**row, "type": "clause", "retrieval_channel": "lexical"},
++            ),
++        ))
++
+     # ============================================================
+     # B4c. Neo4j batch enrich (P0: 1 round-trip duy nhất)
+     # ============================================================
+-    batch_matches: list[tuple[float, Any]] = boosted[:pinecone_top]
++    batch_matches: list[tuple[float, Any]] = boosted
+     batch_params = []
+     scored_ids: list[str] = []
+     match_by_id: dict[str, tuple[float, Any]] = {}
+@@ -580,17 +647,28 @@ def step_retrieve_hybrid(
+     # ============================================================
+     results: list[dict[str, Any]] = []
+     for vid in scored_ids:
+-        ctx = ctx_by_vid.get(vid, {})
+         score, m = match_by_id[vid]
+         meta = m.metadata or {}
++        ctx = ctx_by_vid.get(vid, {})
++        enrichment_missing = not ctx
++        if enrichment_missing:
++            ctx = _metadata_context(meta)
++        context_block = build_llm_context(ctx)
++        points_text = str(meta.get("points_text") or "") if enrichment_missing else ""
++        if points_text:
++            context_block += "\n    Các điểm (Pinecone metadata):\n" + points_text
+         results.append({
+             "score": score,
+             "pinecone_score": m.score,
+             "boosted": abs(score - (m.score or 0.0)) > 1e-6,
+             "vector_id": vid,
+             "type": meta.get("type"),
+-            "citation": build_citation(ctx) if ctx else "",
+-            "context_block": build_llm_context(ctx) if ctx else "",
++            "citation": build_citation(ctx),
++            "context_block": context_block,
++            "enrichment_missing": enrichment_missing,
++            "text_source": (
++                "pinecone_metadata" if enrichment_missing else "neo4j"
++            ),
+             "law_document_type": (ctx.get("document_type") or ""),
+             "law_document_number": (ctx.get("document_number") or ""),
+             "law_document_id": meta.get("document_id") or "",
+@@ -604,6 +682,8 @@ def step_retrieve_hybrid(
+             "article_title": (ctx.get("article_title") or meta.get("article_title") or ""),
+             "clause_number": str(ctx.get("clause_number") or meta.get("clause_number") or ""),
+             "clause_text": ctx.get("clause_text") or "",
++            "article_text": ctx.get("article_text") or "",
++            "points_text": points_text,
+             # --- B4 mới: Điểm (Point) ---
+             # Điểm chứa mô tả hành vi vi phạm cụ thể (điều kiện để áp dụng
+             # mức phạt của Khoản). Không có Điểm → LLM không biết hành vi
+@@ -676,6 +756,9 @@ def step_retrieve_hybrid(
+     if results:
+         before_prune = len(results)
+         results, prune_stats = prune_blocks(results, prune_query)
++        if results:
++            # Carry diagnostics without changing the B4 list or B5 public schema.
++            results[0]["pruning_stats"] = prune_stats
+         if prune_stats["dropped"]:
+             log.info(
+                 "Prune: %d → %d blocks (dropped=%d: anchor=%d, expanded kept=%d)",
+diff --git a/backend/services/rag-service/tests/unit_test/conftest.py b/backend/services/rag-service/tests/unit_test/conftest.py
+index d5cbc5b..e5ed246 100644
+--- a/backend/services/rag-service/tests/unit_test/conftest.py
++++ b/backend/services/rag-service/tests/unit_test/conftest.py
+@@ -132,6 +132,7 @@ def mock_engine(mock_llm, sample_context_blocks):
+ 
+     engine = MagicMock()
+     engine.get_llm.return_value = mock_llm
++    engine.get_cleaner_llm.return_value = mock_llm
+     engine.get_verifier_llm.return_value = mock_llm
+ 
+     # Mock embedder - trả object numpy-like có .tolist() (patch attribute động)

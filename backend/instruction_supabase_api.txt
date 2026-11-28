@@ -14,7 +14,7 @@ Copy these into your environment so your handler can verify users and use supaba
 Details:
 .env
 SUPABASE_URL=https://tnbkodmuhoopgnynqmkm.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_1FIsgR7HjOMIBgHip57ppw_8Bt_SGLG
+SUPABASE_PUBLISHABLE_KEY=<SUPABASE_PUBLISHABLE_KEY>
 SUPABASE_SECRET_KEY=sb_secret_mlbPj••••••••••••••••••••
 SUPABASE_JWKS_URL=https://tnbkodmuhoopgnynqmkm.supabase.co/auth/v1/.well-known/jwks.json
 On Edge Functions these are injected automatically. For other runtimes, copy the values above. Manage keys in API Keys settings.

@@ -22,6 +22,13 @@ logging.basicConfig(
 )
 log = logging.getLogger("chat-service")
 
+# TASK07G4Q — Credential hygiene.
+# The MongoDB URI embeds the account credentials. A root-level filter scrubs
+# them from every log record (including exception tracebacks).
+from app.core.redaction import install_redaction_filter  # noqa: E402
+
+install_redaction_filter()
+
 
 # Mongo
 MONGODB_URI = os.getenv("MONGODB_URI")

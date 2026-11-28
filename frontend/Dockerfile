@@ -39,6 +39,7 @@ FROM nginx:1.27-alpine
 
 # Copy bundle Vite đã build sang nginx html dir
 COPY --from=builder /home/app/dist /usr/share/nginx/html
+COPY nginx.spa.conf /etc/nginx/conf.d/default.conf
 
 # Healthcheck đơn giản (kiểm tra nginx còn sống)
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \

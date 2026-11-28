@@ -132,6 +132,7 @@ def mock_engine(mock_llm, sample_context_blocks):
 
     engine = MagicMock()
     engine.get_llm.return_value = mock_llm
+    engine.get_cleaner_llm.return_value = mock_llm
     engine.get_verifier_llm.return_value = mock_llm
 
     # Mock embedder - trả object numpy-like có .tolist() (patch attribute động)
@@ -219,10 +220,32 @@ def mock_engine(mock_llm, sample_context_blocks):
             "Quy tắc nhường đường",
         ),
     ]
+    # Complete the identities for this explicit active-document scenario.
+    # Values copy the configured match/source fields, not legal conclusions.
+    rows[0].update(clause_id="D168-2024-ND-CP-A-6-K4", clause_number="4")
+    # Reuse the existing mock's body verbatim; header-only rows cannot serve as
+    # legal-text evidence. This is fixture data, not a verified legal quotation.
+    rows[0]["clause_text"] = sample_context_blocks[0]["context_block"].split("Khoản 4: ", 1)[1]
+    rows[1]["chapter_id"] = "L36-2024-QH15-CIII"
     # session.run(...) phải trả về object có thể iterate thành rows
     cursor = MagicMock()
     cursor.__iter__ = lambda self: iter(rows)
-    session.run.return_value = cursor
+    from app.rag.steps.expansion import CYPHER_DOCUMENT_META
+    from app.rag.steps.lexical import NEO4J_LEXICAL_SEARCH
+
+    def run(query, **params):
+        if query == NEO4J_LEXICAL_SEARCH:
+            return []  # This fixture configures vector hits, not lexical hits.
+        if query == CYPHER_DOCUMENT_META:
+            status_cursor = MagicMock()
+            status_cursor.single.return_value = {
+                "document_id": params["document_id"], "status": "active",
+                "date_effective": "2025-01-01", "effective_to": None,
+            }
+            return status_cursor
+        return cursor
+
+    session.run.side_effect = run
 
     # context manager support
     cm = MagicMock()

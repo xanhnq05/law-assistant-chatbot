@@ -1,0 +1,1317 @@
+{
+  "description": "Offline synthetic evidence snapshots; markers are not legal text. B2 changes are measured by regression expected/actual; no evidence changes in stage 1.",
+  "before": {
+    "vector_pool": {
+      "count": 8,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-2-K2",
+        "clause:D-TEST:D-TEST-A-3-K3",
+        "clause:D-TEST:D-TEST-A-4-K4",
+        "clause:D-TEST:D-TEST-A-5-K5",
+        "clause:D-TEST:D-TEST-A-6-K6",
+        "clause:D-TEST:D-TEST-A-7-K7",
+        "clause:D-TEST:D-TEST-A-8-K8"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K1",
+        "D-TEST-A-2-K2",
+        "D-TEST-A-3-K3",
+        "D-TEST-A-4-K4",
+        "D-TEST-A-5-K5",
+        "D-TEST-A-6-K6",
+        "D-TEST-A-7-K7",
+        "D-TEST-A-8-K8"
+      ],
+      "context_chars": 2127,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1",
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    "lexical_only": {
+      "count": 0,
+      "ids": [],
+      "node_ids": [],
+      "context_chars": 0,
+      "present_markers": [],
+      "chapter_ids": [],
+      "origins": []
+    },
+    "metadata_fallback": {
+      "count": 1,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K1"
+      ],
+      "context_chars": 0,
+      "present_markers": [],
+      "chapter_ids": [
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        []
+      ]
+    },
+    "parent": {
+      "count": 0,
+      "ids": [],
+      "node_ids": [],
+      "context_chars": 0,
+      "present_markers": [],
+      "chapter_ids": [],
+      "origins": []
+    },
+    "chapter_down": {
+      "count": 1,
+      "ids": [
+        "expanded:D-TEST-A-1"
+      ],
+      "node_ids": [
+        "D-TEST-A-1"
+      ],
+      "context_chars": 21,
+      "present_markers": [],
+      "chapter_ids": [
+        null
+      ],
+      "origins": [
+        [
+          "CHAPTER_ANCHOR"
+        ]
+      ]
+    },
+    "siblings": {
+      "count": 1,
+      "ids": [
+        "expanded:D-TEST-A-1-K2"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K2"
+      ],
+      "context_chars": 106,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "chapter_ids": [
+        null
+      ],
+      "origins": [
+        [
+          "clause:D-TEST:D-TEST-A-1-K1"
+        ]
+      ]
+    },
+    "shared_sibling": {
+      "count": 1,
+      "ids": [
+        "expanded:D-TEST-A-1-K3"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K3"
+      ],
+      "context_chars": 106,
+      "present_markers": [],
+      "chapter_ids": [
+        null
+      ],
+      "origins": [
+        [
+          "clause:D-TEST:D-TEST-A-1-K1"
+        ]
+      ]
+    },
+    "required_pruning": {
+      "count": 9,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K2",
+        "clause:D-TEST:D-TEST-A-1-K3",
+        "clause:D-TEST:D-TEST-A-1-K4",
+        "clause:D-TEST:D-TEST-A-1-K5",
+        "clause:D-TEST:D-TEST-A-1-K6",
+        "clause:D-TEST:D-TEST-A-1-K7",
+        "clause:D-TEST:D-TEST-A-1-K8",
+        "clause:D-TEST:D-TEST-A-1-K9"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K1",
+        "D-TEST-A-1-K2",
+        "D-TEST-A-1-K3",
+        "D-TEST-A-1-K4",
+        "D-TEST-A-1-K5",
+        "D-TEST-A-1-K6",
+        "D-TEST-A-1-K7",
+        "D-TEST-A-1-K8",
+        "D-TEST-A-1-K9"
+      ],
+      "context_chars": 283,
+      "present_markers": [],
+      "chapter_ids": [
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    "pruning_trace": {
+      "count": 9,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K2",
+        "clause:D-TEST:D-TEST-A-1-K3",
+        "clause:D-TEST:D-TEST-A-1-K4",
+        "clause:D-TEST:D-TEST-A-1-K5",
+        "clause:D-TEST:D-TEST-A-1-K6",
+        "clause:D-TEST:D-TEST-A-1-K7",
+        "clause:D-TEST:D-TEST-A-1-K8",
+        "clause:D-TEST:D-TEST-A-1-K9"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1",
+        "clause:D-TEST-A-1-K2",
+        "clause:D-TEST-A-1-K3",
+        "clause:D-TEST-A-1-K4",
+        "clause:D-TEST-A-1-K5",
+        "clause:D-TEST-A-1-K6",
+        "clause:D-TEST-A-1-K7",
+        "clause:D-TEST-A-1-K8",
+        "clause:D-TEST-A-1-K9"
+      ],
+      "content_chars": 170,
+      "formatted_chars": 920,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_CLAUSE_2"
+      ],
+      "stats": {
+        "b4_count": 9,
+        "deduped_count": 9,
+        "kept_count": 9,
+        "dropped_count": 0,
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 1,
+            "horizontal": 8
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "article_tail": {
+      "count": 1,
+      "ids": [
+        "article:D-TEST:D-TEST-A-1"
+      ],
+      "node_ids": [
+        "article:D-TEST-A-1"
+      ],
+      "content_chars": 4222,
+      "formatted_chars": 4261,
+      "present_markers": [],
+      "stats": {
+        "b4_count": 1,
+        "deduped_count": 1,
+        "kept_count": 1,
+        "dropped_count": 0,
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 1
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "clause_content": {
+      "count": 1,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1"
+      ],
+      "content_chars": 18,
+      "formatted_chars": 75,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1"
+      ],
+      "stats": {
+        "b4_count": 1,
+        "deduped_count": 1,
+        "kept_count": 1,
+        "dropped_count": 0,
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 1
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "format_cap": {
+      "count": 10,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K2",
+        "clause:D-TEST:D-TEST-A-1-K3",
+        "clause:D-TEST:D-TEST-A-1-K4",
+        "clause:D-TEST:D-TEST-A-1-K5",
+        "clause:D-TEST:D-TEST-A-1-K6",
+        "clause:D-TEST:D-TEST-A-1-K7",
+        "clause:D-TEST:D-TEST-A-1-K8",
+        "clause:D-TEST:D-TEST-A-1-K9",
+        "clause:D-TEST:D-TEST-A-1-K10"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1",
+        "clause:D-TEST-A-1-K2",
+        "clause:D-TEST-A-1-K3",
+        "clause:D-TEST-A-1-K4",
+        "clause:D-TEST-A-1-K5",
+        "clause:D-TEST-A-1-K6",
+        "clause:D-TEST-A-1-K7",
+        "clause:D-TEST-A-1-K8",
+        "clause:D-TEST-A-1-K9",
+        "clause:D-TEST-A-1-K10"
+      ],
+      "content_chars": 190,
+      "formatted_chars": 931,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_CLAUSE_2"
+      ],
+      "stats": {
+        "b4_count": 12,
+        "deduped_count": 12,
+        "kept_count": 10,
+        "dropped_count": 2,
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 10
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "rerank_order": {
+      "count": 2,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K2"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1",
+        "clause:D-TEST-A-1-K2"
+      ],
+      "content_chars": 37,
+      "formatted_chars": 152,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_CLAUSE_2"
+      ],
+      "stats": {
+        "b4_count": 2,
+        "deduped_count": 2,
+        "kept_count": 2,
+        "dropped_count": 0,
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 2
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "dedup": {
+      "count": 2,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K1"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1",
+        "clause:D-TEST-A-1-K1"
+      ],
+      "content_chars": 37,
+      "formatted_chars": 75,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1"
+      ],
+      "stats": {
+        "b4_count": 2,
+        "deduped_count": 2,
+        "kept_count": 2,
+        "dropped_count": 0,
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 2
+          },
+          "dropped_inactive": 0
+        }
+      }
+    }
+  },
+  "after": {
+    "vector_pool": {
+      "count": 20,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-2-K2",
+        "clause:D-TEST:D-TEST-A-3-K3",
+        "clause:D-TEST:D-TEST-A-4-K4",
+        "clause:D-TEST:D-TEST-A-5-K5",
+        "clause:D-TEST:D-TEST-A-6-K6",
+        "clause:D-TEST:D-TEST-A-7-K7",
+        "clause:D-TEST:D-TEST-A-8-K8",
+        "clause:D-TEST:D-TEST-A-9-K9",
+        "clause:D-TEST:D-TEST-A-10-K10",
+        "clause:D-TEST:D-TEST-A-11-K11",
+        "clause:D-TEST:D-TEST-A-12-K12",
+        "clause:D-TEST:D-TEST-A-13-K13",
+        "clause:D-TEST:D-TEST-A-14-K14",
+        "clause:D-TEST:D-TEST-A-15-K15",
+        "clause:D-TEST:D-TEST-A-16-K16",
+        "clause:D-TEST:D-TEST-A-17-K17",
+        "clause:D-TEST:D-TEST-A-18-K18",
+        "clause:D-TEST:D-TEST-A-19-K19",
+        "clause:D-TEST:D-TEST-A-20-K20"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K1",
+        "D-TEST-A-2-K2",
+        "D-TEST-A-3-K3",
+        "D-TEST-A-4-K4",
+        "D-TEST-A-5-K5",
+        "D-TEST-A-6-K6",
+        "D-TEST-A-7-K7",
+        "D-TEST-A-8-K8",
+        "D-TEST-A-9-K9",
+        "D-TEST-A-10-K10",
+        "D-TEST-A-11-K11",
+        "D-TEST-A-12-K12",
+        "D-TEST-A-13-K13",
+        "D-TEST-A-14-K14",
+        "D-TEST-A-15-K15",
+        "D-TEST-A-16-K16",
+        "D-TEST-A-17-K17",
+        "D-TEST-A-18-K18",
+        "D-TEST-A-19-K19",
+        "D-TEST-A-20-K20"
+      ],
+      "context_chars": 5374,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1",
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    "lexical_only": {
+      "count": 1,
+      "ids": [
+        "lexical:D-TEST-A-2-K2"
+      ],
+      "node_ids": [
+        "D-TEST-A-2-K2"
+      ],
+      "context_chars": 265,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        []
+      ]
+    },
+    "metadata_fallback": {
+      "count": 1,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K1"
+      ],
+      "context_chars": 102,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        []
+      ]
+    },
+    "parent": {
+      "count": 1,
+      "ids": [
+        "expanded:D-TEST-A-1"
+      ],
+      "node_ids": [
+        "D-TEST-A-1"
+      ],
+      "context_chars": 58,
+      "present_markers": [
+        "SYNTHETIC_ARTICLE_BODY"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [
+          "clause:D-TEST:D-TEST-A-1-K1"
+        ]
+      ]
+    },
+    "chapter_down": {
+      "count": 1,
+      "ids": [
+        "expanded:D-TEST-A-1"
+      ],
+      "node_ids": [
+        "D-TEST-A-1"
+      ],
+      "context_chars": 116,
+      "present_markers": [
+        "SYNTHETIC_ARTICLE_BODY",
+        "SYNTHETIC_DOWN_POINT"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [
+          "CHAPTER_ANCHOR"
+        ]
+      ]
+    },
+    "siblings": {
+      "count": 1,
+      "ids": [
+        "expanded:D-TEST-A-1-K2"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K2"
+      ],
+      "context_chars": 106,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [
+          "clause:D-TEST:D-TEST-A-1-K1"
+        ]
+      ]
+    },
+    "shared_sibling": {
+      "count": 1,
+      "ids": [
+        "expanded:D-TEST-A-1-K3"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K3"
+      ],
+      "context_chars": 106,
+      "present_markers": [],
+      "chapter_ids": [
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [
+          "clause:D-TEST:D-TEST-A-1-K1",
+          "clause:D-TEST:D-TEST-A-1-K2"
+        ]
+      ]
+    },
+    "required_pruning": {
+      "count": 9,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K12",
+        "clause:D-TEST:D-TEST-A-1-K2",
+        "clause:D-TEST:D-TEST-A-1-K3",
+        "clause:D-TEST:D-TEST-A-1-K4",
+        "clause:D-TEST:D-TEST-A-1-K5",
+        "clause:D-TEST:D-TEST-A-1-K6",
+        "clause:D-TEST:D-TEST-A-1-K7",
+        "clause:D-TEST:D-TEST-A-1-K8"
+      ],
+      "node_ids": [
+        "D-TEST-A-1-K1",
+        "D-TEST-A-1-K12",
+        "D-TEST-A-1-K2",
+        "D-TEST-A-1-K3",
+        "D-TEST-A-1-K4",
+        "D-TEST-A-1-K5",
+        "D-TEST-A-1-K6",
+        "D-TEST-A-1-K7",
+        "D-TEST-A-1-K8"
+      ],
+      "context_chars": 306,
+      "present_markers": [
+        "SYNTHETIC_REQUIRED_EXCEPTION",
+        "SYNTHETIC_REQUIRED_POINT"
+      ],
+      "chapter_ids": [
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I",
+        "D-TEST-CH-I"
+      ],
+      "origins": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    "pruning_trace": {
+      "count": 9,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K2",
+        "clause:D-TEST:D-TEST-A-1-K3",
+        "clause:D-TEST:D-TEST-A-1-K4",
+        "clause:D-TEST:D-TEST-A-1-K5",
+        "clause:D-TEST:D-TEST-A-1-K6",
+        "clause:D-TEST:D-TEST-A-1-K7",
+        "clause:D-TEST:D-TEST-A-1-K8",
+        "clause:D-TEST:D-TEST-A-1-K9"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1",
+        "clause:D-TEST-A-1-K2",
+        "clause:D-TEST-A-1-K3",
+        "clause:D-TEST-A-1-K4",
+        "clause:D-TEST-A-1-K5",
+        "clause:D-TEST-A-1-K6",
+        "clause:D-TEST-A-1-K7",
+        "clause:D-TEST-A-1-K8",
+        "clause:D-TEST-A-1-K9"
+      ],
+      "content_chars": 359,
+      "formatted_chars": 920,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1",
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "stats": {
+        "b4_count": 9,
+        "deduped_count": 9,
+        "kept_count": 9,
+        "dropped_count": 0,
+        "pruning": {
+          "kept": 9,
+          "dropped": 3,
+          "anchor_kept": 1,
+          "expanded_kept": 8,
+          "expanded_dropped": 3,
+          "dropped_ids": [
+            "clause:D-TEST:D-TEST-A-1-K10",
+            "clause:D-TEST:D-TEST-A-1-K11",
+            "clause:D-TEST:D-TEST-A-1-K12"
+          ],
+          "drop_reasons": {
+            "clause:D-TEST:D-TEST-A-1-K10": "expansion_budget",
+            "clause:D-TEST:D-TEST-A-1-K11": "expansion_budget",
+            "clause:D-TEST:D-TEST-A-1-K12": "expansion_budget"
+          }
+        },
+        "dropped_ids": [],
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 1,
+            "horizontal": 8
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "article_tail": {
+      "count": 1,
+      "ids": [
+        "article:D-TEST:D-TEST-A-1"
+      ],
+      "node_ids": [
+        "article:D-TEST-A-1"
+      ],
+      "content_chars": 5122,
+      "formatted_chars": 4261,
+      "present_markers": [
+        "SYNTHETIC_ARTICLE_TAIL"
+      ],
+      "stats": {
+        "b4_count": 1,
+        "deduped_count": 1,
+        "kept_count": 1,
+        "dropped_count": 0,
+        "pruning": {
+          "kept": 1,
+          "dropped": 0,
+          "anchor_kept": 1,
+          "expanded_kept": 0,
+          "expanded_dropped": 0,
+          "dropped_ids": [],
+          "drop_reasons": {}
+        },
+        "dropped_ids": [],
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 1
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "clause_content": {
+      "count": 1,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1"
+      ],
+      "content_chars": 39,
+      "formatted_chars": 75,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1"
+      ],
+      "stats": {
+        "b4_count": 1,
+        "deduped_count": 1,
+        "kept_count": 1,
+        "dropped_count": 0,
+        "dropped_ids": [],
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 1
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "format_cap": {
+      "count": 10,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1",
+        "clause:D-TEST:D-TEST-A-1-K2",
+        "clause:D-TEST:D-TEST-A-1-K3",
+        "clause:D-TEST:D-TEST-A-1-K4",
+        "clause:D-TEST:D-TEST-A-1-K5",
+        "clause:D-TEST:D-TEST-A-1-K6",
+        "clause:D-TEST:D-TEST-A-1-K7",
+        "clause:D-TEST:D-TEST-A-1-K8",
+        "clause:D-TEST:D-TEST-A-1-K9",
+        "clause:D-TEST:D-TEST-A-1-K10"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1",
+        "clause:D-TEST-A-1-K2",
+        "clause:D-TEST-A-1-K3",
+        "clause:D-TEST-A-1-K4",
+        "clause:D-TEST-A-1-K5",
+        "clause:D-TEST-A-1-K6",
+        "clause:D-TEST-A-1-K7",
+        "clause:D-TEST-A-1-K8",
+        "clause:D-TEST-A-1-K9",
+        "clause:D-TEST-A-1-K10"
+      ],
+      "content_chars": 401,
+      "formatted_chars": 771,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1",
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "stats": {
+        "b4_count": 12,
+        "deduped_count": 12,
+        "kept_count": 10,
+        "dropped_count": 2,
+        "dropped_ids": [
+          "clause:D-TEST:D-TEST-A-1-K11",
+          "clause:D-TEST:D-TEST-A-1-K12"
+        ],
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 10
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "rerank_order": {
+      "count": 2,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K2",
+        "clause:D-TEST:D-TEST-A-1-K1"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K2",
+        "clause:D-TEST-A-1-K1"
+      ],
+      "content_chars": 79,
+      "formatted_chars": 152,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1",
+        "SYNTHETIC_CLAUSE_2",
+        "SYNTHETIC_POINT_2"
+      ],
+      "stats": {
+        "b4_count": 2,
+        "deduped_count": 2,
+        "kept_count": 2,
+        "dropped_count": 0,
+        "dropped_ids": [],
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 2
+          },
+          "dropped_inactive": 0
+        }
+      }
+    },
+    "dedup": {
+      "count": 1,
+      "ids": [
+        "clause:D-TEST:D-TEST-A-1-K1"
+      ],
+      "node_ids": [
+        "clause:D-TEST-A-1-K1"
+      ],
+      "content_chars": 39,
+      "formatted_chars": 75,
+      "present_markers": [
+        "SYNTHETIC_CLAUSE_1",
+        "SYNTHETIC_POINT_1"
+      ],
+      "stats": {
+        "b4_count": 2,
+        "deduped_count": 1,
+        "kept_count": 1,
+        "dropped_count": 0,
+        "dropped_ids": [],
+        "retrieval_policy": {
+          "expansion": "none",
+          "filters": {}
+        },
+        "expansion_executed": {
+          "kind_counts": {
+            "anchor": 1
+          },
+          "dropped_inactive": 0
+        }
+      }
+    }
+  },
+  "transitions": [
+    {
+      "stage": 1,
+      "changes": {}
+    },
+    {
+      "stage": 2,
+      "changes": {
+        "vector_pool": {
+          "evidence_before": 8,
+          "evidence_after": 20,
+          "added_ids": [
+            "clause:D-TEST:D-TEST-A-9-K9",
+            "clause:D-TEST:D-TEST-A-10-K10",
+            "clause:D-TEST:D-TEST-A-11-K11",
+            "clause:D-TEST:D-TEST-A-12-K12",
+            "clause:D-TEST:D-TEST-A-13-K13",
+            "clause:D-TEST:D-TEST-A-14-K14",
+            "clause:D-TEST:D-TEST-A-15-K15",
+            "clause:D-TEST:D-TEST-A-16-K16",
+            "clause:D-TEST:D-TEST-A-17-K17",
+            "clause:D-TEST:D-TEST-A-18-K18",
+            "clause:D-TEST:D-TEST-A-19-K19",
+            "clause:D-TEST:D-TEST-A-20-K20"
+          ],
+          "removed_ids": [],
+          "restored_markers": [],
+          "chapter_ids": [
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+          ]
+        },
+        "lexical_only": {
+          "evidence_before": 0,
+          "evidence_after": 1,
+          "added_ids": [
+            "lexical:D-TEST-A-2-K2"
+          ],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_CLAUSE_2",
+            "SYNTHETIC_POINT_2"
+          ],
+          "chapter_ids": [
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            []
+          ]
+        },
+        "metadata_fallback": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_CLAUSE_1",
+            "SYNTHETIC_POINT_1"
+          ],
+          "chapter_ids": [
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            []
+          ]
+        },
+        "article_tail": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_ARTICLE_TAIL"
+          ]
+        }
+      }
+    },
+    {
+      "stage": 3,
+      "changes": {
+        "parent": {
+          "evidence_before": 0,
+          "evidence_after": 1,
+          "added_ids": [
+            "expanded:D-TEST-A-1"
+          ],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_ARTICLE_BODY"
+          ],
+          "chapter_ids": [
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            [
+              "clause:D-TEST:D-TEST-A-1-K1"
+            ]
+          ]
+        },
+        "chapter_down": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_ARTICLE_BODY",
+            "SYNTHETIC_DOWN_POINT"
+          ],
+          "chapter_ids": [
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            [
+              "CHAPTER_ANCHOR"
+            ]
+          ]
+        },
+        "siblings": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [],
+          "chapter_ids": [
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            [
+              "clause:D-TEST:D-TEST-A-1-K1"
+            ]
+          ]
+        },
+        "shared_sibling": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [],
+          "chapter_ids": [
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            [
+              "clause:D-TEST:D-TEST-A-1-K1",
+              "clause:D-TEST:D-TEST-A-1-K2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "stage": 4,
+      "changes": {
+        "required_pruning": {
+          "evidence_before": 9,
+          "evidence_after": 9,
+          "added_ids": [
+            "clause:D-TEST:D-TEST-A-1-K12"
+          ],
+          "removed_ids": [
+            "clause:D-TEST:D-TEST-A-1-K9"
+          ],
+          "restored_markers": [
+            "SYNTHETIC_REQUIRED_EXCEPTION",
+            "SYNTHETIC_REQUIRED_POINT"
+          ],
+          "chapter_ids": [
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I",
+            "D-TEST-CH-I"
+          ],
+          "origins": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            []
+          ]
+        },
+        "pruning_trace": {
+          "evidence_before": 9,
+          "evidence_after": 9,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [],
+          "pruning": {
+            "kept": 9,
+            "dropped": 3,
+            "anchor_kept": 1,
+            "expanded_kept": 8,
+            "expanded_dropped": 3,
+            "dropped_ids": [
+              "clause:D-TEST:D-TEST-A-1-K10",
+              "clause:D-TEST:D-TEST-A-1-K11",
+              "clause:D-TEST:D-TEST-A-1-K12"
+            ],
+            "drop_reasons": {
+              "clause:D-TEST:D-TEST-A-1-K10": "expansion_budget",
+              "clause:D-TEST:D-TEST-A-1-K11": "expansion_budget",
+              "clause:D-TEST:D-TEST-A-1-K12": "expansion_budget"
+            }
+          }
+        },
+        "article_tail": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [],
+          "pruning": {
+            "kept": 1,
+            "dropped": 0,
+            "anchor_kept": 1,
+            "expanded_kept": 0,
+            "expanded_dropped": 0,
+            "dropped_ids": [],
+            "drop_reasons": {}
+          }
+        }
+      }
+    },
+    {
+      "stage": 5,
+      "changes": {
+        "pruning_trace": {
+          "evidence_before": 9,
+          "evidence_after": 9,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_POINT_1",
+            "SYNTHETIC_POINT_2"
+          ],
+          "pruning": {
+            "kept": 9,
+            "dropped": 3,
+            "anchor_kept": 1,
+            "expanded_kept": 8,
+            "expanded_dropped": 3,
+            "dropped_ids": [
+              "clause:D-TEST:D-TEST-A-1-K10",
+              "clause:D-TEST:D-TEST-A-1-K11",
+              "clause:D-TEST:D-TEST-A-1-K12"
+            ],
+            "drop_reasons": {
+              "clause:D-TEST:D-TEST-A-1-K10": "expansion_budget",
+              "clause:D-TEST:D-TEST-A-1-K11": "expansion_budget",
+              "clause:D-TEST:D-TEST-A-1-K12": "expansion_budget"
+            }
+          }
+        },
+        "article_tail": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [],
+          "pruning": {
+            "kept": 1,
+            "dropped": 0,
+            "anchor_kept": 1,
+            "expanded_kept": 0,
+            "expanded_dropped": 0,
+            "dropped_ids": [],
+            "drop_reasons": {}
+          }
+        },
+        "clause_content": {
+          "evidence_before": 1,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_POINT_1"
+          ]
+        },
+        "format_cap": {
+          "evidence_before": 10,
+          "evidence_after": 10,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_POINT_1",
+            "SYNTHETIC_POINT_2"
+          ]
+        },
+        "rerank_order": {
+          "evidence_before": 2,
+          "evidence_after": 2,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_POINT_1",
+            "SYNTHETIC_POINT_2"
+          ]
+        },
+        "dedup": {
+          "evidence_before": 2,
+          "evidence_after": 1,
+          "added_ids": [],
+          "removed_ids": [],
+          "restored_markers": [
+            "SYNTHETIC_POINT_1"
+          ]
+        }
+      }
+    }
+  ]
+}

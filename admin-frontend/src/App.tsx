@@ -24,21 +24,11 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 }
 
 function App() {
-  const parseOAuthToken = useAdminAuth((s) => s.parseOAuthToken);
   const token = useAdminAuth((s) => s.token);
   const user = useAdminAuth((s) => s.user);
   const fetchMe = useAdminAuth((s) => s.fetchMe);
 
-  // OAuth callback: parse #token= từ URL
-  useEffect(() => {
-    if (window.location.hash) {
-      parseOAuthToken(window.location.hash).finally(() => {
-        window.history.replaceState(null, "", window.location.pathname);
-      });
-    }
-  }, [parseOAuthToken]);
-
-  // Reload: có token nhưng chưa có user → fetchMe
+  // Reload: có token nhưng chưa có user → fetchMe.
   useEffect(() => {
     if (token && !user) fetchMe();
   }, [token, user, fetchMe]);

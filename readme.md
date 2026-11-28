@@ -1,152 +1,38 @@
-# Trợ Lý Pháp Luật - RAG Chatbot
+# Trợ Lý Pháp Luật
 
-Hệ thống chatbot pháp luật Việt Nam (Google OAuth + MongoDB + RAG pipeline).
+Chatbot pháp luật giao thông Việt Nam do một người phát triển toàn bộ B1–B8. Bản này chạy demo localhost bằng Docker Compose. Bộ văn bản phục vụ demo gồm NĐ151, NĐ168, NĐ184 và NĐ236 đã có trong các kho kết nối.
 
-## Chạy bằng Docker
+## Khởi chạy
 
-Yêu cầu: [Docker Desktop](https://www.docker.com/products/docker-desktop/) đã cài.
+1. Cài Git và Docker Desktop ở chế độ Linux containers. Clone repo và mở PowerShell ở thư mục dự án.
+2. Tạo backend/.env từ backend/.env.example trong lần thiết lập đầu. Điền cấu hình MongoDB, Neo4j, Pinecone, Supabase, Groq, JWT và Google OAuth của môi trường demo. Compose truyền cùng backend/.env cho bốn dịch vụ backend. Dùng index và graph đã có dữ liệu để thử chat.
+3. Chạy các lệnh sau từ thư mục dự án.
 
-### 1. Chuẩn bị `.env`
+    Copy-Item backend/.env.example backend/.env
+    docker compose config --quiet
+    docker compose up -d --build --wait
+    docker compose ps
 
-File `.env` ở thư mục gốc dự án đã có sẵn secret — cứ dùng luôn. Nếu muốn thay đổi, sửa trực tiếp file đó (KHÔNG commit lên git).
+Chỉ chạy lệnh Copy-Item khi chưa có backend/.env. Frontend, Admin và các cổng backend chỉ publish trên IPv4 loopback. Chạy docker compose down để dừng demo.
 
-Đảm bảo 2 URL Google OAuth trong `.env` đã được add vào Google Cloud Console → Authorized redirect URIs:
-```
-http://localhost:8080/auth/google/callback
-```
+- **User Chat** tại http://localhost:8080. Đăng nhập bằng Google. Callback đang dùng cho demo là http://localhost:8001/auth/google/callback. Google Cloud Console cần đăng ký đúng URI này cho OAuth client sử dụng. Nếu đã đăng ký và hoạt động, giữ nguyên cấu hình hiện tại.
+- **Admin** tại http://localhost:5174. Profile demo mặc định dùng admin/admin khi DEMO_ADMIN_LOGIN_ENABLED=true và APP_ENV=local. Admin quản lý tài liệu tại /upload.
+- **Backend health** tại các cổng localhost 8001 (Auth), 8002 (Chat), 8003 (RAG) và 8004 (Document). Gateway health tại http://localhost:8080/healthz.
 
-### 2. Build & chạy
+B6 dùng openai/gpt-oss-120b. B8 dùng openai/gpt-oss-20b, hỗ trợ gửi gợi ý ngay hoặc chỉ điền nháp. B7 đang OFF trong Compose. Giao diện hiển thị trạng thái chưa kiểm chứng. Demo phụ thuộc cấu hình cloud đã cấp và hạn mức Groq.
 
-```powershell
-docker compose up --build
-```
+## Chạy kiểm tra offline
 
-Lần đầu sẽ mất ~5 phút để build image (chủ yếu do chat-service cài pymongo + authlib).
+Các verifier sau chạy bằng Python 3.12 và không gọi LLM.
 
-### 3. Truy cập
+    python evaluation/golden/scripts/verify.py
+    python evaluation/golden/scripts/verify_v2.py
+    python evaluation/scripts/g4q/test_golden_v2_loader_scorer.py
 
-| URL | Dùng để |
-|---|---|
-| http://localhost:8080 | Frontend (UI chat) |
-| http://localhost:8001/docs | Swagger auth-service |
-| http://localhost:8002/docs | Swagger chat-service |
+Kiểm tra checksum B8 bằng sha256sum -c SHA256SUMS.txt từ evaluation/b8 trong Git Bash hoặc Linux. G4Q scorer dùng fixture compact có checksum trong repo. Có thể truyền --corpus-units với một snapshot đã xác minh.
 
-### 4. Các lệnh thường dùng
+Hai image Docker có pytest. Chạy pytest tests từ thư mục dịch vụ tương ứng trong container Linux với network none, mount backend/services read-only để giữ đường dẫn giữa các fixture. RAG dùng sibling Document Service và release-runner cho contract tests. Trong môi trường test riêng của RAG, bổ sung phần phụ thuộc của Document Service mà image RAG không cung cấp: supabase, python-multipart, PyJWT, PyMuPDF, python-docx, jsonschema. Mount thư mục thư viện test read-only và thêm vào PYTHONPATH. Dùng hai lockfile npm để build User và Admin bằng Dockerfile tương ứng.
 
-```powershell
-# Xem log tất cả container
-docker compose logs -f
+## Demo import tài liệu
 
-# Log riêng 1 service
-docker compose logs -f chat-service
-
-# Rebuild 1 service sau khi sửa code
-docker compose up --build auth-service
-
-# Dừng (giữ image, dữ liệu)
-docker compose down
-
-# Dừng + xoá image (clean slate)
-docker compose down --rmi all
-```
-
-### 5. Lưu ý
-
-- **rag-service đang tắt** trong `docker-compose.yml`. Khi đó:
-  - `chat-service` không trả lời được câu hỏi (sẽ trả fallback "RAG chưa sẵn sàng").
-  - Frontend gọi `/api/chat` sẽ nhận 503.
-  - Khi muốn bật lại: mở `docker-compose.yml`, uncomment block `rag-service` + bật `depends_on` trong chat-service + bật block `/api/` trong `frontend/nginx.conf`.
-
-- **JWT_SECRET_KEY** phải giống nhau giữa `auth-service` và `chat-service`. File `.env` ở root + các `.env` trong từng service đã được set đồng bộ.
-
----
-
-## Chạy bằng Terminal (mở từng cmd riêng — không dùng Docker)
-
-Yêu cầu:
-- Python 3.10+
-- Node.js 18+
-- File `.env` ở `backend/` đã có sẵn (copy từ `.env.example` nếu chưa có)
-
-### 0. Cài dependencies (chỉ làm 1 lần đầu)
-
-Mở 4 terminal riêng biệt, mỗi cái cd vào thư mục tương ứng:
-
-```powershell
-# Terminal 1 — auth-service
-cd backend\services\auth-service
-pip install -r requirements.txt
-
-# Terminal 2 — chat-service
-cd backend\services\chat-service
-pip install -r requirements.txt
-
-# Terminal 3 — rag-service (chạy nếu muốn dùng RAG, nếu không thì bỏ qua)
-cd backend\services\rag-service
-pip install -r requirements.txt
-
-# Terminal 4 — frontend
-cd frontend
-npm install
-```
-
-### 1. Chạy 3 backend services (mỗi cái 1 terminal riêng)
-
-```powershell
-# Terminal 1 — auth-service  (port 8001)
-cd backend\services\auth-service
-python -m uvicorn app.main:app --reload --port 8001
-```
-
-```powershell
-# Terminal 2 — chat-service  (port 8002)
-cd backend\services\chat-service
-python -m uvicorn app.main:app --reload --port 8002
-```
-
-```powershell
-# Terminal 3 — rag-service  (port 8003) — optional, cần cho Guest chat có câu trả lời
-cd backend\services\rag-service
-python -m uvicorn app.main:app --reload --port 8003
-```
-
-> Tip: cờ `--reload` tự restart server khi code thay đổi. Cổng khác nhau để chạy song song.
-
-### 2. Chạy frontend
-
-```powershell
-# Terminal 4
-cd frontend
-npm run dev
-```
-
-Frontend sẽ chạy ở `http://localhost:5173`.
-
-### 3. Truy cập các service
-
-| URL | Dùng để |
-|---|---|
-| http://localhost:5173 | Frontend (UI chat) |
-| http://localhost:8001/docs | Swagger auth-service |
-| http://localhost:8002/docs | Swagger chat-service |
-| http://localhost:8003/docs | Swagger rag-service |
-
-### 4. File `.env.local` của frontend
-
-Frontend tự đọc URL từng service từ `frontend/.env.local` (đã có sẵn):
-
-```
-VITE_AUTH_SERVICE_URL=http://localhost:8001
-VITE_CHAT_SERVICE_URL=http://localhost:8002
-VITE_RAG_SERVICE_URL=http://localhost:8003
-```
-
-Nếu muốn đi qua nginx gateway (8080) thì đổi cả 3 dòng trên thành `http://localhost:8080`.
-
-### 5. Lưu ý khi chạy manual
-
-- Mỗi service phải chạy ở đúng cổng đã khai báo trong `.env.local` của frontend, không thì request sẽ fail.
-- **JWT_SECRET_KEY** trong `backend/.env` phải giống nhau giữa `auth-service` và `chat-service` (đã set sẵn).
-- MongoDB connection string trong `backend/.env` (`MONGODB_URI`) dùng chung cho cả 3 service.
-- Nếu 1 service không cần (vd: rag), các service còn lại vẫn chạy độc lập — frontend vẫn vào được chat, chỉ RAG không trả lời được.
-
+Bốn tệp DOC mẫu nằm trong backend/services/document-service/doc_to_test. Document Service trong Docker có LibreOffice để chuyển DOC trước khi phân tích. Mở Admin, điền metadata tài liệu, chọn tệp và theo dõi kết quả đọc lại. Demo import ghi vào các backend đã cấu hình, do đó chỉ bật DEMO_IMPORT_ENABLED và các tùy chọn import khi chủ môi trường muốn thực hiện lượt import. Chat demo dùng corpus đã có và chạy với import tắt.

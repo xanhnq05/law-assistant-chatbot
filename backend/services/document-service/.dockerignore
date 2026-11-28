@@ -17,3 +17,8 @@ output
 runtime-logs
 *.log
 *.err
+
+**/.env
+**/.env.*
+**/runtime-logs/
+**/codex_reports/

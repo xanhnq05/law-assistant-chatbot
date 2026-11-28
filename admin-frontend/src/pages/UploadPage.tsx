@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Plus, RefreshCw, ShieldCheck, Inbox, Trash2, RotateCw, AlertTriangle } from "lucide-react";
+import { LogOut, Plus, RefreshCw, ShieldCheck, Inbox, Trash2, RotateCw, AlertTriangle, Download } from "lucide-react";
 import { toast } from "sonner";
 
 import FilterBar from "@/components/FilterBar";
@@ -14,6 +14,7 @@ import { StatusPill, type StatusFilterValue } from "@/components/StatusBadge";
 import {
   documentService,
   type DocumentRecord,
+  type RevisionReceipt,
   type ProcessingLogEntry,
 } from "@/services/documentService";
 import { useAdminAuth } from "@/store/useAdminAuth";
@@ -25,6 +26,7 @@ const STATUS_FILTERS: { value: StatusFilterValue; label: string }[] = [
   { value: "ALL",              label: "Tất cả" },
   { value: "PROCESSING",       label: "Đang xử lý" },
   { value: "FAILED",           label: "Thất bại" },
+  { value: "DEMO_READY",       label: "Sẵn sàng demo" },
   { value: "READY",            label: "Thành công" },
   { value: "ACTIVE_EFFECTIVE", label: "Còn hiệu lực" },
   { value: "EXPIRED",          label: "Hết hiệu lực" },
@@ -40,6 +42,48 @@ export default function UploadPage() {
 
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
+  const [revision, setRevision] = useState<RevisionReceipt | null>(null);
+  const [recent, setRecent] = useState<RevisionReceipt[]>([]);
+  const [revisionError, setRevisionError] = useState("");
+  const [refreshingRevision, setRefreshingRevision] = useState(false);
+  const revisionId = revision?.revision_id;
+  const lawId = revision?.doc_id;
+  const pending = revision?.status === "QUEUED" || revision?.writer_state === "STAGING";
+  useEffect(() => {
+    if (!revisionId || !lawId || !pending) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const receipt = await documentService.revision(lawId!, revisionId!);
+        if (!cancelled) {
+          setRevision(receipt);
+          setRevisionError("");
+          timer = setTimeout(refresh, POLL_INTERVAL_MS);
+        }
+      } catch {
+        if (!cancelled) setRevisionError("Chưa đọc được trạng thái. Hãy kiểm tra lại.");
+      }
+    }
+    timer = setTimeout(refresh, POLL_INTERVAL_MS);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [lawId, revisionId, pending]);
+
+  async function refreshRevision(retry: boolean) {
+    if (!revision || refreshingRevision) return;
+    setRefreshingRevision(true);
+    try {
+      const updated = await documentService.revision(revision.doc_id, revision.revision_id, retry);
+      setRevision(current => current?.revision_id === updated.revision_id ? updated : current);
+      setRevisionError("");
+      if (retry) toast.info("Đã gửi yêu cầu tiếp tục. Hãy kiểm tra trạng thái revision.");
+    } catch {
+      setRevisionError("Chưa xác nhận được yêu cầu. Hãy kiểm tra lại trạng thái.");
+    } finally {
+      setRefreshingRevision(false);
+    }
+  }
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ALL");
 
@@ -49,6 +93,9 @@ export default function UploadPage() {
   const [detailDoc, setDetailDoc] = useState<DocumentRecord | null>(null);
   const [detailLogs, setDetailLogs] = useState<ProcessingLogEntry[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [originalIds, setOriginalIds] = useState<(string | null)[]>([]);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const downloadInFlight = useRef(false);
 
   // Loading overlay (xoá, re-parse, v.v.)
   const [overlay, setOverlay] = useState<{
@@ -70,6 +117,16 @@ export default function UploadPage() {
 
   useEffect(() => {
     void fetchDocs();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    documentService.recentRevisions().then(rows => {
+      if (!active) return;
+      setRecent(rows);
+      setRevision(current => current ?? rows[0] ?? null);
+    }).catch(() => { if (active) setRevisionError("Chưa tải được lịch sử revision."); });
+    return () => { active = false; };
   }, []);
 
   async function fetchDocs() {
@@ -114,17 +171,41 @@ export default function UploadPage() {
   async function openDetail(doc: DocumentRecord) {
     setDetailDoc(doc);
     setDetailLogs([]);
+    setOriginalIds([]);
     setLoadingDetail(true);
     try {
       const res = await documentService.getOne(doc.doc_id);
       setDetailDoc(res.document);
       setDetailLogs(res.logs);
+      setOriginalIds(res.original_download_ids ?? []);
     } catch (err) {
       console.error(err);
       toast.error("Không tải được chi tiết văn bản.");
       setDetailDoc(null);
     } finally {
       setLoadingDetail(false);
+    }
+  }
+
+  async function downloadOriginal(docId: string, fileId: string) {
+    if (downloadInFlight.current) return;
+    downloadInFlight.current = true;
+    setDownloading(fileId);
+    try {
+      await documentService.downloadOriginal(docId, fileId);
+      toast.success("Đã gửi file đến trình duyệt.");
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403) {
+        toast.error("Cần phiên đăng nhập admin hợp lệ để tải file.");
+      } else if (status === 404) {
+        toast.error("File gốc không còn khả dụng.");
+      } else {
+        toast.error("Không tải được file gốc. Vui lòng thử lại.");
+      }
+    } finally {
+      downloadInFlight.current = false;
+      setDownloading(null);
     }
   }
 
@@ -150,6 +231,7 @@ export default function UploadPage() {
         const res = await documentService.getOne(detailDoc.doc_id);
         setDetailLogs(res.logs);
         setDetailDoc(res.document);
+        setOriginalIds(res.original_download_ids ?? []);
         // Tự dừng khi không còn PROCESSING
         if (res.document.status !== "PROCESSING") {
           if (detailPollRef.current !== null) {
@@ -238,7 +320,10 @@ export default function UploadPage() {
     setOverlay({ open: true, message: `Đang re-parse ${doc.doc_id}...` });
     try {
       const res = await documentService.reparse(doc.doc_id);
-      toast.success(`Re-parse triggered. Status: ${res.status}`);
+      setRevision(res);
+      setRecent(rows => [res, ...rows.filter(r => r.revision_id !== res.revision_id)].slice(0, 50));
+      setRevisionError("");
+      toast.info("Đã tiếp nhận yêu cầu xử lý lại.");
       if (detailDoc?.doc_id === doc.doc_id) {
         await openDetail(doc);
       }
@@ -328,6 +413,33 @@ export default function UploadPage() {
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-8 space-y-6">
+        {!revision && revisionError && <p role="alert">{revisionError}</p>}
+        {revision && (
+          <section aria-live="polite" className="rounded-xl border bg-white p-4 space-y-2">
+            {recent.length > 1 && <select aria-label="Chọn lần nhập" value={revision.revision_id}
+              onChange={event => { setRevision(recent.find(r => r.revision_id === event.target.value) ?? null); setRevisionError(""); }}>
+              {recent.map(r => <option key={r.revision_id} value={r.revision_id}>{r.doc_id} · {r.revision_id}</option>)}
+            </select>}
+            <h3 className="font-semibold">Lần nhập {revision.doc_id}</h3>
+            <p>{revision.status === "INPUT_MISMATCH" ? "File gốc không khớp. Cần kiểm tra lại."
+              : revision.writer_state === "STAGING_FAILED" ? `Xử lý thất bại ở bước ${revision.writer_step}.`
+              : revision.writer_state === "INDEX_STAGED" ? "Đã staging chỉ mục. Chưa công bố cho RAG."
+              : revision.writer_state === "STAGING" ? `Đang xử lý: ${revision.writer_step}.`
+              : revision.status === "STAGED" ? "Đã xác minh file gốc. Chờ tạo chỉ mục."
+              : "Đã nhận file. Chờ xử lý."}</p>
+            <p className="text-xs text-slate-500">Revision {revision.revision_id}</p>
+            {revisionError && <p role="alert">{revisionError}</p>}
+            <button type="button" className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={refreshingRevision} onClick={() => void refreshRevision(false)}>
+              Kiểm tra trạng thái
+            </button>
+            {(revision.writer_state === "STAGING_FAILED" || revision.status === "QUEUED" ||
+              revision.writer_state === "STAGING" || (revision.status === "STAGED" && revision.writer_state === "PENDING")) && (
+              <button type="button" className="ml-3 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={refreshingRevision} onClick={() => void refreshRevision(true)}>
+                Tiếp tục xử lý
+              </button>
+            )}
+          </section>
+        )}
         {/* Title + actions */}
         <div className="flex items-end justify-between gap-4 flex-wrap">
           <div>
@@ -434,14 +546,17 @@ export default function UploadPage() {
       <DocumentFormModal
         open={createOpen}
         mode="create"
+        revisions={recent.map(r => r.revision_id === revision?.revision_id ? revision : r)}
         allDocuments={docs}
         onClose={() => setCreateOpen(false)}
-        onSaved={() => {
+        onSaved={(receipt) => {
           setCreateOpen(false);
-          // Modal đóng ngay → user thấy doc mới ở status "Đang xử lý"
-          // và có thể click vào xem processing log real-time.
+          if (receipt) {
+            setRevision(receipt);
+            setRecent(rows => [receipt, ...rows.filter(r => r.revision_id !== receipt.revision_id)].slice(0, 50));
+          }
+          setRevisionError("");
           void fetchDocs();
-          toast.info("Upload thành công! Pipeline đang xử lý nền — bạn có thể xem log.");
         }}
       />
 
@@ -565,10 +680,12 @@ export default function UploadPage() {
 
             <div>
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
-                Files ({detailDoc.files.length})
+                File gốc ({detailDoc.files.length})
               </p>
               <ul className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1.5">
-                {detailDoc.files.map((f) => (
+                {detailDoc.files.map((f, index) => {
+                  const fileId = originalIds[index];
+                  return (
                   <li
                     key={f.supabase_path}
                     className="text-xs text-slate-700 flex items-center justify-between gap-2"
@@ -577,8 +694,21 @@ export default function UploadPage() {
                     <span className="text-slate-400 shrink-0">
                       {(f.size_bytes / 1024 / 1024).toFixed(2)} MB
                     </span>
+                    {fileId && (
+                      <button
+                        type="button"
+                        className="shrink-0 inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                        disabled={downloading !== null}
+                        aria-label={`${downloading === fileId ? "Đang tải" : "Tải xuống"} ${f.filename}`}
+                        onClick={() => void downloadOriginal(detailDoc.doc_id, fileId)}
+                      >
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                        {downloading === fileId ? "Đang tải…" : "Tải xuống"}
+                      </button>
+                    )}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
 

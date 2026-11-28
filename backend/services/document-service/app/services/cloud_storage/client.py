@@ -4,12 +4,12 @@ Public class:
     CloudStorage(bucket_name)
 
 Operations (paths RELATIVE từ bucket root):
-    upload_bytes(path, data, content_type)               — idempotent overwrite
+    upload_bytes(path, data, content_type)               — create-only for current law and snapshots
     upload_json(path, obj, *, indent=2)                 — convenience: serialize + upload
     download_bytes(path) -> bytes                        — raise StorageNotFoundError
     download_text(path) -> str                           — convenience: bytes -> str
     download_json(path) -> dict                          — convenience: bytes -> dict
-    exists(path) -> bool                                 — HEAD probe
+    exists(path) -> bool                                 — exact-key read, errors propagate
     delete(paths) -> list[str]                           — return paths actually deleted
     list_prefix(prefix, *, recursive=True) -> list[str]  — enumerate keys
 
@@ -33,10 +33,11 @@ from supabase import Client
 from app.db.supabase_client import get_supabase_client
 from app.services.cloud_storage.exceptions import (
     StorageBackendError,
+    StorageConflictError,
     StorageNotFoundError,
     StorageValidationError,
 )
-from app.services.cloud_storage.paths import validate_filename
+from app.services.cloud_storage.paths import LAW_JSON_NAME, STRUCTURED_DIR, VERSIONS_DIR, validate_filename
 
 log = logging.getLogger("document-service.cloud_storage")
 
@@ -59,10 +60,11 @@ def _validate_storage_path(path: str) -> None:
         raise StorageValidationError(f"path chứa '..': {path!r}")
     if path.startswith("/") or path.endswith("/"):
         raise StorageValidationError(f"path không được bắt đầu/kết thúc bằng '/': {path!r}")
+    if "//" in path:
+        raise StorageValidationError("Empty storage path component")
     # Validate each component
     for component in path.split("/"):
-        if component:  # skip empty (consecutive slashes)
-            validate_filename(component)
+        validate_filename(component)
 
 
 class CloudStorage:
@@ -104,6 +106,7 @@ class CloudStorage:
         content_type: str = "application/octet-stream",
         *,
         max_bytes: int = _DEFAULT_MAX_UPLOAD_BYTES,
+        upsert: bool = True,
     ) -> str:
         """Upload bytes lên path (relative bucket root). Idempotent overwrite.
 
@@ -112,6 +115,7 @@ class CloudStorage:
             data: bytes để upload
             content_type: MIME type
             max_bytes: cap size (mặc định 50MB); raise ValidationError nếu vượt
+            upsert: False requests create-only; originals must never overwrite
 
         Returns:
             path (echo lại để chain)
@@ -120,6 +124,8 @@ class CloudStorage:
             StorageValidationError: path invalid / size vượt cap
             StorageBackendError: Supabase SDK / network thất bại
         """
+        if not isinstance(upsert, bool):
+            raise StorageValidationError("upsert phải là bool")
         if not isinstance(data, (bytes, bytearray, memoryview)):
             raise StorageValidationError(
                 f"data phải là bytes/bytearray/memoryview, got: {type(data).__name__}"
@@ -133,19 +139,30 @@ class CloudStorage:
         if not content_type:
             raise StorageValidationError("content_type không được rỗng")
 
-        # Validate path safety (chống path traversal)
         _validate_storage_path(path)
+        parts = path.split("/")
+        if parts[1:] == [STRUCTURED_DIR, LAW_JSON_NAME] or parts[1:2] in ([VERSIONS_DIR], ["revisions"]):
+            # Standard Storage uploads can atomically create, but cannot compare revisions.
+            upsert = False
 
         try:
-            # Try upload (upsert=True to overwrite if exists)
+            # String values are required: storage3 translates this to x-upsert.
             self._bucket_handle().upload(
                 path=path,
                 file=bytes(data),
-                file_options={"content-type": content_type, "upsert": "true"},
+                file_options={"content-type": content_type, "upsert": "true" if upsert else "false"},
             )
             log.info("Uploaded %d bytes → %s/%s", len(data), self._bucket, path)
             return path
         except Exception as exc:
+            status = str(getattr(exc, "status", None) or getattr(exc, "status_code", None))
+            if not upsert and (status == "409" or (
+                status == "400" and getattr(exc, "code", None) == "Duplicate"
+            )):
+                raise StorageConflictError(
+                    f"Object already exists; not overwritten: {path!r}",
+                    context={"path": path, "bucket": self._bucket},
+                ) from exc
             # supabase SDK raise StorageApiError hoặc Exception generic.
             # Gọi log với full traceback cho debug, raise domain error.
             log.exception("Supabase upload failed: %s/%s", self._bucket, path)
@@ -199,14 +216,13 @@ class CloudStorage:
         try:
             data = self._bucket_handle().download(path)
             # supabase-py v2 trả về bytes trực tiếp
-            if isinstance(data, str):
-                data = data.encode("utf-8")
+            if not isinstance(data, (bytes, bytearray, memoryview)):
+                raise TypeError("Storage returned a non-binary response")
             return bytes(data)
         except Exception as exc:
-            # Distinguish "not found" vs "real error".
-            # supabase SDK raise StorageApiError với status_code; check best-effort.
-            status = getattr(exc, "status", None) or getattr(exc, "status_code", None)
-            if status == 404 or "not found" in str(exc).lower() or "404" in str(exc):
+            status = str(getattr(exc, "status", None) or getattr(exc, "status_code", ""))
+            code = getattr(exc, "code", None)
+            if status in {"400", "404"} and code in {"NoSuchKey", "not_found", "NoSuchObject"}:
                 raise StorageNotFoundError(
                     path, context={"bucket": self._bucket}
                 ) from exc
@@ -235,26 +251,12 @@ class CloudStorage:
     # Probe
     # ------------------------------------------------------------
     def exists(self, path: str) -> bool:
-        """Check path có tồn tại không (best-effort qua list-by-prefix).
-
-        NOTE: Supabase Storage KHÔNG có HEAD operation cho public client.
-        Ta dùng list-by-prefix và check exact match. Trade-off: 1 extra API call
-        nhưng chính xác. Cho paths không tồn tại, list trả empty list.
-        """
-        _validate_storage_path(path)
+        """Read the exact key. Only an explicit missing object returns False."""
         try:
-            # list by exact prefix (folder containing path)
-            folder = path.rsplit("/", 1)[0] + "/" if "/" in path else ""
-            items = self._bucket_handle().list(path=folder, options={"limit": 1000})
-            for item in items:
-                name = item.get("name") if isinstance(item, dict) else getattr(item, "name", None)
-                if name == path:
-                    return True
+            self.download_bytes(path)
+        except StorageNotFoundError:
             return False
-        except Exception:
-            # exists() là best-effort — KHÔNG raise để caller có thể fallback gracefully
-            log.warning("exists() probe failed for %s/%s", self._bucket, path, exc_info=True)
-            return False
+        return True
 
     # ------------------------------------------------------------
     # Delete
@@ -307,6 +309,33 @@ class CloudStorage:
     # ------------------------------------------------------------
     # List
     # ------------------------------------------------------------
+    def list_object_keys(self, folder: str) -> list[str]:
+        """List exact object keys below a folder, including nested snapshots."""
+        _validate_storage_path(folder)
+        pending = [folder]
+        keys = []
+        handle = self._bucket_handle()
+        while pending:
+            current = pending.pop()
+            offset = 0
+            while True:
+                page = handle.list(current, options={
+                    "limit": 100, "offset": offset,
+                    "sortBy": {"column": "name", "order": "asc"},
+                })
+                for item in page:
+                    name = item["name"]
+                    validate_filename(name)
+                    key = current + "/" + name
+                    if item["id"] is None and item["metadata"] is None:
+                        pending.append(key)
+                    else:
+                        keys.append(key)
+                if len(page) < 100:
+                    break
+                offset += len(page)
+        return keys
+
     def list_prefix(self, prefix: str, *, limit: int = 1000) -> list[str]:
         """List tất cả paths bắt đầu bằng prefix.
 

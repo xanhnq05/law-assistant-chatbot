@@ -1,7 +1,7 @@
 """DOCX/DOC parser: extract raw text + paragraph metadata from Word files.
 
 - .docx  → python-docx
-- .doc   → PyMuPDF (legacy binary Word → PDF-like text extraction)
+- .doc   → Microsoft Word or headless LibreOffice (binary Word documents)
 - .pdf   → PyMuPDF
 
 Supports multi-file stream: calling `extract_from_bytes()` multiple times returns
@@ -64,24 +64,27 @@ def _extract_from_docx_bytes(data: bytes, filename: str) -> Iterator[Paragraph]:
         log.error("python-docx failed to open %s: %s", filename, exc)
         return
 
-    for para in doc.paragraphs:
-        text = para.text.strip()
+    from docx.text.paragraph import Paragraph as WordParagraph
+
+    def ordered_text(container):
+        # Paragraphs and tables must remain interleaved, including nested tables.
+        for block in container.iter_inner_content():
+            if isinstance(block, WordParagraph):
+                yield block.text
+            else:
+                seen_cells = set()
+                for row in block.rows:
+                    for cell in row.cells:
+                        # Merged grid cells share one XML cell; do not repeat it.
+                        if cell._tc in seen_cells:
+                            continue
+                        seen_cells.add(cell._tc)
+                        yield from ordered_text(cell)
+
+    for raw_text in ordered_text(doc):
+        text = raw_text.strip()
         if text:
             yield Paragraph(text=text, source_filename=filename, page_hint=0)
-
-    # Extract also table cells (văn bản pháp luật hiếm khi có bảng,
-    # nhưng đề phòng trường hợp table chứa điều khoản)
-    for table in doc.tables:
-        for row in table.rows:
-            for cell in row.cells:
-                for para in cell.paragraphs:
-                    text = para.text.strip()
-                    if text:
-                        yield Paragraph(
-                            text=text,
-                            source_filename=filename,
-                            page_hint=0,
-                        )
 
 
 def _extract_from_pdf_bytes(data: bytes, filename: str) -> Iterator[Paragraph]:
@@ -103,97 +106,39 @@ def _extract_from_pdf_bytes(data: bytes, filename: str) -> Iterator[Paragraph]:
 
 
 def _extract_from_legacy_doc_bytes(data: bytes, filename: str) -> Iterator[Paragraph]:
-    """Extract text từ legacy .doc (OLE binary).
-
-    Strategy (in order):
-    1. Try Windows COM Word.Application (best quality, requires pywin32 + Word installed)
-    2. Try PyMuPDF (works for some .doc files converted internally)
-    3. Best-effort OLE raw text fallback
-
-    Yields Paragraph objects in reading order.
-    """
+    """Use a document converter for binary DOC. Raw OLE streams are not ordered text."""
     import os
-    import sys
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
 
-    # ---- 1. COM Word.Application (Windows only) ----
-    if sys.platform == "win32":
-        try:
-            from app.services.doc_com_parser import extract_text_com
-            texts = extract_text_com(data, filename)
-            if texts:
-                log.info(
-                    "COM Word extraction: %d paragraphs from %s",
-                    len(texts),
-                    filename,
-                )
-                for text in texts:
-                    yield Paragraph(text=text, source_filename=filename, page_hint=0)
-                return  # success
-        except Exception as exc:
-            log.debug("COM Word extraction not available for %s: %s", filename, exc)
-
-    # ---- 2. PyMuPDF (try OLE directly) ----
-    try:
-        doc = fitz.open(stream=data, filetype="doc")
-        for page_num, page in enumerate(doc, start=1):
-            text = page.get_text("text").strip()
-            if text:
-                yield Paragraph(text=text, source_filename=filename, page_hint=page_num)
-        return
-    except Exception:
-        pass
-
-    # ---- 3. Best-effort OLE raw text fallback ----
-    yield from _extract_ole_text_fallback(data, filename)
-
-
-def _extract_ole_text_fallback(data: bytes, filename: str) -> Iterator[Paragraph]:
-    """Fallback OLE text extraction — chỉ lấy text blocks từ Word document stream.
-
-    Đây là best-effort cho legacy .doc. Nếu fail hoàn toàn → log error.
-    """
-    try:
-        # Tìm text blocks trong OLE Word document stream
-        # Word dùng FC (file character) offset trong WordDocument stream
-        # Đơn giản: tìm sequences của printable characters dài > 20
-        import re
-
-        # Lọc các byte printable ASCII + Vietnamese chars (UTF-8 multi-byte)
-        # Bước 1: thử decode as UTF-16LE (common Windows encoding)
-        try:
-            text_utf16 = data.decode("utf-16-le", errors="ignore")
-        except Exception:
-            text_utf16 = ""
-
-        blocks: List[str] = []
-        current = []
-
-        for i, ch in enumerate(text_utf16):
-            code = ord(ch)
-            # printable: space → ~  plus Vietnamese diacritics
-            if 0x20 <= code <= 0x7E or (0xC0 <= code <= 0x24FF) or ch in "\n\r\t":
-                current.append(ch)
-            else:
-                if len(current) >= 20:
-                    block = "".join(current).strip()
-                    if block:
-                        blocks.append(block)
-                current = []
-
-        if current and len(current) >= 20:
-            block = "".join(current).strip()
-            if block:
-                blocks.append(block)
-
-        # Deduplicate + yield
-        seen = set()
-        for block in blocks:
-            if block not in seen:
-                seen.add(block)
-                yield Paragraph(text=block, source_filename=filename, page_hint=0)
-
-    except Exception as exc:
-        log.error("OLE fallback extraction failed for %s: %s", filename, exc)
+    if not data.startswith(bytes.fromhex("d0cf11e0a1b11ae1")):
+        raise ValueError("INVALID_BINARY_DOC")
+    if os.name == "nt":
+        from app.services.doc_com_parser import extract_text_com
+        texts = extract_text_com(data, filename)
+        if texts:
+            for text in texts:
+                yield Paragraph(text, filename)
+            return
+    binary = shutil.which("soffice")
+    if not binary:
+        raise ValueError("DOC_CONVERTER_UNAVAILABLE")
+    with tempfile.TemporaryDirectory(prefix="doc-conversion-") as directory:
+        folder = Path(directory)
+        original = folder / "input.doc"
+        original.write_bytes(data)
+        subprocess.run(
+            [binary, "--headless", "--norestore", "-env:UserInstallation=" + (folder / "profile").as_uri(),
+             "--convert-to", "docx", "--outdir", str(folder), str(original)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=90, check=True,
+        )
+        converted = folder / "input.docx"
+        if not converted.is_file():
+            raise ValueError("DOC_CONVERSION_FAILED")
+        yield from _extract_from_docx_bytes(converted.read_bytes(), filename)
 
 
 # ============================================================
@@ -249,6 +194,8 @@ def extract_paragraphs_from_files(
     all_paragraphs: List[Paragraph] = []
     for data, filename in file_data_list:
         paras = extract_paragraphs(data, filename)
+        if not paras:
+            raise ValueError("EMPTY_DOCUMENT_EXTRACTION")
         all_paragraphs.extend(paras)
         log.info("Extracted %d paragraphs from %s", len(paras), filename)
     return all_paragraphs

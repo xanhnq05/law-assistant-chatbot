@@ -42,6 +42,25 @@ for candidate in [
 
 
 # ============================================================
+# TLS trust for Neo4j Aura (TASK07G4P1)
+# ============================================================
+# Aura serves a genuine leaf certificate (CN=neo4j.io, SSL.com issuer) but
+# omits the SSL.com intermediate CA. A host/container trust store that lacks
+# that intermediate cannot complete the chain and the driver reports it as
+# `ServiceUnavailable: Unable to retrieve routing information`.
+#
+# Pointing SSL_CERT_FILE at the certifi bundle completes the chain WITHOUT
+# disabling certificate verification: no CERT_NONE, no TRUST_ALL_CERTIFICATES.
+if not os.getenv("SSL_CERT_FILE", "").strip():
+    try:
+        import certifi
+
+        os.environ["SSL_CERT_FILE"] = certifi.where()
+    except Exception:  # pragma: no cover - certifi is a transitive dependency
+        pass
+
+
+# ============================================================
 # Logging
 # ============================================================
 logging.basicConfig(
@@ -50,6 +69,14 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 log = logging.getLogger("document-service")
+
+# TASK07G4Q — Credential hygiene.
+# The MongoDB/Neo4j URIs embed account credentials. A root-level filter
+# scrubs them from every log record (including exception tracebacks), so no
+# call site can leak a password by accident.
+from app.core.redaction import install_redaction_filter  # noqa: E402
+
+install_redaction_filter()
 
 
 # ============================================================
@@ -122,6 +149,27 @@ ADMIN_EMAILS_ALLOWLIST = [
     for e in os.getenv("ADMIN_EMAILS_ALLOWLIST", "").split(",")
     if e.strip()
 ]
+
+
+# ============================================================
+# DEMO IMPORT PROFILE (TASK07G4P1)
+# ============================================================
+# The immutable revision staging pipeline (G3Q) requires a DEDICATED staging
+# Neo4j database and a DEDICATED staging Pinecone index. The project does NOT
+# pay for those, so the demo profile writes directly into the serving
+# destinations using the EXISTING application credentials, and verifies the
+# result with an APPLICATION-LEVEL read-back.
+#
+# This is NOT independent production verification. It never produces a
+# production seal and never marks a document as published/verified.
+#
+# Disabled by default. The operator turns it on explicitly for the local demo.
+DEMO_IMPORT_ENABLED = (
+    os.getenv("DEMO_IMPORT_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+)
+# Optional hard ceiling on the number of documents one demo import may create.
+# 0 means "no operator limit".
+DEMO_IMPORT_MAX_DOCUMENTS = int(os.getenv("DEMO_IMPORT_MAX_DOCUMENTS", "0") or "0")
 
 
 # ============================================================

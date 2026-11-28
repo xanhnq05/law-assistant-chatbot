@@ -469,16 +469,31 @@ const cleanupEmptySession = async (sessionId: string) => {
   };
 
   /**
-   * Click vào 1 gợi ý câu hỏi tiếp theo (B8) → điền vào ô nhập và gửi
-   * ngay để người dùng không phải gõ lại.
+   * Click vào 1 gợi ý câu hỏi tiếp theo (B8):
+   * - interaction_mode === "prefill" (clarification cần dữ kiện từ user):
+   *   chỉ điền sẵn mẫu trống vào composer và focus để user tự hoàn thiện
+   *   (KHÔNG tự gửi hoặc tự bịa dữ kiện chưa xác nhận).
+   * - interaction_mode === "send" (mặc định, câu hỏi góc nhìn người dùng):
+   *   điền vào ô nhập và gửi ngay.
    */
-  const handleFollowupClick = (question: string) => {
+  const handleFollowupClick = (followup: RagFollowup) => {
     if (sending) return;
-    if (!question || !question.trim()) return;
-    setInput(question.trim());
-    // Gửi ngay (state đã được set ở trên nhưng handleSend đọc `input` cũ,
-    // nên gọi trực tiếp qua helper với nội dung).
-    void sendContent(question.trim());
+    if (!followup?.question || !followup.question.trim()) return;
+    if (followup.interaction_mode === "prefill") {
+      const draft = (followup.prefill_template || followup.question).trim();
+      setInput(draft);
+      setTimeout(() => {
+        const ta = composerTextareaRef.current;
+        if (ta) {
+          ta.focus();
+          ta.setSelectionRange(draft.length, draft.length);
+        }
+      }, 0);
+      return;
+    }
+    const q = followup.question.trim();
+    setInput(q);
+    void sendContent(q);
   };
 
   // ── Render helpers ────────────────────────────────────────────────────
@@ -839,7 +854,7 @@ function ChatBubble({
   sending,
 }: {
   message: Message;
-  onFollowupClick?: (question: string) => void;
+  onFollowupClick?: (followup: RagFollowup) => void;
   sending?: boolean;
 }) {
   if (message.role === "user") {
@@ -918,14 +933,20 @@ function ChatBubble({
               <span>Câu hỏi tiếp theo gợi ý</span>
             </div>
             <div className="followup-list">
-              {followups.map((f, i) => (
+              {followups.map((f, i) => {
+                const isPrefill = f.interaction_mode === "prefill";
+                return (
                 <button
                   key={i}
                   type="button"
-                  className="followup-chip"
+                  className={`followup-chip${isPrefill ? " followup-chip-prefill" : ""}`}
                   disabled={sending}
-                  onClick={() => onFollowupClick?.(f.question)}
-                  title={f.rationale || "Hỏi tiếp câu này"}
+                  onClick={() => onFollowupClick?.(f)}
+                  title={
+                    isPrefill
+                      ? (f.rationale || "Điền mẫu bổ sung thông tin vào ô nhập")
+                      : (f.rationale || "Hỏi tiếp câu này")
+                  }
                 >
                   <MessageCircleQuestion
                     className="followup-chip-icon"
@@ -933,7 +954,12 @@ function ChatBubble({
                     height={13}
                   />
                   <span className="followup-chip-text">
-                    <span className="followup-chip-question">{f.question}</span>
+                    <span className="followup-chip-question">
+                      {f.question}
+                      {isPrefill && (
+                        <span className="followup-chip-badge">Điền bổ sung</span>
+                      )}
+                    </span>
                     {(f.related_article || f.rationale) && (
                       <span className="followup-chip-meta">
                         {f.related_article ? `${f.related_article} · ` : ""}
@@ -942,7 +968,8 @@ function ChatBubble({
                     )}
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -958,16 +985,25 @@ function VerificationBadge({
   verification: RagVerification;
 }) {
   const status = String(verification?.status ?? "").toLowerCase();
+  const isDisabled = status === "disabled" || status === "skipped";
   const cls =
-    status === "pass" ? "pass" : status === "warn" ? "warn" : "fail";
+    status === "pass"
+      ? "pass"
+      : status === "warn"
+        ? "warn"
+        : isDisabled
+          ? "disabled"
+          : "fail";
   const label =
     status === "pass"
       ? "Đã kiểm chứng"
       : status === "warn"
         ? "Kiểm chứng: cảnh báo"
-        : "Chưa kiểm chứng được";
+        : isDisabled
+          ? "Chưa kiểm chứng (B7 tạm tắt)"
+          : "Chưa kiểm chứng được";
   const conf =
-    typeof verification?.confidence === "number"
+    !isDisabled && typeof verification?.confidence === "number"
       ? ` · ${Math.round(verification.confidence * 100)}%`
       : "";
   const issues = Array.isArray(verification?.issues)

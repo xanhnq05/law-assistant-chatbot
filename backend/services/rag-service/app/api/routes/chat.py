@@ -42,6 +42,20 @@ async def _startup() -> None:
         log.exception("RAG engine init failed: %s", exc)
         return
 
+    # Optional operator-enabled publication catalog reader (fails closed if misconfigured).
+    try:
+        from app.rag.catalog_adapter import build_publication_reader_from_env
+
+        reader = build_publication_reader_from_env()
+        if reader is not None:
+            engine.publication_reader = reader
+            log.info("Publication catalog reader enabled (trust_domain=%s)", reader.trust_domain)
+    except Exception as exc:
+        log.exception("Publication catalog reader bootstrap failed: %s", exc)
+        engine.close()
+        engine.llm = None
+        return
+
     # Bug 4: nối LLM cho Memory Manager's background summarizer ngay lúc
     # startup (thay vì chờ request đầu tiên) → summary dùng LLM thật.
     try:
@@ -55,6 +69,12 @@ async def _startup() -> None:
 
 @router.on_event("shutdown")
 async def _shutdown() -> None:
+    reader = getattr(engine, "__dict__", {}).get("publication_reader")
+    if reader is not None and getattr(reader, "_catalog_client", None) is not None:
+        try:
+            reader._catalog_client.close()
+        except Exception:
+            pass
     engine.close()
     # Cleanup background summarizer thread của Memory Manager
     shutdown_memory()

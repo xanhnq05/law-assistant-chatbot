@@ -857,6 +857,11 @@
   background: rgba(190, 61, 42, 0.1);
   color: #be3d2a;
 }
+.verify-badge.disabled {
+  border-color: rgba(100, 116, 139, 0.45);
+  background: rgba(100, 116, 139, 0.1);
+  color: #475569;
+}
 .verify-badge-dot {
   width: 6px;
   height: 6px;
@@ -921,6 +926,17 @@
 .followup-chip-question {
   font-weight: 500;
   color: inherit;
+}
+.followup-chip-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.14);
+  color: var(--orange);
+  vertical-align: middle;
 }
 .followup-chip-meta {
   font-size: 11px;

@@ -14,11 +14,16 @@ Usage:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
 from typing import Any, Dict, List, Optional
 
 from neo4j import Driver, GraphDatabase
+
+from app.services.document_integrity import validate_document_integrity
+from app.services.relationship_contracts import resolve_endpoint, whole_clause_amendment, source_instruction
 
 from app.core.config import (
     NEO4J_URI,
@@ -40,6 +45,36 @@ def _safe_str(v: Any) -> Optional[str]:
     return v
 
 
+def _neo4j_property(value: Any) -> Any:
+    """Coerce a value into something Neo4j can store as a property.
+
+    Neo4j only accepts primitives and arrays of primitives as property
+    values. A nested map (for example the `scope` of a proof:
+    `{article: "7", clause: "2"}`) is REJECTED by the server, which would
+    abort the whole write and lose every other edge of the batch.
+
+    A nested map is therefore serialised to a canonical JSON string. The
+    information is preserved exactly; only the representation changes, and
+    the reader can always parse it back.
+    """
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple)):
+        items = [_neo4j_property(v) for v in value]
+        # A list may only hold primitives; anything else is serialised too.
+        if all(i is None or isinstance(i, (str, int, float, bool)) for i in items):
+            return items
+        return json.dumps(items, ensure_ascii=False, sort_keys=True)
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return str(value)
+
+
+def _neo4j_properties(props: Dict[str, Any]) -> Dict[str, Any]:
+    """Sanitize every value of a property map for Neo4j."""
+    return {k: _neo4j_property(v) for k, v in (props or {}).items()}
+
+
 def _infer_document_type(doc: Dict[str, Any]) -> str:
     """Đoán loại văn bản: 'Luật', 'Nghị định', 'Pháp lệnh', 'Văn bản'."""
     t = _safe_str(doc.get("type"))
@@ -53,45 +88,30 @@ def _infer_document_type(doc: Dict[str, Any]) -> str:
     return "Văn bản"
 
 
+def _reference(ref: str, doc_id: str) -> tuple[str, str]:
+    """Legacy standard IDs only. Opaque canonical IDs require the JSON catalog."""
+    if not isinstance(ref, str) or not isinstance(doc_id, str) or not doc_id:
+        raise ValueError("UNSUPPORTED_REFERENCE")
+    full = re.fullmatch(re.escape(doc_id) + r"-A-(\d+[a-z]?)(?:-K(\d+[a-z]?)(?:-P([a-z\u0111]))?)?", ref, re.I)
+    short = re.fullmatch(r"[Aa](\d+[a-z]?)(?:\.[Kk](\d+[a-z]?)(?:\.[Pp]([a-z\u0111]))?)?", ref, re.I)
+    match = full or short
+    if not match:
+        raise ValueError("UNSUPPORTED_REFERENCE")
+    article, clause, point = match.groups()
+    node_id = ref if full else doc_id + "-A-" + article + ("-K" + clause if clause else "") + ("-P" + point if point else "")
+    return node_id, "Point" if point else "Clause" if clause else "Article"
+
+
 def normalize_node_id(target_ref: str, source_doc_id: str, target_doc_id: str) -> Optional[str]:
-    """Convert short ref like 'A6.K3.Pm' → full node id '<doc>-A-<art>-K3-Pm'."""
-    if not target_ref:
+    """Compatibility helper: preserve full IDs and Unicode; existence is checked later."""
+    try:
+        return _reference(target_ref, target_doc_id)[0]
+    except ValueError:
         return None
-
-    ref = target_ref.strip()
-    m = re.match(r"^[Aa](\d+)(?:\.[Kk](\d+\w*)(?:\.([Pp]\w+))?)?$", ref)
-    if not m:
-        return None
-
-    article_num, clause_num, point_label = m.groups()
-    parts = [target_doc_id, "A", article_num]
-    if clause_num:
-        parts.append(f"K{clause_num}")
-    if point_label:
-        parts.append(point_label)
-    return "-".join(parts)
 
 
 def _build_node_id_from_ref(ref: str, doc_id: str) -> Optional[str]:
-    """Build a node id from a short ref like 'A3' or 'A3.K5' for the source doc.
-
-    Returns full ID like '<doc>-A-3' or '<doc>-A-3-K5'.
-    """
-    if not ref:
-        return None
-    ref = ref.strip()
-    # If already has doc prefix
-    if ref.startswith(doc_id):
-        return ref
-    m = re.match(r"^[Aa](\d+)(?:\.[Kk](\d+\w*))?$", ref)
-    if not m:
-        return None
-    art_num = m.group(1)
-    cl_num = m.group(2)
-    parts = [doc_id, "A", art_num]
-    if cl_num:
-        parts.append(f"K{cl_num}")
-    return "-".join(parts)
+    return normalize_node_id(ref, doc_id, doc_id)
 
 
 REL_FORWARD = {
@@ -149,66 +169,51 @@ class Neo4jImportService:
 
     # ---------------- Document hierarchy import ----------------
     def import_document(self, doc: Dict[str, Any]) -> Dict[str, int]:
-        """Import toàn bộ hierarchy của 1 document vào Neo4j.
-
-        Returns dict đếm số node đã ghi.
-        """
-        doc_id = doc.get("document", {}).get("id")
-        if not doc_id:
-            raise ValueError("document.id missing")
-
-        chapters = doc.get("chapters", []) or []
-
+        """Commit root, hierarchy and verification together; counts are verified."""
+        validate_document_integrity(doc)
+        doc_id = doc["document"]["id"]
+        chapters = doc.get("chapters") or []
+        rows = [{"id": doc_id, "label": "Document", "parent_id": None,
+                 "relationship": None, "document_id": None, "text": None}]
+        def row(node, label, parent_id, relationship):
+            rows.append({"id": node["id"], "label": label, "parent_id": parent_id,
+                         "relationship": relationship, "document_id": doc_id,
+                         "text": _safe_str(node.get("text"))})
+        for chapter in chapters:
+            row(chapter, "Chapter", doc_id, "HAS_CHAPTER")
+        for article, chapter in self._iter_articles(chapters):
+            row(article, "Article", chapter["id"], "HAS_ARTICLE")
+            for clause in article.get("clauses") or []:
+                row(clause, "Clause", article["id"], "HAS_CLAUSE")
+                for point in clause.get("points") or []:
+                    row(point, "Point", clause["id"], "HAS_POINT")
+        def write(tx):
+            self._tx_upsert_document(tx, doc)
+            self._tx_upsert_hierarchy(tx, chapters)
+            actual = tx.run("""// TASK03_VERIFY_NODES
+                UNWIND $rows AS row
+                OPTIONAL MATCH (n {id: row.id})
+                OPTIONAL MATCH (parent {id: row.parent_id})-[link]->(n)
+                WHERE type(link) = row.relationship
+                WITH row, n, count(link) AS link_count
+                RETURN row.id AS id, labels(n) AS labels, n.document_id AS document_id,
+                       n.text AS text, link_count > 0 OR row.parent_id IS NULL AS parent_ok
+                """, rows=rows).data()
+            by_id = {r["id"]: r for r in actual}
+            if len(actual) != len(rows) or len(by_id) != len(rows):
+                raise ValueError("GRAPH_VERIFICATION: missing or ambiguous IDs")
+            for expected in rows:
+                found = by_id[expected["id"]]
+                if (set(found["labels"] or []) != {expected["label"]}
+                    or (expected["label"] != "Document" and found["document_id"] != doc_id)
+                    or not found["parent_ok"] or found["text"] != expected["text"]):
+                    raise ValueError("GRAPH_VERIFICATION: " + expected["id"])
         with self._driver.session(database=self._database) as session:
-            # Đảm bảo constraints luôn tồn tại
             self.ensure_constraints_with_session(session)
-
-            # Upsert Document
-            session.execute_write(self._tx_upsert_document, doc)
-
-            # Upsert chapters/articles/clauses/points
-            session.execute_write(self._tx_upsert_hierarchy, chapters)
-
-        return {
-            "document": 1,
-            "chapters": sum(1 for c in chapters if c.get("id")),
-            "articles": sum(
-                1 for c in chapters
-                for a in (c.get("articles") or [])
-                if a.get("id")
-            ) + sum(
-                1 for c in chapters
-                for s in (c.get("sections") or [])
-                for a in (s.get("articles") or [])
-                if a.get("id")
-            ),
-            "clauses":  sum(
-                1 for c in chapters
-                for a in (c.get("articles") or [])
-                for k in (a.get("clauses") or [])
-                if k.get("id")
-            ) + sum(
-                1 for c in chapters
-                for s in (c.get("sections") or [])
-                for a in (s.get("articles") or [])
-                for k in (a.get("clauses") or [])
-                if k.get("id")
-            ),
-            "points":   sum(
-                1 for c in chapters
-                for a in (c.get("articles") or [])
-                for k in (a.get("clauses") or [])
-                for p in (k.get("points") or [])
-                if p.get("id")
-            ) + sum(
-                1 for c in chapters
-                for s in (c.get("sections") or [])
-                for a in (s.get("articles") or [])
-                for k in (a.get("clauses") or [])
-                for p in (k.get("points") or [])
-                if p.get("id")
-            ),
-        }
+            session.execute_write(write)
+        return {name: sum(r["label"] == label for r in rows) for name, label in
+                (("document", "Document"), ("chapters", "Chapter"), ("articles", "Article"),
+                 ("clauses", "Clause"), ("points", "Point"))}
 
     def ensure_constraints_with_session(self, session) -> None:
         """Same as ensure_constraints() but reuses open session (for tx)."""
@@ -222,8 +227,8 @@ class Neo4jImportService:
         for q in constraint_queries:
             try:
                 session.run(q)
-            except Exception:
-                pass  # already exists
+            except Exception as exc:
+                log.warning("Constraint could not be ensured: %s", exc)
 
     @staticmethod
     def _tx_upsert_document(tx, doc: Dict[str, Any]) -> None:
@@ -393,152 +398,226 @@ class Neo4jImportService:
 
     # ---------------- Relationships import ----------------
     def import_relationships(self, rel_file: Dict[str, Any]) -> int:
-        """Upsert các cạnh quan hệ 2 chiều từ 1 file relationship.
+        """Legacy integer result; diagnostics also available as last_relationship_report."""
+        report = self.import_relationships_detailed(rel_file)
+        if any(report[k] for k in ("pending", "invalid", "failed")):
+            log.warning("Legacy relationship caller must review diagnostics: %s", report)
+        return len(report["imported"])
 
-        Schema:
-            {
-              "source_document": str,
-              "target_document": str,
-              "relationships": [
-                {
-                  "source_ref": str,  # full ID, vd: "D236-2026-ND-CP-A-3" or "D236-...-K5"
-                  "target_ref": str,  # short form: "A3", "A3.K5", "A3.K5.Pi"
-                  "type": "AMENDS"|"ADDS"|"REPLACES"|"REPEALS",
-                  "description": str (optional)
-                }
-              ]
-            }
+    def import_relationships_detailed(self, rel_file: Dict[str, Any], *,
+                                      source_document: dict | None = None,
+                                      target_document: dict | None = None,
+                                      source_title_evidence: str | None = None) -> dict:
+        """Verify each endpoint and atomically MERGE its two directed edges.
 
-        Source node: resolve `source_ref` bằng MATCH theo id.
-        Target node: build full ID từ `target_ref` + target_document id.
+        Replaying the same canonical payload retries pending edges idempotently.
+        No endpoint is created here. Fixed labels/types are the only interpolations.
         """
-        src_doc_id = (
-            rel_file.get("source_document")
-            or rel_file.get("source_document_id")
-            or rel_file.get("source")
-        )
-        tgt_doc_id = (
-            rel_file.get("target_document")
-            or rel_file.get("target_document_id")
-            or rel_file.get("target")
-        )
-        if not src_doc_id or not tgt_doc_id:
-            log.warning("Relationship file missing source/target")
-            return 0
-
-        edges = []
-        for rel in rel_file.get("relationships", []) or []:
-            rel_type = (
-                rel.get("type") or rel.get("relationship") or ""
-            ).upper()
-            if rel_type not in REL_FORWARD:
-                continue
-
-            # --- Source ---
-            source_ref = rel.get("source_ref") or rel.get("source")
-            if not source_ref:
-                continue
-            # source_ref can be either full ID or short form
-            if not source_ref.startswith(src_doc_id):
-                # Try to build full ID
-                src_id = _build_node_id_from_ref(source_ref, src_doc_id)
-            else:
-                src_id = source_ref
-
-            # --- Target ---
-            target_ref = rel.get("target_ref") or rel.get("target")
-            if not target_ref:
-                continue
-            target_id = normalize_node_id(target_ref, src_doc_id, tgt_doc_id)
-            if not target_id:
-                continue
-
-            # Determine target label by ref depth
-            n_parts = len(target_ref.split("."))
-            tgt_label = {1: "Article", 2: "Clause", 3: "Point"}.get(n_parts, "Article")
-
-            edges.append({
-                "src_id":      src_id,
-                "tgt_id":      target_id,
-                "src_label":   "Article",  # source is usually Article (or Clause if source_ref has K)
-                "tgt_label":   tgt_label,
-                "rel_type":    rel_type,
-                "fwd_rel":     REL_FORWARD[rel_type],
-                "bwd_rel":     REL_BACKWARD[rel_type],
-                "reason":      _safe_str(rel.get("description") or rel.get("reason")),
-            })
-
-        # Deduplicate
+        report = {k: [] for k in ("imported", "pending", "invalid", "failed", "skipped")}
+        self.last_relationship_report = report
+        if not isinstance(rel_file, dict):
+            report["invalid"].append({"code": "INVALID_ENVELOPE"})
+            return report
+        source_id = rel_file.get("source_document") or rel_file.get("source_document_id") or rel_file.get("source")
+        target_id = rel_file.get("target_document") or rel_file.get("target_document_id") or rel_file.get("target")
+        records = rel_file.get("relationships")
+        if not isinstance(source_id, str) or not source_id or not isinstance(target_id, str) or not target_id or not isinstance(records, list):
+            report["invalid"].append({"code": "INVALID_ENVELOPE"})
+            return report
+        def endpoint(ref, doc_id, document, side):
+            if document is not None:
+                if (document.get("document") or {}).get("id") != doc_id:
+                    raise ValueError(side + "_DOCUMENT_MISMATCH")
+                entry, errors = resolve_endpoint({"document_id": doc_id, "ref": ref}, document, side.lower())
+                if errors:
+                    raise ValueError(";".join(errors))
+                return entry["node"]["id"], entry["level"].capitalize(), entry
+            return (*_reference(ref, doc_id), None)
         seen = set()
-        unique_edges = []
-        for e in edges:
-            key = (e["src_id"], e["tgt_id"], e["fwd_rel"])
-            if key in seen:
-                continue
-            seen.add(key)
-            unique_edges.append(e)
-
-        if not unique_edges:
-            return 0
-
-        total = 0
         with self._driver.session(database=self._database) as session:
-            for rel_type, fwd in REL_FORWARD.items():
-                rows = [e for e in unique_edges if e["fwd_rel"] == fwd]
-                if not rows:
+            for index, edge in enumerate(records):
+                item = {"index": index, "source_document": source_id, "target_document": target_id,
+                        "relationship": edge}
+                try:
+                    if not isinstance(edge, dict):
+                        raise ValueError("INVALID_RELATIONSHIP")
+                    operation = edge.get("type") or edge.get("relationship")
+                    if operation not in REL_FORWARD:
+                        raise ValueError("UNSUPPORTED_OPERATION")
+                    sid, slabel, source = endpoint(edge.get("source_ref") or edge.get("source"), source_id, source_document, "SOURCE")
+                    tid, tlabel, target = endpoint(edge.get("target_ref") or edge.get("target"), target_id, target_document, "TARGET")
+                    if slabel not in {"Article", "Clause", "Point"} or tlabel not in {"Article", "Clause", "Point"}:
+                        raise ValueError("UNSUPPORTED_LABEL")
+                    item.update(source_ref=sid, target_ref=tid, source_label=slabel, target_label=tlabel, type=operation)
+                    proof = {}
+                    basis = whole_clause_amendment(source, source_document, target_document, target_id)
+                    if basis:
+                        if source_title_evidence != basis["document_title"]:
+                            raise ValueError("SOURCE_DOCUMENT_TITLE_UNVERIFIED")
+                        if operation != "AMENDS" or not target or target["parts"] != source_instruction(source)["parts"]:
+                            raise ValueError("TARGET_OR_OPERATION_MISMATCH")
+                        proof = {"source_instruction": basis["instruction"], "source_text": basis["quoted_text"],
+                                 "source_document_title": basis["document_title"], "target_text": target["node"]["text"],
+                                 "basis": basis["basis"]}
+                        for side, doc in (("source", source_document), ("target", target_document)):
+                            raw = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+                            proof[side + "_json_sha256"] = hashlib.sha256(raw).hexdigest()
+                    identity = (sid, tid, operation)
+                    if identity in seen:
+                        report["skipped"].append({**item, "code": "DUPLICATE_INPUT"})
+                        continue
+                    seen.add(identity)
+                except (ValueError, TypeError, AttributeError) as exc:
+                    report["invalid"].append({**item, "code": str(exc)})
                     continue
-                bwd = REL_BACKWARD[rel_type]
-                params = {
-                    "rows": [
-                        {
-                            "src_id": r["src_id"],
-                            "tgt_id": r["tgt_id"],
-                            "reason": r["reason"],
-                            "tgt_label": r["tgt_label"],
-                            "src_label": r["src_label"],
-                        }
-                        for r in rows
-                    ]
+                def write(tx):
+                    for side, node_id, owner, label in (("SOURCE", sid, source_id, slabel), ("TARGET", tid, target_id, tlabel)):
+                        matches = tx.run("""// TASK03_ENDPOINT
+                            MATCH (n {id: $node_id})
+                            RETURN n.id AS id, labels(n) AS labels, n.document_id AS document_id
+                            """, node_id=node_id).data()
+                        if not matches:
+                            return "pending", side + "_NODE_MISSING"
+                        if len(matches) != 1 or set(matches[0]["labels"] or []) != {label}:
+                            return "invalid", side + "_NODE_LABEL_MISMATCH"
+                        if matches[0]["document_id"] != owner:
+                            return "invalid", side + "_NODE_OWNER_MISMATCH"
+                    # Both MERGEs are in one transaction/query; never one direction alone.
+                    count = tx.run(f"""// TASK03_PAIR
+                        MATCH (a:{slabel} {{id: $src_id}}), (b:{tlabel} {{id: $tgt_id}})
+                        WHERE a.document_id = $src_doc AND b.document_id = $tgt_doc
+                          AND (size(keys($proof)) = 0 OR
+                              (a.text = $proof.source_text AND a.title = $proof.source_instruction
+                               AND b.text = $proof.target_text))
+                        MERGE (a)-[r:{REL_FORWARD[operation]}]->(b)
+                        MERGE (b)-[back:{REL_BACKWARD[operation]}]->(a)
+                        SET r += $proof, back += $proof, r.reason = $reason, back.reason = $reason,
+                            r.source_ref = $src_id, r.target_ref = $tgt_id,
+                            back.source_ref = $tgt_id, back.target_ref = $src_id,
+                            r.target_label = $tgt_label, back.target_label = $src_label
+                        RETURN count(r) AS n, count(back) AS backward
+                        """, src_id=sid, tgt_id=tid, src_doc=source_id, tgt_doc=target_id,
+                        proof=proof, src_label=slabel, tgt_label=tlabel, reason=edge.get("description") or edge.get("reason")).single()
+                    if not count or count["n"] != 1 or count["backward"] != 1:
+                        raise ValueError("EDGE_VERIFICATION_FAILED")
+                    return "imported", "IMPORTED"
+                try:
+                    status, code = session.execute_write(write)
+                    report[status].append({**item, "code": code})
+                except Exception as exc:
+                    report["failed"].append({**item, "code": "GRAPH_WRITE_FAILED", "error": str(exc)})
+        if any(report[k] for k in ("pending", "invalid", "failed")):
+            log.warning("Relationship import incomplete: %s", {k: len(v) for k, v in report.items()})
+        return report
+
+    # ---------------- Proof-backed relationships ----------------
+    def import_proof_relationships(self, verified_edges: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Write VERIFIED amendment edges with their proof provenance.
+
+        `verified_edges` are edges whose source unit, target unit and text
+        were already proven against the structured JSON of both documents.
+        This method re-verifies every endpoint in the graph before it writes,
+        so an edge can never be attached to a node that does not exist, does
+        not belong to the declared document, or whose stored text differs
+        from the proven text.
+
+        An edge that fails the guard is REFUSED. It is never repaired, never
+        partially written and never silently dropped.
+        """
+        report: Dict[str, Any] = {"imported": [], "refused": []}
+        seen: set = set()
+        with self._driver.session(database=self._database) as session:
+            for edge in verified_edges or []:
+                item = {
+                    "source_id": edge.get("source_id"),
+                    "source_label": edge.get("source_label"),
+                    "source_document_id": edge.get("source_document_id"),
+                    "target_id": edge.get("target_id"),
+                    "target_label": edge.get("target_label"),
+                    "target_document_id": edge.get("target_document_id"),
+                    "operation": edge.get("operation"),
                 }
-                # Forward: (src)-[fwd]->(tgt) — match by id
-                res = session.run(
-                    f"""
-                    UNWIND $rows AS e
-                    MATCH (a) WHERE a.id = e.src_id
-                    MATCH (b) WHERE b.id = e.tgt_id
-                    MERGE (a)-[r:{fwd}]->(b)
-                    SET r.reason       = e.reason,
-                        r.source_ref   = e.src_id,
-                        r.target_ref   = e.tgt_id,
-                        r.target_label = e.tgt_label
-                    RETURN count(r) AS n
-                    """,
-                    **params,
-                ).single()
-                fwd_count = res["n"] if res else 0
+                try:
+                    operation = edge.get("operation")
+                    if operation not in REL_FORWARD:
+                        raise ValueError("UNSUPPORTED_OPERATION")
+                    slabel, tlabel = item["source_label"], item["target_label"]
+                    if slabel not in {"Article", "Clause", "Point"} or tlabel not in {"Article", "Clause", "Point"}:
+                        raise ValueError("UNSUPPORTED_LABEL")
+                    src_id = item["source_id"]
+                    tgt_id = item["target_id"]
+                    src_doc = item["source_document_id"]
+                    tgt_doc = item["target_document_id"]
+                    if not src_id or not tgt_id or not src_doc or not tgt_doc or src_doc == tgt_doc:
+                        raise ValueError("INVALID_ENDPOINTS")
+                    identity = (src_id, tgt_id, operation)
+                    if identity in seen:
+                        raise ValueError("DUPLICATE_INPUT")
+                    seen.add(identity)
+                    proof = edge.get("proof") or {}
+                    if not proof.get("proof_status") == "valid":
+                        raise ValueError("PROOF_NOT_VERIFIED")
+                except (ValueError, TypeError, AttributeError) as exc:
+                    report["refused"].append({**item, "code": str(exc)})
+                    continue
 
-                # Backward: (tgt)-[bwd]->(src)
-                res = session.run(
-                    f"""
-                    UNWIND $rows AS e
-                    MATCH (a) WHERE a.id = e.src_id
-                    MATCH (b) WHERE b.id = e.tgt_id
-                    MERGE (b)-[r:{bwd}]->(a)
-                    SET r.reason       = e.reason,
-                        r.source_ref   = e.tgt_id,
-                        r.target_ref   = e.src_id,
-                        r.target_label = e.src_label
-                    RETURN count(r) AS n
-                    """,
-                    **params,
-                ).single()
-                bwd_count = res["n"] if res else 0
+                def write(tx, src_id=src_id, tgt_id=tgt_id, src_doc=src_doc, tgt_doc=tgt_doc,
+                          slabel=slabel, tlabel=tlabel, operation=operation, proof=proof, edge=edge):
+                    # Neo4j only accepts primitives as property values. A proof
+                    # carries a nested `scope` map, which the server rejects;
+                    # it is serialised to canonical JSON so nothing is lost and
+                    # the whole batch is not aborted.
+                    proof_props = _neo4j_properties(proof)
+                    for side, node_id, owner, label in (("SOURCE", src_id, src_doc, slabel),
+                                                       ("TARGET", tgt_id, tgt_doc, tlabel)):
+                        matches = tx.run("""// TASK07G4P2_PROOF_ENDPOINT
+                            MATCH (n {id: $node_id})
+                            RETURN n.id AS id, labels(n) AS labels, n.document_id AS document_id,
+                                   n.text AS text
+                            """, node_id=node_id).data()
+                        if not matches:
+                            return "refused", side + "_NODE_MISSING"
+                        if len(matches) != 1 or set(matches[0]["labels"] or []) != {label}:
+                            return "refused", side + "_NODE_LABEL_MISMATCH"
+                        if matches[0]["document_id"] != owner:
+                            return "refused", side + "_NODE_OWNER_MISMATCH"
+                        expected_text = (proof.get("source_text")
+                                         if side == "SOURCE" else proof.get("target_text"))
+                        stored_text = (matches[0]["text"] or "").strip()
+                        if expected_text is not None and stored_text != expected_text:
+                            return "refused", side + "_NODE_TEXT_MISMATCH"
+                    count = tx.run(f"""// TASK07G4P2_PROOF_PAIR
+                        MATCH (a:{slabel} {{id: $src_id}}), (b:{tlabel} {{id: $tgt_id}})
+                        WHERE a.document_id = $src_doc AND b.document_id = $tgt_doc
+                          AND (size(keys($proof)) = 0 OR
+                              (a.text = $proof.source_text AND b.text = $proof.target_text))
+                        MERGE (a)-[r:{REL_FORWARD[operation]}]->(b)
+                        MERGE (b)-[back:{REL_BACKWARD[operation]}]->(a)
+                        SET r += $proof_props, back += $proof_props,
+                            r.reason = $reason, back.reason = $reason,
+                            r.source_ref = $src_id, r.target_ref = $tgt_id,
+                            back.source_ref = $tgt_id, back.target_ref = $src_id,
+                            r.target_label = $tgt_label, back.target_label = $src_label,
+                            r.proof_status = 'valid',
+                            back.proof_status = 'valid'
+                        RETURN count(r) AS n, count(back) AS backward
+                        """, src_id=src_id, tgt_id=tgt_id, src_doc=src_doc, tgt_doc=tgt_doc,
+                        proof=proof, proof_props=proof_props,
+                        src_label=slabel, tgt_label=tlabel,
+                        reason=(edge.get("proof") or {}).get("source_instruction")).single()
+                    if not count or count["n"] != 1 or count["backward"] != 1:
+                        raise ValueError("EDGE_VERIFICATION_FAILED")
+                    return "imported", "IMPORTED"
 
-                total += fwd_count
-                log.info("[%s] fwd=%d bwd=%d (rows=%d)",
-                         fwd, fwd_count, bwd_count, len(rows))
-
-        return total
+                try:
+                    status, code = session.execute_write(write)
+                    report[status].append({**item, "code": code})
+                except Exception as exc:
+                    report["refused"].append({**item, "code": "GRAPH_WRITE_FAILED", "error": str(exc)})
+        if report["refused"]:
+            log.warning("Proof relationship import incomplete: %s",
+                        {"imported": len(report["imported"]), "refused": len(report["refused"])})
+        return report
 
     # ---------------- Delete cascade ----------------
     def delete_document(self, law_id: str) -> Dict[str, int]:

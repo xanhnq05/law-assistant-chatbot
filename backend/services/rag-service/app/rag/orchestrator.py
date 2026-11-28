@@ -23,7 +23,25 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.core.config import FOLLOWUP_ENABLED, FOLLOWUP_NUM_DEFAULT, RERANKER_ENABLED, log
+from app.core.config import (
+    FOLLOWUP_ENABLED,
+    FOLLOWUP_NUM_DEFAULT,
+    RERANKER_ENABLED,
+    VERIFICATION_ENABLED,
+    log,
+)
+import os
+import weakref
+
+
+def _is_verification_enabled() -> bool:
+    """Đọc trạng thái bật/tắt B7 (env override ưu tiên cho test & runtime toggle)."""
+    raw = os.getenv("VERIFICATION_ENABLED")
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() == "true"
+    return bool(VERIFICATION_ENABLED)
+
+from app.rag.provenance import attest_citations
 from app.core.models import ChatResponse, SourceItem, VerificationResult
 from app.rag.engine import RagEngine
 from app.rag.memory import get_memory
@@ -35,12 +53,13 @@ from app.rag.steps.context_builder import (
     build_sources_for_response,
     build_sources_from_legal_context,
 )
-from app.rag.steps.embedding import step_embed_cleaned_query
+from app.rag.steps.embedding import build_embedding_text, step_embed_cleaned_query
 from app.rag.steps.followup_generator import step_generate_followups
 from app.rag.steps.generator import step_generate_answer
 from app.rag.steps.retrieval import step_retrieve_hybrid
 from app.rag.steps.verification import step_verify_answer
 from app.rag.prompts.summary import SUMMARY_SYSTEM_PROMPT
+from app.rag.llm_usage import reset_usage, usage_scope, usage_snapshot
 
 
 # ============================================================
@@ -58,7 +77,17 @@ B5_MAX_EVIDENCE = 10
 # Track instance đã nối LLM thay vì cờ bool. Nếu dùng cờ bool, khi
 # memory singleton bị shutdown + tạo lại (ví dụ restart trong test, hoặc
 # reload worker) thì LLM sẽ KHÔNG được nối lại → summary rơi về heuristic.
-_summary_llm_wired_for: set[int] = set()
+# TASK07G4O - the set of memory instances whose summary LLM is wired.
+#
+# It was previously a `set[int]` keyed by `id(memory)`. CPython REUSES the
+# memory address of a garbage-collected object, so a NEW memory instance
+# could land on the address of a previously-wired, already-collected
+# instance. The new instance was then considered "already wired" and its
+# summarizer silently fell back to the heuristic path.
+#
+# A `WeakSet` keys on the OBJECT identity and drops the entry as soon as
+# the instance is collected, so the address can be reused safely.
+_summary_llm_wired_for: "weakref.WeakSet[Any]" = weakref.WeakSet()
 
 
 def _ensure_summary_llm(engine: RagEngine, memory) -> None:
@@ -74,9 +103,14 @@ def _ensure_summary_llm(engine: RagEngine, memory) -> None:
         return
 
     # Idempotent theo instance (memory singleton có thể bị tạo lại).
-    mem_id = id(memory)
-    if mem_id in _summary_llm_wired_for:
-        return
+    # Keyed on the object itself (weak reference), NOT on id(memory).
+    try:
+        if memory in _summary_llm_wired_for:
+            return
+    except TypeError:
+        # Not weak-referenceable (e.g. a plain stub in a test) -> fall back
+        # to wiring it every time; the wiring is idempotent anyway.
+        pass
 
     llm = engine.get_llm()
     if llm is None:
@@ -94,7 +128,10 @@ def _ensure_summary_llm(engine: RagEngine, memory) -> None:
 
     try:
         memory.set_llm_for_summary(_summarize)
-        _summary_llm_wired_for.add(mem_id)
+        try:
+            _summary_llm_wired_for.add(memory)
+        except TypeError:
+            pass
         log.info("[Memory] Summary LLM provider wired (Groq)")
     except Exception as exc:
         log.warning("[Memory] Không nối được LLM cho summarizer: %s", exc)
@@ -152,6 +189,12 @@ def run_pipeline(
     if engine.get_llm() is None:
         raise RuntimeError("RAG engine chưa được khởi tạo. Gọi engine.init() trước.")
 
+    # TASK07G4N: reset per-request LLM usage accumulator (observation only).
+    reset_usage()
+
+    # Only a trusted process bootstrap can install a catalog reader on the engine.
+    catalog = getattr(engine, "__dict__", {}).get("publication_reader")
+    pinned = catalog.pin() if catalog is not None else None
     state = PipelineState(question=question)
 
     # ============================================================
@@ -189,8 +232,11 @@ def run_pipeline(
     # BUG FIX: trước đây KHÔNG truyền `history` vào step_clean_query →
     # _resolve_followup() không bao giờ chạy → câu follow-up chứa đại từ
     # tham chiếu ("Còn ô tô thì sao?") không được resolve.
-    state.cleaned = step_clean_query(engine.get_llm(), question, history=history)
-
+    #
+    # TASK07G4N: usage_scope chỉ gắn nhãn bước cho bộ đo token; không đổi
+    # hành vi của B2.
+    with usage_scope("B2"):
+        state.cleaned = step_clean_query(engine.get_cleaner_llm(), question, history=history)
     # Câu hỏi đã resolve (độc lập, không cần đọc history) dùng cho retrieval
     # → B3 embed + B4 search trên câu đã làm rõ, chính xác hơn.
     resolved_query = (
@@ -204,22 +250,14 @@ def run_pipeline(
             question[:60],
             resolved_query[:60],
         )
-        # History đã được "nạp" vào câu hỏi → không cần gửi lại history cho B6
-        # (tránh LLM bị phân tán và đảm bảo B6 tập trung vào câu đã resolve).
-        b6_history = None
-    else:
-        b6_history = history
-    log.info("[B2] Cleaning query ...")
-    # Phải truyền `history` để B2 resolve câu follow-up ("Còn ô tô thì sao?")
-    # thành câu độc lập — nếu không, resolved_query giữ nguyên đại từ tham chiếu
-    # và retrieval sẽ không tìm được điều luật tương ứng.
-    state.cleaned = step_clean_query(engine.get_cleaner_llm(), question, history=history)
-
     # ============================================================
     # B3 - EMBEDDING
     # ============================================================
     log.info("[B3] Embedding cleaned query ...")
-    state.query_vector = step_embed_cleaned_query(engine, state.cleaned)
+    if pinned is None:
+        state.query_vector = step_embed_cleaned_query(engine, state.cleaned)
+    else:
+        state.query_vector = pinned.embed(engine, state.cleaned)
 
     # ============================================================
     # B4 - HYBRID RETRIEVAL (Pinecone + Neo4j + relationships)
@@ -230,7 +268,8 @@ def run_pipeline(
         state.cleaned.get("intent"),
         RERANKER_ENABLED,
     )
-    state.retrieved_blocks = step_retrieve_hybrid(
+    retrieve = step_retrieve_hybrid if pinned is None else pinned.retrieve
+    state.retrieved_blocks = retrieve(
         engine=engine,
         cleaned=state.cleaned,
         query_vector=state.query_vector,
@@ -246,15 +285,7 @@ def run_pipeline(
         len(state.retrieved_blocks),
         B5_MAX_EVIDENCE,
     )
-    # retrieval_query ưu tiên từ B3 enriched (cleaned + key_terms).
-    # B3 đã có hàm step_embed_cleaned_query trả vector, nhưng text enriched
-    # ta reconstruct lại ở đây để LegalContext.request.retrieval_query là
-    # chính xác text đã embed.
-    rq_parts = [state.cleaned.get("cleaned_query") or state.question]
-    terms = state.cleaned.get("key_legal_terms") or []
-    if terms:
-        rq_parts.append("Thuật ngữ: " + " ".join(terms[:5]))
-    retrieval_query = "\n".join(rq_parts)
+    retrieval_query = build_embedding_text(state.cleaned)
 
     state.legal_context = build_legal_context(
         question=state.question,
@@ -263,12 +294,10 @@ def run_pipeline(
         retrieval_query=retrieval_query,
         max_evidence=B5_MAX_EVIDENCE,
     )
+    attest_citations(state.legal_context.evidence, os.getenv("RAG_SOURCE_ARTIFACT_MANIFEST"),
+                     revisions=pinned.revision_artifacts if pinned is not None else None)
     # Back-compat: B6 cũ đọc context_text (string). alias từ formatted_context.
     state.context_text = state.legal_context.formatted_context
-    # sources[] phải cùng THỨ TỰ với chỉ số [N] mà B6 gắn vào context
-    # (theo legal_context.evidence) → nếu build từ retrieved_blocks thì
-    # citation chip ở frontend trỏ sai nguồn.
-    state.sources = build_sources_from_legal_context(state.legal_context)
 
     log.info(
         "[B5] LegalContext ready: %d evidence, %d citations, %d docs, ctx_chars=%d",
@@ -281,52 +310,93 @@ def run_pipeline(
     # ============================================================
     # B6 - LLM GENERATION (nhận legal_context để smart truncation)
     # ============================================================
-    log.info("[B6] Generating answer via Groq (history=%d msgs) ...", len(b6_history or []))
-    state.answer = step_generate_answer(
-        engine.get_llm(),
-        # Dùng câu đã resolve (độc lập) để LLM không bị phân tán bởi đại từ.
-        resolved_query,
-        state.context_text,
-        history=b6_history,
-        legal_context=state.legal_context,  # B5 LegalContext → smart truncation
-        context_summary=memory.get_context_summary(session_id) if session_id else "",
-    )
+    log.info("[B6] Generating answer via Groq (history=%d msgs) ...", len(history or []))
+    with usage_scope("B6"):
+        state.answer = step_generate_answer(
+            engine.get_llm(),
+            state.question,
+            state.context_text,
+            history=history,
+            legal_context=state.legal_context,  # B5 LegalContext → smart truncation
+            context_summary=memory.get_context_summary(session_id) if session_id else "",
+        )
 
     # ============================================================
     # B7 - SYMBOLIC VERIFICATION
     # ============================================================
-    if verify:
+    if state.legal_context.stats.get("b6_admission", {}).get("invoked"):
+        state.sources = build_sources_from_legal_context(state.legal_context)
+    effective_verify = bool(verify and _is_verification_enabled())
+    if effective_verify:
         log.info("[B7] Verifying answer (hybrid rule + LLM-as-Judge) ...")
-        state.verification = step_verify_answer(
-            verifier_llm=engine.get_verifier_llm(),
-            question=question,
-            answer=state.answer,
-            # B5 LegalContext ưu tiên hơn raw retrieved_blocks
-            # (B7 sẽ dùng citation ↔ evidence mapping để verify).
-            legal_context=state.legal_context,
-        )
+        with usage_scope("B7"):
+            state.verification = step_verify_answer(
+                verifier_llm=engine.get_verifier_llm(),
+                question=question,
+                answer=state.answer,
+                # B5 LegalContext ưu tiên hơn raw retrieved_blocks
+                # (B7 sẽ dùng citation ↔ evidence mapping để verify).
+                legal_context=state.legal_context,
+            )
+        from app.rag.grounding_checks import DETERMINISTIC_ISSUES
+
+        blocked_claims = sorted(DETERMINISTIC_ISSUES.intersection(state.verification.issues))
+        if blocked_claims:
+            receipt = state.legal_context.stats.get("b6_admission") or {}
+            receipt["withheld_by_verification"] = blocked_claims
+            state.answer = ("Câu trả lời chưa qua bước kiểm chứng căn cứ pháp lý. "
+                            "Bạn có thể đối chiếu các nguồn đã trích bên dưới.")
     else:
         from app.core.models import VerificationStatus
+        log.info(
+            "[B7] Disabled (request.verify=%s, VERIFICATION_ENABLED=%s)",
+            verify, _is_verification_enabled(),
+        )
         state.verification = VerificationResult(
-            status=VerificationStatus.WARN,
+            status=VerificationStatus.DISABLED,
             confidence=0.0,
+            has_citation=False,
+            citation_count=0,
+            cites_valid_doc=False,
+            context_grounded=False,
             issues=["verification_disabled"],
+            llm_judge_used=False,
+            llm_judge_reason=None,
+            grounding_basis="disabled",
+            grounded_reasons=[],
         )
 
     # ============================================================
-    # B8 - FOLLOW-UP GENERATOR (chỉ chạy khi verification PASS)
+    # B8 - FOLLOW-UP GENERATOR (4-layer B8; chạy khi PASS/DISABLED/SKIPPED)
     # ============================================================
+    b8_debug: dict[str, Any] = {}
     if FOLLOWUP_ENABLED and generate_followups:
         log.info("[B8] Generating follow-up questions ...")
-        state.followups = step_generate_followups(
-            llm=engine.get_llm(),
-            question=question,
-            answer=state.answer,
-            legal_context=state.legal_context,
-            verification=state.verification,
-            num=FOLLOWUP_NUM_DEFAULT,
+        # Dùng get_followup_llm() trên RagEngine thật (tách quota model riêng với B6),
+        # đồng thời tương thích mock engine trong unit test cũ chỉ stub get_llm().
+        b8_llm = (
+            engine.get_followup_llm()
+            if isinstance(engine, RagEngine)
+            else engine.get_llm()
         )
+        with usage_scope("B8"):
+            state.followups = step_generate_followups(
+                llm=b8_llm,
+                question=question,
+                answer=state.answer,
+                legal_context=state.legal_context,
+                verification=state.verification,
+                num=FOLLOWUP_NUM_DEFAULT,
+                history=history,
+                cleaned=state.cleaned,
+                debug_out=b8_debug,
+            )
     else:
+        b8_debug = {
+            "status": "skipped",
+            "reason": "disabled_by_flag",
+            "selected_count": 0,
+        }
         log.info(
             "[B8] Skipped (FOLLOWUP_ENABLED=%s, generate_followups=%s)",
             FOLLOWUP_ENABLED, generate_followups,
@@ -363,6 +433,34 @@ def run_pipeline(
         "intent": state.cleaned.get("intent", ""),
         "retrieved_count": len(state.retrieved_blocks),
         "context_chars": len(state.context_text),
+        # --- TASK07G4N: B2 trace (evaluation observability only) ---
+        # B2 outputs that the response contract did not previously expose.
+        # No decision is taken on these values.
+        "b2": {
+            "original_query": state.cleaned.get("original", question),
+            "cleaned_query": state.cleaned.get("cleaned_query", ""),
+            "resolved_query": state.cleaned.get("resolved_query", ""),
+            "history_dependent": bool(state.cleaned.get("history_dependent", False)),
+            "intent": state.cleaned.get("intent", ""),
+            "legal_domain": state.cleaned.get("legal_domain", ""),
+            "key_legal_terms": list(state.cleaned.get("key_legal_terms") or []),
+            "missing_facts": list(state.cleaned.get("missing_facts") or []),
+            "expansion_hint": state.cleaned.get("expansion_hint", ""),
+            "retrieval_policy": state.cleaned.get("retrieval_policy") or {},
+            "as_of_date": state.cleaned.get("as_of_date"),
+            "context_summary": state.cleaned.get("context_summary", "") or "",
+            "query_understanding": state.cleaned.get("query_understanding") or {},
+            # --- TASK07G4O A1/A2/A3 (evaluation observability only) ---
+            # The vehicle subject that B4/B5 used, the vehicle the user
+            # stated EXPLICITLY in this turn, the facts the conversation
+            # already confirmed, and the missing-fact classification with
+            # the grounding handoff that was passed to B6.
+            "vehicle_scope": state.cleaned.get("vehicle_scope") or {},
+            "explicit_vehicle_scope": state.cleaned.get("explicit_vehicle_scope") or {},
+            "confirmed_facts": list(state.cleaned.get("confirmed_facts") or []),
+            "missing_fact_classification": state.cleaned.get("missing_fact_classification") or {},
+            "grounding": state.cleaned.get("grounding") or {},
+        },
         # B5 LegalContext stats (cho debug + B7)
         "legal_context": {
             "evidence_count": len(state.legal_context.evidence) if state.legal_context else 0,
@@ -372,12 +470,23 @@ def run_pipeline(
             ),
             "stats": state.legal_context.stats if state.legal_context else {},
         },
+        # B7 feature-flag observability
+        "verification_enabled": effective_verify,
         # B8 follow-up stats
         "followup_count": len(state.followups),
+        "b8": b8_debug,
         # Memory session
         "session_id": effective_session_id,
         "memory_stats": memory.stats(),
+        # --- TASK07G4N: real LLM token usage per step (observation only) ---
+        "llm_usage": usage_snapshot(),
     }
+
+    if pinned is not None:
+        state.debug["catalog_generation"] = pinned.generation
+        state.debug["catalog_snapshot"] = pinned.snapshot_id
+        state.debug["retrieval_trace"] = state.cleaned.get("retrieval_trace") or {}
+        state.debug["query_understanding"] = state.cleaned.get("query_understanding") or {}
 
     return ChatResponse(
         answer=state.answer,

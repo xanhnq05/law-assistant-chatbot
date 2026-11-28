@@ -1,0 +1,95 @@
+{
+  "package": "TASK07G4Q1_GOLDEN_V2_REVIEW_CORRECTIONS",
+  "dataset_id": "07K5_GOLDEN_18_V2_DRAFT",
+  "status": "DRAFT_NOT_FROZEN",
+  "generated_at_utc": "2026-11-27T08:20:49+00:00",
+  "generated_by": "TASK07G4Q1",
+  "git_head": "67c9bfb73f36e1641bda599b46982cbf81c659ab",
+  "source_dataset": {
+    "path": "evaluation/golden/v1/07K4_GOLDEN_13_FREEZE.json",
+    "sha256": "35fa0d473a329995f01b4d97f58ee9afe5b7c287ba50131868fa3ff3fe105bf0",
+    "modified": false
+  },
+  "case_groups": {
+    "original-13": {
+      "count": 13,
+      "case_ids": [
+        "07A-23",
+        "07A-24",
+        "07A-25",
+        "07H-L1-02",
+        "07H-L1-06",
+        "07H-L2-02",
+        "07H-L3-02",
+        "07H-L3-04",
+        "07H-L4-01",
+        "07H-L4-02",
+        "07H-L5-02",
+        "07H-L6-01",
+        "07H-L6-02"
+      ]
+    },
+    "supplemental": {
+      "count": 5,
+      "case_ids": [
+        "07Q-S01",
+        "07Q-S02",
+        "07Q-S03",
+        "07Q-S04",
+        "07Q-S05"
+      ]
+    }
+  },
+  "total_cases": 18,
+  "change_class_counts": {
+    "UNCHANGED": 10,
+    "EVIDENCE_UPDATED": 1,
+    "LABEL_UPDATED": 0,
+    "SAFETY_EXPECTATION_UPDATED": 0,
+    "NEEDS_ADJUDICATION": 2
+  },
+  "all_labels_unreviewed": true,
+  "frozen": false,
+  "files": [
+    {
+      "file": "GOLDEN_V2_DRAFT.json",
+      "sha256": "d9e42ea4c44a105760716c4fa49dd39531497fc00b2fd627fcd00a1023258c4d",
+      "size_bytes": 670075
+    },
+    {
+      "file": "GOLDEN_V2_REVIEW.xlsx",
+      "sha256": "7398dd3c8b8b459f19aa1265e049b723f50f9e287ee66820da21ced548ceb13e",
+      "size_bytes": 54569
+    },
+    {
+      "file": "GOLDEN_V2_REVIEW.md",
+      "sha256": "bef389a320f8bc7a9589eeb20941d30fc34afa7b254fb8eb1d150feadaf72ac0",
+      "size_bytes": 114249
+    },
+    {
+      "file": "LEGAL_EVIDENCE.md",
+      "sha256": "985cce9df3230fbbe32b16a7093b4e14abbeade2e4a93e79fe9dc200cb7c136a",
+      "size_bytes": 51409
+    },
+    {
+      "file": "LABEL_CHANGELOG.md",
+      "sha256": "08c8b2b7c4c6db4d759f5af676039abfe44d0ee90066d6ca91c10d9aaf5894f8",
+      "size_bytes": 19551
+    },
+    {
+      "file": "HUMAN_REVIEW_LEDGER.json",
+      "sha256": "689cdbdc4a95df4930696652606b478a867231ccdf24252bb8bec10547f0b050",
+      "size_bytes": 5851
+    },
+    {
+      "file": "README.md",
+      "sha256": "51167c08a69d9db30c0ed5adb158b3b427bcf2cc454a21606d742353bfd65e4c",
+      "size_bytes": 3901
+    }
+  ],
+  "notes": [
+    "Mọi nhãn UNREVIEWED — không có APPROVE nào do agent ghi.",
+    "evaluation/golden/v1/ không bị sửa.",
+    "Căn cứ từ snapshot cục bộ và đối chiếu nguồn pháp luật chính thức."
+  ]
+}

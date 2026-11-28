@@ -62,6 +62,8 @@ class SourceItem(BaseModel):
     article_number: str = ""
     article_title: str = ""
     clause_number: str = ""
+    source_provenance: dict[str, str | None] | None = None
+    source_verification: dict[str, str] | None = None
     # Quan hệ AMEND/REPLACE/REPEAL được phát hiện (nếu có).
     related_amendments: list[dict[str, str]] = Field(default_factory=list)
 
@@ -72,6 +74,8 @@ class VerificationStatus(str, Enum):
     PASS = "pass"               # Câu trả lời đạt yêu cầu, có trích dẫn đầy đủ
     WARN = "warn"               # Đạt nhưng có cảnh báo (vd: thiếu metadata)
     FAIL = "fail"               # Không đạt (không có citation, không đúng context)
+    DISABLED = "disabled"       # B7 đang tạm tắt theo cấu hình / feature flag
+    SKIPPED = "skipped"         # B7 bị bỏ qua cho lượt này
 
 
 class VerificationResult(BaseModel):
@@ -108,7 +112,12 @@ class ChatResponse(BaseModel):
     sources: list[SourceItem]
     verification: VerificationResult
     # --- MỚI (B8): follow-up questions ---
-    followups: list[dict[str, str]] = Field(
+    # Ghi chú (TASK07G4N): `confidence` do B8 sinh là số thực (0.0-1.0), khớp với
+    # hợp đồng frontend `RagFollowup.confidence?: number`. Trước đây khai báo
+    # `list[dict[str, str]]` khiến Pydantic từ chối float → mọi request có
+    # `generate_followups=true` trả HTTP 500. Dùng `dict[str, Any]` để giữ đúng
+    # shape mà B8 trả về mà không siết kiểu sai.
+    followups: list[dict[str, Any]] = Field(
         default_factory=list,
         description="Gợi ý câu hỏi tiếp theo (B8). Mỗi item: "
                     "{question, rationale, related_article, confidence}.",

@@ -49,6 +49,7 @@ def extract_text_com(data: bytes, filename: str) -> List[str]:
             word = win32com.client.DispatchEx("Word.Application")
             word.Visible = False
             word.DisplayAlerts = 0  # wdAlertsNone
+            word.AutomationSecurity = 3  # msoAutomationSecurityForceDisable
 
             try:
                 # Normalize to Windows path separators

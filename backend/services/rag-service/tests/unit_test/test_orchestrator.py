@@ -28,8 +28,8 @@ def test_run_pipeline_verify_disabled(mock_engine):
         top_k=5,
         verify=False,
     )
-    # Verification disabled → WARN + flag
-    assert response.verification.status.value == "warn"
+    # Verification disabled → DISABLED + flag (TASK08A)
+    assert response.verification.status.value == "disabled"
     assert "verification_disabled" in response.verification.issues
 
 

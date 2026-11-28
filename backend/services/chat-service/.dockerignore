@@ -22,3 +22,8 @@ venv/
 
 **/*.log
 .env.local
+
+**/.env
+**/.env.*
+**/runtime-logs/
+**/codex_reports/

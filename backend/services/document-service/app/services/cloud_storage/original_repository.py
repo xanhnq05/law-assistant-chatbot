@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import logging
 import re
+import hashlib
+import unicodedata
 from typing import Any, Optional
 
 from app.services.cloud_storage.client import CloudStorage
@@ -91,9 +93,10 @@ class OriginalFileRepository:
 
         safe_name = self._safe_filename(filename)
         path = original_path(law_id, safe_name)
-        self._cs.upload_bytes(path, content, content_type=content_type or "application/octet-stream")
+        self._cs.upload_bytes(path, content, content_type=content_type or "application/octet-stream", upsert=False)
 
         return {
+            "original_filename": filename,
             "supabase_path": path,
             "safe_filename": safe_name,
             "size_bytes": size,
@@ -103,6 +106,41 @@ class OriginalFileRepository:
     # ------------------------------------------------------------
     # Read
     # ------------------------------------------------------------
+    def resolve_originals(self, law_id: str, records: list[dict]) -> list[dict]:
+        """Resolve every record or fail before any download; never infer a missing key.
+
+        Saved legacy keys remain valid even in admin-selected folders. A filename
+        alone cannot establish either that folder or an old lossy object basename.
+        Only callers without file records retain the legacy listing fallback.
+        """
+        from app.services.cloud_storage.client import _validate_storage_path
+        result = []
+        unresolved = []
+        for index, record in enumerate(records):
+            path = record.get("supabase_path") if isinstance(record, dict) else None
+            if not isinstance(path, str) or not path:
+                unresolved.append({"index": index,
+                    "filename": (record.get("original_filename") or record.get("filename")) if isinstance(record, dict) else None,
+                    "reason": "missing_exact_supabase_path"})
+                continue
+            _validate_storage_path(path)
+            result.append({"original_filename": record.get("original_filename") or record.get("filename") or path.rsplit("/", 1)[-1], "storage_path": path})
+        if unresolved:
+            detail = "; ".join(f"index={r['index']} filename={r['filename']!r}: {r['reason']}" for r in unresolved)
+            raise StorageValidationError(
+                f"ORIGINAL_MAPPING_INCOMPLETE: {detail}. Supply exact stored paths; no files processed.",
+                context={"code": "ORIGINAL_MAPPING_INCOMPLETE", "law_id": law_id, "records": unresolved},
+            )
+        if result:
+            return result
+        return [{"original_filename": name, "storage_path": original_path(law_id, name)}
+                for name in self.list_originals(law_id)]
+
+    def download_exact(self, storage_path: str) -> bytes:
+        from app.services.cloud_storage.client import _validate_storage_path
+        _validate_storage_path(storage_path)
+        return self._cs.download_bytes(storage_path)
+
     def download(self, law_id: str, filename: str) -> bytes:
         """Download 1 file PDF/DOCX."""
         validate_law_id(law_id)
@@ -130,7 +168,7 @@ class OriginalFileRepository:
             paths = self._cs.list_prefix(prefix, limit=1000)
         except Exception:
             log.warning("list_prefix failed for %s", prefix, exc_info=True)
-            return []
+            raise # unknown listing is not proof that a filename is available
 
         # Strip prefix để chỉ trả filename
         filenames = []
@@ -165,6 +203,12 @@ class OriginalFileRepository:
         else:
             base, ext = filename, ""
 
+        normalized = unicodedata.normalize("NFC", filename)
+        # Preserve existing plain ASCII keys. Changed/Unicode names use a full
+        # digest of the canonical display name, so lossy stems do not collide.
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", normalized):
+            stem = re.sub(r"[^A-Za-z0-9._-]+", "_", unicodedata.normalize("NFC", base)).strip("_")[:80] or "file"
+            return stem + "--" + hashlib.sha256(normalized.encode("utf-8")).hexdigest() + ext
         safe_base = re.sub(r"[^A-Za-z0-9._-]+", "_", base).strip("_")
         if not safe_base:
             safe_base = "unnamed"

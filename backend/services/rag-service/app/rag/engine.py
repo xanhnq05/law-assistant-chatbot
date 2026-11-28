@@ -13,7 +13,13 @@ from sentence_transformers import SentenceTransformer
 
 from app.core.config import (
     EMBEDDING_MODEL,
+    EMBEDDING_DIM,
+    FOLLOWUP_MAX_TOKENS,
+    FOLLOWUP_MODEL,
+    FOLLOWUP_REASONING_EFFORT,
+    FOLLOWUP_TIMEOUT_SECONDS,
     GROQ_API_KEY,
+    GROQ_MAX_TOKENS,
     GROQ_MODEL,
     GROQ_MODEL_FAST,
     GROQ_TEMPERATURE,
@@ -22,6 +28,7 @@ from app.core.config import (
     log,
 )
 from app.db.neo4j_client import get_neo4j_client
+from app.rag.llm_usage import UsageRecordingChatGroq
 
 
 class RagEngine:
@@ -35,6 +42,9 @@ class RagEngine:
         self.cleaner_llm: ChatGroq | None = None
         # B7 - Verifier LLM (Groq fast model - đủ tốt cho symbolic check).
         self.verifier_llm: ChatGroq | None = None
+        # B8 - Follow-up Generator LLM (cấu hình riêng qua FOLLOWUP_MODEL để
+        # tránh tranh chấp TPM/TPD với B6 và giới hạn max_tokens/timeout hợp lý).
+        self.followup_llm: ChatGroq | None = None
         # B3 - Embedding model.
         self.embedder: SentenceTransformer | None = None
         # B4 - Pinecone vector DB.
@@ -46,36 +56,89 @@ class RagEngine:
     # INIT / CLOSE
     # ============================================================
     def init(self) -> None:
+        try:
+            self._init_resources()
+        except Exception:
+            try:
+                self.close()
+            except Exception as cleanup_error:
+                log.warning("RAG init cleanup failed: %s", cleanup_error)
+            self._neo_client = None
+            self.pinecone_idx = None
+            self.embedder = None
+            self.llm = self.cleaner_llm = self.verifier_llm = self.followup_llm = None
+            raise
+
+    def _init_resources(self) -> None:
+        if EMBEDDING_MODEL != "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2" or EMBEDDING_DIM != 384:
+            raise ValueError("WRITER_READER_EMBEDDING_CONFIG_MISMATCH")
         if not GROQ_API_KEY:
             raise RuntimeError("Missing GROQ_API_KEY in env")
         log.info("Loading LLM (Groq main=%s, verifier=%s) ...", GROQ_MODEL, GROQ_MODEL_FAST)
-        self.llm = ChatGroq(
-            model=GROQ_MODEL,
-            temperature=GROQ_TEMPERATURE,
-            api_key=GROQ_API_KEY,
+        # TASK07G4N: wrap each client in a transparent usage recorder so the
+        # evaluation can report real input/output token usage per step. The
+        # recorder observes the provider response; it never alters a request.
+        self.llm = UsageRecordingChatGroq(
+            ChatGroq(
+                model=GROQ_MODEL,
+                temperature=GROQ_TEMPERATURE,
+                max_tokens=GROQ_MAX_TOKENS,
+                api_key=GROQ_API_KEY,
+            )
         )
         # B2 dùng model fast: tác vụ trích xuất JSON, không cần model lớn.
-        self.cleaner_llm = ChatGroq(
-            model=GROQ_MODEL_FAST,
-            temperature=0,
-            api_key=GROQ_API_KEY,
+        self.cleaner_llm = UsageRecordingChatGroq(
+            ChatGroq(
+                model=GROQ_MODEL_FAST,
+                temperature=0,
+                api_key=GROQ_API_KEY,
+            )
         )
-        self.verifier_llm = ChatGroq(
-            model=GROQ_MODEL_FAST,
-            temperature=0,
-            api_key=GROQ_API_KEY,
+        self.verifier_llm = UsageRecordingChatGroq(
+            ChatGroq(
+                model=GROQ_MODEL_FAST,
+                temperature=0,
+                api_key=GROQ_API_KEY,
+            )
+        )
+        # B8 dùng cấu hình model/max_tokens/timeout riêng, max_retries=0 để
+        # không retry ngầm gây cạn quota hoặc làm chậm câu trả lời B6.
+        self.followup_llm = UsageRecordingChatGroq(
+            ChatGroq(
+                model=FOLLOWUP_MODEL,
+                temperature=0,
+                max_tokens=FOLLOWUP_MAX_TOKENS,
+                reasoning_effort=FOLLOWUP_REASONING_EFFORT,
+                timeout=FOLLOWUP_TIMEOUT_SECONDS,
+                max_retries=0,
+                api_key=GROQ_API_KEY,
+            )
         )
 
-        log.info("Loading embedding model %s ...", EMBEDDING_MODEL)
-        self.embedder = SentenceTransformer(EMBEDDING_MODEL)
+        import os
+        local_snapshot = os.getenv("EMBEDDING_LOCAL_SNAPSHOT", "").strip()
+        if local_snapshot:
+            log.info("Loading embedding model from local snapshot %s ...", local_snapshot)
+            self.embedder = SentenceTransformer(local_snapshot, local_files_only=True)
+        else:
+            log.info("Loading embedding model %s ...", EMBEDDING_MODEL)
+            self.embedder = SentenceTransformer(EMBEDDING_MODEL)
+        if self.embedder.get_sentence_embedding_dimension() != EMBEDDING_DIM:
+            raise ValueError("WRITER_READER_MODEL_DIMENSION_MISMATCH")
 
         log.info("Connecting Neo4j ...")
         self._neo_client = get_neo4j_client()
         self._neo_client.connect()
 
         log.info("Connecting Pinecone (index=%s) ...", PINECONE_INDEX_NAME)
-        pc = Pinecone(api_key=PINECONE_API_KEY)
-        self.pinecone_idx = pc.Index(PINECONE_INDEX_NAME)
+        pc_host = os.getenv("PINECONE_HOST", "").strip() or None
+        pc = Pinecone(api_key=PINECONE_API_KEY, host=pc_host) if pc_host else Pinecone(api_key=PINECONE_API_KEY)
+        description = pc.describe_index(PINECONE_INDEX_NAME)
+        dimension = description.get("dimension") if isinstance(description, dict) else description.dimension
+        if dimension != EMBEDDING_DIM:
+            raise ValueError("WRITER_READER_INDEX_DIMENSION_MISMATCH")
+        index_host = os.getenv("PINECONE_INDEX_HOST", "").strip() or None
+        self.pinecone_idx = pc.Index(host=index_host) if index_host else pc.Index(PINECONE_INDEX_NAME)
 
         log.info("RAG engine ready.")
 
@@ -109,6 +172,10 @@ class RagEngine:
     def get_verifier_llm(self):
         """B7 - symbolic verifier."""
         return self.verifier_llm
+
+    def get_followup_llm(self):
+        """B8 - follow-up generation (cấu hình model/quota riêng với B6)."""
+        return self.followup_llm or self.llm
 
     def neo_session(self, database: str | None = None):
         """Convenience: open a Neo4j session against the configured database."""

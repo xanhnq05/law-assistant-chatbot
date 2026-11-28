@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 #   parents[3] = services/
 #   parents[4] = backend/         ← đây là root
 _BACKEND_DIR = Path(__file__).resolve().parents[4]  # = backend/
-_SERVICE_DIR = Path(__file__).resolve().parents[3]  # = backend/services/rag-service/
+_SERVICE_DIR = Path(__file__).resolve().parents[2]  # = backend/services/rag-service/
 
 for candidate in [
     _SERVICE_DIR / ".env",       # ưu tiên service-local
@@ -39,6 +39,25 @@ for candidate in [
 ]:
     if candidate.exists():
         load_dotenv(candidate, override=False)
+
+
+# ============================================================
+# TLS trust for Neo4j Aura (TASK07G4P1)
+# ============================================================
+# Aura serves a genuine leaf certificate (CN=neo4j.io, SSL.com issuer) but
+# omits the SSL.com intermediate CA. A container/host trust store that lacks
+# that intermediate cannot complete the chain and the driver reports it as
+# `ServiceUnavailable: Unable to retrieve routing information`.
+#
+# Pointing SSL_CERT_FILE at the certifi bundle completes the chain WITHOUT
+# disabling certificate verification: no CERT_NONE, no TRUST_ALL_CERTIFICATES.
+if not os.getenv("SSL_CERT_FILE", "").strip():
+    try:
+        import certifi
+
+        os.environ["SSL_CERT_FILE"] = certifi.where()
+    except Exception:  # pragma: no cover - certifi is a transitive dependency
+        pass
 
 
 # ============================================================
@@ -50,6 +69,14 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 log = logging.getLogger("rag-service")
+
+# TASK07G4Q — Credential hygiene.
+# The MongoDB/Neo4j URIs embed account credentials. A root-level filter
+# scrubs them from every log record (including exception tracebacks), so no
+# call site can leak a password by accident.
+from app.core.redaction import install_redaction_filter  # noqa: E402
+
+install_redaction_filter()
 
 
 # ============================================================
@@ -67,6 +94,7 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 # Model nhỏ hơn cho B7 verifier (nhanh + rẻ).
 GROQ_MODEL_FAST = os.getenv("GROQ_MODEL_FAST", "openai/gpt-oss-20b")
 GROQ_TEMPERATURE = float(os.getenv("GROQ_TEMPERATURE", "0"))
+GROQ_MAX_TOKENS = int(os.getenv("GROQ_MAX_TOKENS", "4096"))
 
 # ============================================================
 # EMBEDDING (B3)
@@ -83,6 +111,7 @@ EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "384"))
 # ============================================================
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
 PINECONE_INDEX_NAME = os.getenv("PINECONE_INDEX_NAME", "law-rag-v1")
+PINECONE_NAMESPACE = os.getenv("PINECONE_NAMESPACE", "")
 # Lấy dư từ Pinecone để B4 filter/rerank lại.
 PINECONE_TOP_K = int(os.getenv("PINECONE_TOP_K", "8"))
 
@@ -90,15 +119,24 @@ PINECONE_TOP_K = int(os.getenv("PINECONE_TOP_K", "8"))
 # ============================================================
 # NEO4J (B4 - graph)
 # ============================================================
-NEO4J_URI = os.getenv("NEO4J_URI")
-NEO4J_USERNAME = os.getenv("NEO4J_USERNAME")
+NEO4J_URI = os.getenv("NEO4J_URI", "").strip() or None
+NEO4J_USERNAME = os.getenv("NEO4J_USERNAME", "").strip() or None
 NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD")
-NEO4J_DATABASE = os.getenv("NEO4J_DATABASE", "neo4j")
+NEO4J_DATABASE = os.getenv("NEO4J_DATABASE", "neo4j").strip() or "neo4j"
+# Seconds. TLS trust uses Python/system CAs (SSL_CERT_FILE can add an approved CA).
+NEO4J_CONNECTION_TIMEOUT = float(os.getenv("NEO4J_CONNECTION_TIMEOUT", "10"))
+NEO4J_CONNECTION_ACQUISITION_TIMEOUT = float(
+    os.getenv("NEO4J_CONNECTION_ACQUISITION_TIMEOUT", "30")
+)
+NEO4J_MAX_TRANSACTION_RETRY_TIME = float(os.getenv("NEO4J_MAX_TRANSACTION_RETRY_TIME", "15"))
 
 
 # ============================================================
 # VERIFICATION (B7)
 # ============================================================
+# Feature flag bật/tắt toàn bộ bước B7 (rule-based + deterministic + LLM judge).
+# Mặc định "true" để bảo toàn hành vi cũ và sẵn sàng bật lại ở TASK08D.
+VERIFICATION_ENABLED = os.getenv("VERIFICATION_ENABLED", "true").strip().lower() == "true"
 # Ngưỡng chấp nhận câu trả lời từ symbolic verifier (0.0 - 1.0).
 VERIFICATION_PASS_THRESHOLD = float(os.getenv("VERIFICATION_PASS_THRESHOLD", "0.6"))
 # Bật/tắt LLM-as-Judge (vẫn chạy rule-based nếu False).
@@ -151,6 +189,15 @@ FOLLOWUP_NUM_DEFAULT = int(os.getenv("FOLLOWUP_NUM_DEFAULT", "3"))
 FOLLOWUP_NUM_MAX = int(os.getenv("FOLLOWUP_NUM_MAX", "5"))
 # Bật/tắt follow-up generation. Tắt để tiết kiệm token khi không cần.
 FOLLOWUP_ENABLED = os.getenv("FOLLOWUP_ENABLED", "true").lower() == "true"
+# Model riêng cho B8 (mặc định dùng GROQ_MODEL_FAST nếu bật hoặc GROQ_MODEL;
+# có thể cấu hình độc lập qua env FOLLOWUP_MODEL mà không ảnh hưởng B6).
+FOLLOWUP_MODEL = os.getenv("FOLLOWUP_MODEL", GROQ_MODEL_FAST).strip() or GROQ_MODEL_FAST
+FOLLOWUP_MAX_TOKENS = int(os.getenv("FOLLOWUP_MAX_TOKENS", "1024"))
+FOLLOWUP_REASONING_EFFORT = os.getenv("FOLLOWUP_REASONING_EFFORT", "low").strip() or "low"
+FOLLOWUP_TIMEOUT_SECONDS = float(os.getenv("FOLLOWUP_TIMEOUT_SECONDS", "25"))
+# Structured token-aware context budgets (chars) cho B8.1 Context Preparation.
+FOLLOWUP_CONTEXT_CHAR_BUDGET = int(os.getenv("FOLLOWUP_CONTEXT_CHAR_BUDGET", "1500"))
+FOLLOWUP_ANSWER_CHAR_BUDGET = int(os.getenv("FOLLOWUP_ANSWER_CHAR_BUDGET", "700"))
 
 
 # ============================================================
@@ -165,3 +212,12 @@ DEFAULT_RETRIEVAL_INTENSITY = os.getenv(
 # Dùng cho test reproducible (vd: TODAY_OVERRIDE=2024-01-01).
 # Để None = dùng datetime.now(timezone.utc).
 TODAY_OVERRIDE: str | None = os.getenv("TODAY_OVERRIDE") or None
+
+# ============================================================
+# PUBLICATION CATALOG READER (Optional — off by default)
+# ============================================================
+PUBLICATION_CATALOG_ENABLED = (
+    os.getenv("PUBLICATION_CATALOG_ENABLED", "false").strip().lower() == "true"
+)
+PUBLICATION_TRUST_DOMAIN = os.getenv("PUBLICATION_TRUST_DOMAIN", "PRODUCTION").strip().upper()
+PUBLICATION_CATALOG_COLLECTION = os.getenv("PUBLICATION_CATALOG_COLLECTION", "publication_catalog").strip() or "publication_catalog"

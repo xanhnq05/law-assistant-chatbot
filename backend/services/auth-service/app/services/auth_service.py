@@ -215,6 +215,23 @@ def refresh_access_token(refresh_token: str) -> Dict[str, Any]:
             detail="User not found",
         )
 
+    # TASK07G4P: a refresh session issued while the demo login was active
+    # must NOT survive the demo mode being switched off. Otherwise the
+    # fixed demo credential would keep producing valid admin tokens through
+    # /auth/refresh, which is exactly the bypass we are closing.
+    from app.services.demo_auth import demo_login_enabled, is_demo_user
+
+    if is_demo_user(user) and not demo_login_enabled():
+        revoke_session(new_refresh_token)
+        log.warning(
+            "Revoked a refresh session of the demo account: the demo login "
+            "is no longer enabled for this deployment."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+        )
+
     access_token = create_access_token(
         user_id=str(user["_id"]), role=user.get("role", "user")
     )

@@ -36,7 +36,7 @@ class Neo4jClient:
         if self._driver is None:
             if not NEO4J_URI:
                 raise RuntimeError("Neo4j chưa được kích hoạt cho document-service (Phase 2+).")
-            log.info("Connecting Neo4j at %s ...", NEO4J_URI)
+            log.info("Connecting Neo4j at %s ...", redact_uri(NEO4J_URI))
             self._driver = GraphDatabase.driver(
                 NEO4J_URI,
                 auth=(NEO4J_USERNAME, NEO4J_PASSWORD),

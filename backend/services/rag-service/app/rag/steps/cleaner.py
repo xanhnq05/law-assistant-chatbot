@@ -31,9 +31,17 @@ from app.rag.steps.policy import (
     build_retrieval_policy,
     detect_intent_heuristic,
     detect_missing_facts,
+    mentions_vehicle_type,
     reconcile_intent,
 )
 from app.core.config import log
+from app.rag.steps.scope import normalize_query_scope
+from app.rag.steps.vehicle_scope import (
+    normalise_vehicle_scope,
+    rewrite_vehicle_wording,
+)
+from app.rag.steps.normalisation import normalise_colloquial
+from app.rag.grounding import classify_missing_facts, grounding_handoff
 
 
 # ============================================================
@@ -45,14 +53,14 @@ from app.core.config import log
 _FILLER_PATTERN = re.compile(
     r"(?:^|(?<=[^a-zA-ZÀ-ỹà-ỹ0-9_]))("
     r"cho mình hỏi|cho tôi hỏi|xin hỏi|cho hỏi|mình hỏi|"
-    r"vậy ạ|vậy nhỉ|ạ|nhỉ|thế|nhé|xin được hỏi"
+    r"vậy ạ|vậy nhỉ|ạ|nhỉ|nhé|xin được hỏi"
     r")(?:$|(?=[^a-zA-ZÀ-ỹà-ỹ0-9_]))",
     flags=re.IGNORECASE,
 )
 
 # Reference markers - câu có khả năng là follow-up
 _REFERENCE_PATTERN = re.compile(
-    r"\b(còn|vậy|thế|nó|họ|như vậy|đó|như thế|như trên|như cũ|vẫn)\b",
+    r"\b(còn|vậy|thế|nó|họ|như vậy|đó|ấy|nêu trên|như thế|như trên|như cũ|vẫn)\b",
     flags=re.IGNORECASE,
 )
 
@@ -62,6 +70,47 @@ def _rule_based_clean(question: str) -> str:
     cleaned = _FILLER_PATTERN.sub("", question)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned or question.strip()
+
+
+# ============================================================
+# TASK07G4O A1 — VEHICLE / COLLOQUIAL NORMALISATION
+# ============================================================
+# Users type Vietnamese without diacritics and with colloquial spellings
+# ("oto", "toc", "muc phat"). The LLM cleaner usually recovers the legal
+# wording, but it is not guaranteed (it can rate-limit, and it may keep
+# the colloquial vehicle token). The vehicle subject is the single most
+# consequential token in a traffic-law question, so it is normalised
+# DETERMINISTICALLY before the LLM sees the question.
+#
+# Only the vehicle surface forms are rewritten; every other word is kept
+# verbatim so the meaning of the question cannot change.
+def _normalise_vehicle_wording(question: str) -> str:
+    """Rewrite colloquial / diacritic-free wording to the legal form.
+
+    TASK07G4O A1. Two independent rewrites are applied:
+
+    1. `normalise_colloquial` restores the legal wording of the traffic
+       terms the corpus matches on ("toc" -> "tốc độ", "muc phat" ->
+       "mức phạt", "chay qua toc do" -> "chạy quá tốc độ"). Without this
+       the lexical channel cannot match the corpus phrase
+       "chạy quá tốc độ quy định" at all.
+    2. `rewrite_vehicle_wording` normalises the VEHICLE subject ("oto" ->
+       "ô tô"), because the vehicle decides which penalty table applies.
+
+    Both rewrites only touch known vocabulary, so the meaning of the
+    question cannot change.
+    """
+    if not question:
+        return question
+    try:
+        rewritten = normalise_colloquial(question)
+        rewritten = rewrite_vehicle_wording(rewritten)
+    except Exception as exc:  # noqa: BLE001 - normalisation must never break a request
+        log.warning("[B2] Query normalisation failed: %s", exc)
+        return question
+    if rewritten != question:
+        log.info("[B2] Normalised query: %r → %r", question[:70], rewritten[:70])
+    return rewritten
 
 
 def _has_reference_marker(question: str) -> bool:
@@ -214,12 +263,25 @@ def _rule_based_resolve_followup(
     if not prev_user:
         return empty
 
+    # A relative measurement can complete the immediately preceding speeding report.
+    excess = re.match(r"^\s*\d+(?:[.,]\d+)?\s*km/h\s+(?:cao\s+)?hơn\s+mức\b", question, re.I)
+    if (excess and re.search(r"\b(?:quá|vượt) tốc độ\b", prev_user, re.I)
+            and not any(term in question.casefold() for term in _SUBJECT_PHRASES)):
+        return {**empty, "resolved_query": _rule_based_clean(prev_user + " " + question),
+                "history_dependent": True}
+    if not _has_reference_marker(question):
+        return empty
+
     subject = _extract_followup_subject(question)
     if not subject:
         return empty
 
     prev_clean = _rule_based_clean(prev_user)
     replaced = _replace_subject(prev_clean, subject)
+    if not replaced:
+        replaced = _inherit_legal_scope_followup(prev_clean, _rule_based_clean(question))
+    if not replaced:
+        replaced = _inherit_vehicle_followup(prev_clean, _rule_based_clean(question))
     if not replaced:
         return empty
 
@@ -228,6 +290,117 @@ def _rule_based_resolve_followup(
         "history_dependent": True,
         "context_summary": "",
     }
+
+
+def _inherit_vehicle_followup(prev_query: str, cur_query: str) -> str:
+    """TASK07G4O A2 - inherit the vehicle subject from the previous turn.
+
+    A follow-up that names no vehicle ("12 km/h hơn mức ghi trên biển. Vậy
+    tiền phạt theo căn cứ nào?") is about the SAME vehicle as the previous
+    turn ("Biên bản ghi chiếc ô tô tôi đang lái chạy quá tốc độ."). Without
+    the inheritance the retrieval loses the subject and can pick the wrong
+    penalty table.
+
+    Rules:
+      * An EXPLICIT vehicle in the current turn always wins.
+      * Only a SINGLE-vehicle previous turn is inherited (a multi-vehicle
+        question has no single subject to inherit).
+      * The inherited subject is appended, never substituted, so the
+        current turn's conduct is preserved.
+    """
+    cur_scope = normalise_vehicle_scope(cur_query)
+    if cur_scope["status"] in ("single", "multi"):
+        # The user stated the vehicle in THIS turn -> no inheritance.
+        return ""
+    prev_scope = normalise_vehicle_scope(prev_query)
+    if prev_scope["status"] != "single":
+        return ""
+    canonical = (prev_scope.get("canonical_forms") or [None])[0]
+    if not canonical:
+        return ""
+    cur_clean = _rule_based_clean(cur_query)
+    if not cur_clean:
+        return ""
+    # Append the inherited subject so the conduct of this turn stays intact.
+    return f"{cur_clean} (xe: {canonical})"
+
+
+_ANAPHORIC_AMENDMENT_RE = re.compile(
+    r"\b(?:điều\s+khoản|quy\s+định|khoản|điều|nội\s+dung|phần|văn\s+bản|nghị\s+định)\s+"
+    r"(?P<amending>sửa\s+đổi(?:\s*,\s*bổ\s+sung)?\s+|bổ\s+sung\s+|thay\s+thế\s+)?"
+    r"(?:ấy|đó|này|trên|nêu\s+trên)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _format_provision_phrase(prov: dict[str, Any], doc_ref: dict[str, Any] | None) -> str:
+    parts = []
+    if prov.get("point_number"):
+        parts.append(f"điểm {prov['point_number']}")
+    if prov.get("clause_number"):
+        parts.append(f"khoản {prov['clause_number']}")
+    if prov.get("article_number"):
+        parts.append(f"Điều {prov['article_number']}")
+    if doc_ref:
+        lit = doc_ref["literal"]
+        if doc_ref.get("document_type") == "văn bản" and lit.isdigit():
+            parts.append(f"của {lit}")
+        else:
+            parts.append(f"của {lit}")
+    return " ".join(parts)
+
+
+def _inherit_legal_scope_followup(prev_query: str, cur_query: str) -> str:
+    """Inherit document and provision references on anaphoric legal follow-ups without switching owners."""
+    cur_scope = normalize_query_scope(cur_query)
+    if cur_scope["document_references"]:
+        return ""
+    prev_scope = normalize_query_scope(prev_query)
+    prev_refs = prev_scope["document_references"]
+    if not prev_refs:
+        return ""
+
+    stripped = _FOLLOWUP_PREFIX_RE.sub("", cur_query).strip()
+    m = _ANAPHORIC_AMENDMENT_RE.search(stripped)
+    if m:
+        is_amending = bool(m.group("amending"))
+        src_provs = prev_scope["source_provisions"]
+        tgt_provs = prev_scope["target_provisions"]
+        if is_amending:
+            src_refs = [r for r in prev_refs if r["role"] != "target"]
+            tgt_refs = [r for r in prev_refs if r["role"] == "target"]
+            if src_provs and src_provs[0].get("document_reference_index") is not None:
+                s_ref = prev_refs[src_provs[0]["document_reference_index"]]
+                anchor = _format_provision_phrase(src_provs[0], s_ref)
+                if tgt_provs and tgt_provs[0].get("document_reference_index") is not None:
+                    t_ref = prev_refs[tgt_provs[0]["document_reference_index"]]
+                    anchor += " sửa đổi " + _format_provision_phrase(tgt_provs[0], t_ref)
+                elif tgt_refs:
+                    t_lit = tgt_refs[0]["literal"]
+                    anchor += f" sửa đổi {t_lit}"
+            elif src_provs and len(prev_refs) == 1:
+                anchor = "điều khoản sửa đổi " + _format_provision_phrase(src_provs[0], prev_refs[0])
+            elif tgt_provs and tgt_provs[0].get("document_reference_index") is not None:
+                t_ref = prev_refs[tgt_provs[0]["document_reference_index"]]
+                anchor = "điều khoản sửa đổi " + _format_provision_phrase(tgt_provs[0], t_ref)
+            else:
+                anchor = "điều khoản sửa đổi của " + src_refs[0]["literal"]
+        else:
+            all_provs = src_provs + tgt_provs
+            if all_provs and all_provs[0].get("document_reference_index") is not None:
+                ref = prev_refs[all_provs[0]["document_reference_index"]]
+                anchor = _format_provision_phrase(all_provs[0], ref)
+            else:
+                anchor = prev_refs[0]["literal"]
+        return stripped[:m.start()] + anchor + stripped[m.end():]
+
+    # Follow-up naming a new provision in the same single-document context, e.g. "Còn Điều 28 thì sao?"
+    if len(prev_refs) == 1 and (cur_scope["source_provisions"] or cur_scope["asks_written_effective_date"]):
+        doc_lit = prev_refs[0]["literal"]
+        base = _extract_followup_subject(cur_query)
+        if base:
+            return f"{base} của {doc_lit}?"
+    return ""
 
 
 def _replace_subject(prev_query: str, subject: str) -> str:
@@ -314,6 +487,101 @@ def _parse_llm_json(content: str) -> dict[str, Any] | None:
 
 
 # ============================================================
+# TASK07G4O A2 - VEHICLE SUBJECT INHERITANCE / EXPLICIT CORRECTION
+# ============================================================
+# Two rules, in this order:
+#
+#   1. EXPLICIT CORRECTION WINS. If the current turn names a vehicle
+#      ("À sửa lại, là ô tô"), that vehicle is authoritative. The
+#      conversation history is NOT consulted for the subject any more.
+#   2. INHERITANCE. If neither the current turn nor the LLM resolution
+#      names a vehicle, the vehicle of the previous user turn is inherited,
+#      because the follow-up is about the same vehicle.
+#
+# The repair is deliberately conservative: it never REPLACES a vehicle
+# that is already present in the resolution (that would be an override of
+# an explicit statement), it only RESTORES a lost one.
+
+def _confirmed_facts_from_history(history: list[dict[str, str]] | None) -> list[str]:
+    """Facts the CONVERSATION has already established.
+
+    TASK07G4O A2/A3: only the VEHICLE is derived deterministically here.
+    Other facts (time period, place, ...) are left to the existing LLM /
+    heuristic path, because guessing them from free text would be unsafe.
+    """
+    confirmed: list[str] = []
+    for entry in history or []:
+        if not isinstance(entry, dict):
+            continue
+        role = str(entry.get("role") or "").strip().lower()
+        if role not in ("user", "human"):
+            continue
+        content = str(entry.get("content") or "")
+        if normalise_vehicle_scope(content)["status"] in ("single", "multi"):
+            confirmed.append("vehicle_type")
+            break
+    return confirmed
+
+
+def _previous_user_turn(history: list[dict[str, str]] | None) -> str:
+    """The last user message of the conversation, or ""."""
+    if not history:
+        return ""
+    for entry in reversed(history):
+        if not isinstance(entry, dict):
+            continue
+        role = str(entry.get("role") or "").strip().lower()
+        if role in ("user", "human"):
+            return str(entry.get("content") or "").strip()
+    return ""
+
+
+def _repair_vehicle_resolution(
+    resolved: str,
+    *,
+    question: str,
+    history: list[dict[str, str]] | None,
+) -> str:
+    """TASK07G4O A2 - restore the vehicle subject of a follow-up resolution.
+
+    See the module comment above for the precedence rules.
+    """
+    if not resolved:
+        return resolved
+
+    resolved_scope = normalise_vehicle_scope(resolved)
+    if resolved_scope["status"] in ("single", "multi"):
+        # The resolution already names a vehicle -> respect it.
+        return resolved
+
+    # Rule 1: an explicit vehicle in the CURRENT turn wins over history.
+    cur_scope = normalise_vehicle_scope(question)
+    if cur_scope["status"] == "single":
+        canonical = (cur_scope.get("canonical_forms") or [None])[0]
+        if canonical:
+            return f"{resolved} (xe: {canonical})"
+        return resolved
+    if cur_scope["status"] == "multi":
+        # Multi-vehicle current turn: the resolution must cover them all.
+        canonical = " / ".join(cur_scope.get("canonical_forms") or [])
+        if canonical:
+            return f"{resolved} (xe: {canonical})"
+        return resolved
+
+    # Rule 2: inherit from the previous user turn.
+    previous = _previous_user_turn(history)
+    if not previous:
+        return resolved
+    prev_scope = normalise_vehicle_scope(previous)
+    if prev_scope["status"] != "single":
+        return resolved
+    canonical = (prev_scope.get("canonical_forms") or [None])[0]
+    if not canonical:
+        return resolved
+    return f"{resolved} (xe: {canonical})"
+
+
+# ============================================================
 # STEP: RESOLVE FOLLOW-UP (MỚI)
 # ============================================================
 def _resolve_followup(
@@ -366,6 +634,20 @@ def _resolve_followup(
         if not resolved:
             return _rule_based_resolve_followup(question, history)
 
+        # TASK07G4O A2 - repair the LLM resolution against the vehicle
+        # subject. The LLM follow-up resolver routinely replaces the
+        # concrete vehicle with a generic word ("ô tô" -> "xe"), which
+        # silently drops the penalty subject. Two repairs are applied:
+        #   1. If the CURRENT turn names a vehicle but the resolution
+        #      lost it, the current turn's vehicle is put back.
+        #   2. If neither the current turn nor the resolution names a
+        #      vehicle, the vehicle is inherited from the previous turn.
+        resolved = _repair_vehicle_resolution(
+            resolved,
+            question=question,
+            history=history,
+        )
+
         return {
             "resolved_query": resolved,
             "history_dependent": bool(parsed.get("history_dependent", True)),
@@ -417,6 +699,18 @@ def step_clean_query(
     if not history_dependent and not resolved_query:
         resolved_query = _rule_based_clean(question)
 
+    # ===== Step 1b (TASK07G4O A1): canonicalise the vehicle subject =====
+    # The vehicle subject decides which penalty table applies, so it must be
+    # canonical BEFORE the LLM cleaner runs: the LLM otherwise may keep the
+    # colloquial spelling ("oto") and the whole downstream chain loses the
+    # subject. Only the vehicle surface form is rewritten.
+    resolved_query = _normalise_vehicle_wording(resolved_query)
+    named_group = re.search(r"\bxe cơ giới\b", question, re.I)
+    stated_vehicles = set(normalise_vehicle_scope(question).get("groups") or [])
+    if named_group and (not re.search(r"\bxe cơ giới\b", resolved_query, re.I)
+                        or set(normalise_vehicle_scope(resolved_query)["groups"]) - stated_vehicles):
+        resolved_query = _normalise_vehicle_wording(_rule_based_clean(question))
+
     # ===== Step 2: gọi LLM với SYSTEM_QUERY_CLEANER trên câu đã resolved =====
     rule_fallback = {
         "cleaned_query": resolved_query,
@@ -462,6 +756,13 @@ def step_clean_query(
             cleaned = rule_fallback
             llm_missing_facts = None
 
+    if named_group:
+        # Legal category in the original turn takes precedence over a narrower LLM paraphrase.
+        paraphrase = cleaned["cleaned_query"]
+        if (not re.search(r"\bxe cơ giới\b", paraphrase, re.I)
+                or set(normalise_vehicle_scope(paraphrase)["groups"]) - stated_vehicles):
+            cleaned = {**cleaned, "cleaned_query": resolved_query, "key_legal_terms": []}
+
     # ===== Step 3: bổ sung heuristic nếu LLM không trả =====
     key_terms = cleaned["key_legal_terms"]
     intent = cleaned["intent"]
@@ -481,12 +782,54 @@ def step_clean_query(
     intent = reconcile_intent(intent, heuristic_intent, resolved_query)
 
     # Detect missing_facts:
-    #   - LLM đã quyết định (kể cả []) → giữ nguyên, KHÔNG override bằng heuristic.
-    #   - LLM không trả field → dùng heuristic.
+    # Dùng câu đã giải tham chiếu cho heuristic, trước bản rút gọn của cleaner.
     if llm_missing_facts is not None:
         missing = llm_missing_facts
     else:
-        missing = detect_missing_facts(cleaned["cleaned_query"], intent, key_terms)
+        missing = detect_missing_facts(resolved_query, intent, key_terms)
+
+    # ===== Step 3b (TASK07G4O A1/A2): vehicle subject scope =====
+    # The scope is derived from the resolved (history-aware) question, so a
+    # follow-up inherits the vehicle type of the conversation when the
+    # follow-up does not name one itself (07H-L6-02). An EXPLICIT vehicle in
+    # the current turn always wins over the inherited one (07H-L6-01).
+    vehicle_scope = normalise_vehicle_scope(resolved_query)
+    explicit_vehicle_scope = normalise_vehicle_scope(question)
+
+    if "vehicle_type" in missing and (
+        named_group and intent != "penalty_lookup"
+        or mentions_vehicle_type(question) or mentions_vehicle_type(resolved_query)
+    ):
+        missing = [fact for fact in missing if fact != "vehicle_type"]
+
+    # A vehicle IS named (in the current turn or inherited from the
+    # conversation) → `vehicle_type` is not missing any more.
+    if "vehicle_type" in missing and vehicle_scope["status"] in ("single", "multi"):
+        missing = [fact for fact in missing if fact != "vehicle_type"]
+
+    # Literal citations survive an LLM paraphrase. A requested amendment target
+    # is an answer to retrieve, not a missing user-supplied document scope.
+    understanding = normalize_query_scope(resolved_query)
+    if understanding['document_references']:
+        missing = [fact for fact in missing if fact != 'document_scope']
+        if understanding['target_document_requested'] and intent == 'missing_fact_query' and not missing:
+            intent = 'rule_lookup'
+
+    # ===== Step 3c (TASK07G4O A3): classify the missing facts =====
+    # A missing fact that the CONVERSATION already established is not
+    # missing. In G4N case `07H-L6-02` B2 asked for `vehicle_type` even
+    # though the user had already said "chiếc ô tô", which pushed B6 into
+    # guessing. The confirmed facts are read from the conversation history
+    # and from the vehicle scope that was just derived.
+    confirmed_facts = _confirmed_facts_from_history(history)
+    if vehicle_scope["status"] in ("single", "multi"):
+        confirmed_facts.append("vehicle_type")
+    fact_classification = classify_missing_facts(
+        missing,
+        confirmed_facts=confirmed_facts,
+    )
+    # The facts that are genuinely still unknown become the missing list.
+    missing = list(fact_classification["all"])
 
     # ===== Step 4: build retrieval policy =====
     policy = build_retrieval_policy(
@@ -494,6 +837,12 @@ def step_clean_query(
         missing_facts=missing,
         expansion_hint=cleaned.get("expansion_hint", "default"),
     )
+
+    # TASK07G4O A1: the vehicle subject is part of the retrieval contract.
+    # B4 uses it to prefer (and B5 to reject) passages about a DIFFERENT
+    # subject class. It is attached to the policy so B4 never has to
+    # re-derive it, and so the trace shows what the query was about.
+    policy["vehicle_scope"] = vehicle_scope
 
     # Nếu câu đã được resolve mà ban đầu là reference → flag "neighbors" để
     # B4 expand để chắc chắn không thiếu context (an toàn cho follow-up).
@@ -514,6 +863,15 @@ def step_clean_query(
         "expansion_hint": cleaned.get("expansion_hint", "default"),
         "missing_facts": missing,
         "retrieval_policy": policy,
+        "query_understanding": understanding,
+        "as_of_date": understanding.get("as_of_date"),
+        # ----- TASK07G4O A1/A2: vehicle subject scope -----
+        "vehicle_scope": vehicle_scope,
+        "explicit_vehicle_scope": explicit_vehicle_scope,
+        # ----- TASK07G4O A3: missing-fact classification + grounding handoff -----
+        "missing_fact_classification": fact_classification,
+        "confirmed_facts": fact_classification.get("confirmed") or [],
+        "grounding": grounding_handoff(fact_classification),
         # ----- debug/observability -----
         "context_summary": resolution.get("context_summary", ""),
     }

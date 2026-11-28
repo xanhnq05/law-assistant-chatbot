@@ -23,6 +23,7 @@ from core.config import (
     MONGODB_USERNAME,
     log,
 )
+from database.redaction import redact_uri
 
 
 class MongoDBClient:
@@ -38,7 +39,7 @@ class MongoDBClient:
 
     def connect(self) -> MongoClient:
         if self._client is None:
-            log.info("Connecting MongoDB at %s ...", MONGODB_URI)
+            log.info("Connecting MongoDB at %s ...", redact_uri(MONGODB_URI))
             self._client = MongoClient(
                 MONGODB_URI,
                 username=MONGODB_USERNAME,

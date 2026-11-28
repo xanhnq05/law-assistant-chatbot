@@ -27,6 +27,7 @@ from app.core.config import (
     NEO4J_USERNAME,
     log,
 )
+from app.core.redaction import redact_uri
 
 
 class Neo4jClient:
@@ -43,10 +44,11 @@ class Neo4jClient:
     def connect(self) -> Driver:
         """Khởi tạo driver. Idempotent."""
         if self._driver is None:
-            log.info("Connecting Neo4j at %s ...", NEO4J_URI)
+            log.info("Connecting Neo4j at %s ...", redact_uri(NEO4J_URI))
+            auth = (NEO4J_USERNAME, NEO4J_PASSWORD) if NEO4J_USERNAME else None
             self._driver = GraphDatabase.driver(
                 NEO4J_URI,
-                auth=(NEO4J_USERNAME, NEO4J_PASSWORD),
+                auth=auth,
             )
             self._driver.verify_connectivity()
             log.info("Neo4j connected.")
@@ -61,7 +63,8 @@ class Neo4jClient:
 
     def session(self, database: str | None = None) -> Session:
         """Mở session mới với database được config."""
-        db = database or NEO4J_DATABASE
+        import os
+        db = database or os.getenv("NEO4J_LEGACY_DATABASE", "").strip() or NEO4J_DATABASE
         return self.connect().session(database=db)
 
     @property

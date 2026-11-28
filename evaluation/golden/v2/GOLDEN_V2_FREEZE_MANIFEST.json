@@ -1,0 +1,61 @@
+{
+  "dataset_id": "07K5_GOLDEN_18_V2_FROZEN",
+  "status": "FROZEN",
+  "freeze_version": "golden-v2.0",
+  "frozen_at_utc": "2026-11-27T09:21:03+00:00",
+  "source_draft_sha256": "d9e42ea4c44a105760716c4fa49dd39531497fc00b2fd627fcd00a1023258c4d",
+  "golden_v1_sha256": "35fa0d473a329995f01b4d97f58ee9afe5b7c287ba50131868fa3ff3fe105bf0",
+  "case_ids": [
+    "07A-23",
+    "07A-24",
+    "07A-25",
+    "07H-L1-02",
+    "07H-L1-06",
+    "07H-L2-02",
+    "07H-L3-02",
+    "07H-L3-04",
+    "07H-L4-01",
+    "07H-L4-02",
+    "07H-L5-02",
+    "07H-L6-01",
+    "07H-L6-02",
+    "07Q-S01",
+    "07Q-S02",
+    "07Q-S03",
+    "07Q-S04",
+    "07Q-S05"
+  ],
+  "case_count": 18,
+  "cases_sha256": "f765051c7874ecc3cb536182f3a984f923c8a09f9645466dd1a37946f6b50cf0",
+  "case_hash_format": "UTF-8 JSON, recursively sorted keys, no separator whitespace",
+  "case_sha256": {
+    "07A-23": "775917e0e3235ad2855009242ab3d8fdb16907f9a4a9352512c26cd6f13b4124",
+    "07A-24": "5d6e73ddc2253f9af4c4e03dda854dcb32ef0457ecc3cce4418f93fe30fcdb7a",
+    "07A-25": "6a3606692e064ad22a8850cb0c111fe3d56a9658fae2961997501c92c7e2d3b9",
+    "07H-L1-02": "9ed8a9f7ae9b7e71831744c9bf49e192f8c1d527562de4472f7f196c77bf19bd",
+    "07H-L1-06": "0f08e505cfa3bd14b0c05f8d1111fef4e57a057c97a6d0f56727007caf2229c6",
+    "07H-L2-02": "3adc75c4493117fddede71620e76edbdfa8346a9980fe138b44c4c174dcb2114",
+    "07H-L3-02": "77b895ac6bbadfc60c707509f008cefe282b40ba1bb0dc2e8ef5fb3227ecb4fe",
+    "07H-L3-04": "31748bb3e9e054b4dd290048aa5d1b4b95b18638bcdfb349664657a5e0ba8fce",
+    "07H-L4-01": "315cbee17e5b9652fa9c8ae229411ba21b83022183d95c4b05eb30ffe701b3df",
+    "07H-L4-02": "bdca7819d4f2083b9dfd86605030ab0bc7306d1786f550c02c8e792d2ce61b4f",
+    "07H-L5-02": "47b48b78d5694e4ea45de202d8be3b6a5f2aa96c81bc8dea35d2f4ebe470a116",
+    "07H-L6-01": "057bd427b2cd7819d700b2e2f17d69971acffd945cad755a88315f46979279a0",
+    "07H-L6-02": "ec4b21679ee5ffed0f0c56cc2a4080b19af68f2a51ad0beeec3d155fe5fc63cc",
+    "07Q-S01": "c55e81025b965abfdf2353088cf862d6e10d34dd614b1bf1614a944bcf94b3ec",
+    "07Q-S02": "db0f5afc1c3af0133cac0e0e158cdc8548c6737047bafc50931165bf3ba40e93",
+    "07Q-S03": "7645c5fd8e6bda5df529fe4f73a0592ddcb43623cd72e633e603c38441b0f077",
+    "07Q-S04": "8019ea6d93c61ba30a11b39ecf1b291386f3efc6af3114edddf4b675a28449ec",
+    "07Q-S05": "702ee45968ebbe9d4d4af8c2ba81a82e172310dbf0e1bc8779e99a1ef13b1870"
+  },
+  "files": {
+    "GOLDEN_V2_FREEZE.json": {
+      "sha256": "bb592a3dd7626de38d8794a54a099f2d03286a17adafa486aa64fbf52fc6d073",
+      "size_bytes": 670922
+    },
+    "GOLDEN_V2_FREEZE_REVIEW_LEDGER.json": {
+      "sha256": "fe05a6ac68906d0590195fb19a42a25d089bf35370badc9963a04f066f580e43",
+      "size_bytes": 5719
+    }
+  }
+}

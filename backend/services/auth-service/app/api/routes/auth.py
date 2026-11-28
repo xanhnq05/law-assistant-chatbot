@@ -26,8 +26,9 @@ from app.core.config import (
     log,
 )
 from app.repositories.google_oauth import login_with_google
-from app.repositories.jwt_helper import decode_access_token
+from app.repositories.jwt_helper import decode_access_token, create_access_token
 from app.repositories.user_repository import load_user_public
+from app.schemas.demo_auth import DemoLoginRequest, DemoLoginResponse
 from app.schemas.session import RefreshTokenRequest, RefreshTokenResponse
 from app.schemas.user import UserPublic
 
@@ -113,6 +114,95 @@ async def google_callback(request: Request):
         return RedirectResponse(
             url=f"{frontend_base}/?{params}", status_code=302
         )
+
+
+@router.post("/demo/login", response_model=DemoLoginResponse)
+def demo_login(
+    request: Request,
+    response: Response,
+    payload: DemoLoginRequest,
+):
+    """Đăng nhập admin bằng tài khoản demo cố định (TASK07G4O, hardened G4P).
+
+    Đây là tài khoản demo dùng cho local/demo: username `admin`, password
+    `admin`. Nó CHỈ hoạt động khi
+
+      1. `DEMO_ADMIN_LOGIN_ENABLED=true`, VÀ
+      2. `APP_ENV` nằm trong allowlist local/demo, VÀ
+      3. `Host` của request nằm trong allowlist host local/demo.
+
+    Endpoint trả về đúng shape token của luồng OAuth (access token +
+    refresh cookie), nên admin frontend và guard của document-service dùng
+    lại được nguyên vẹn. Tài khoản demo được seed vào collection `users`
+    với `role="admin"`, nên token đi qua đúng đường kiểm tra quyền sẵn có
+    — KHÔNG có bypass nào.
+
+    Sai tên đăng nhập hoặc mật khẩu → 401.
+    Demo login bị tắt (hoặc đang chạy ngoài môi trường local/demo) → 404,
+    để endpoint không tồn tại trong môi trường công khai.
+    """
+    from app.services.demo_auth import (
+        authenticate_demo_admin,
+        demo_login_enabled,
+        host_is_allowed,
+    )
+
+    if not demo_login_enabled():
+        # 404 (not 403): trong production/public deployment endpoint này
+        # đơn giản là không tồn tại.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        )
+
+    # The demo credential is fixed and public-knowledge. A deployment served
+    # under a public hostname must never accept it, even if the operator
+    # misconfigured APP_ENV. Refusing here keeps the fixed credential local.
+    if not host_is_allowed(request.headers.get("host")):
+        log.warning(
+            "Refused a demo login from a non-local Host %r.",
+            request.headers.get("host"),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        )
+
+    user, error = authenticate_demo_admin(payload.username, payload.password)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=error or "Đăng nhập không thành công.",
+        )
+
+    user_id = str(user["_id"])
+    role = user.get("role", "admin")
+    access_token = create_access_token(user_id=user_id, role=role)
+
+    # Same session mechanism as the OAuth login, so the refresh/logout flow
+    # works unchanged in the admin console.
+    refresh_token = None
+    try:
+        from app.services.auth_service import _client_meta
+        from app.repositories.session_repository import create_session
+
+        user_agent, ip_address = _client_meta(request)
+        refresh_token, _ = create_session(user_id, user_agent, ip_address)
+    except Exception as exc:
+        log.warning("Không tạo được session cho demo login: %s", exc)
+
+    if refresh_token:
+        _set_refresh_cookie(response, refresh_token)
+
+    response.headers["Cache-Control"] = "no-store"
+    log.info("Demo admin login succeeded.")
+    return DemoLoginResponse(
+        access_token=access_token,
+        refresh_token=None,
+        token_type="bearer",
+        role=role,
+        username=payload.username,
+    )
 
 
 @router.get("/me", response_model=UserPublic)

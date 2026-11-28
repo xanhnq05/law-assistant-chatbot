@@ -22,18 +22,20 @@ ID format:
 - Chapter   : {doc_id}-CH-{roman}  e.g. D168-2024-ND-CP-CH-I
 - Section   : {doc_id}-M-{number}  e.g. D168-2024-ND-CP-M-1
 - Article   : {doc_id}-A-{number}  e.g. D168-2024-ND-CP-A-1
-- Clause    : {doc_id}-K{number}    e.g. D168-2024-ND-CP-K1
-- Point    : {doc_id}-P{letter}    e.g. D168-2024-ND-CP-Pa
+- Clause    : {article_id}-K{number}
+- Point     : {clause_id}-P{letter}
 """
 from __future__ import annotations
 
 import logging
+import hashlib
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Literal, Optional, Tuple
 
 from app.services.docx_parser import Paragraph
-from app.services.document_metadata_extractor import extract_document_metadata
+from app.services.document_metadata_extractor import extract_document_metadata, metadata_source_evidence
+from app.services.document_integrity import DocumentIntegrityError, validate_document_integrity
 
 log = logging.getLogger("document-service.legal_parser")
 
@@ -44,7 +46,7 @@ log = logging.getLogger("document-service.legal_parser")
 # Match exact line like "Chương I" or "CHƯƠNG II" (possibly followed by space)
 # Be strict to avoid matching body text containing "chương" as a word.
 CHAPTER_PATTERN = re.compile(
-    r"^\s*CHƯƠNG\s+(I{1,3}|IV|V|VI{0,3})\s*$",  # Standalone header
+    r"^\s*CHƯƠNG\s+([IVXLCDM]+)\s*$",  # Standalone header
     re.IGNORECASE,
 )
 
@@ -132,15 +134,15 @@ class Article:
     section_id: Optional[str]
     number: str  # "1", "2", "3a"...
     title: str
-    text: str  # full text = clause texts concatenated
+    text: str  # Article-only body/lead; full aggregate is built without mutation.
     clauses: List[Clause] = field(default_factory=list)
 
     def build_text(self) -> str:
-        """Build `text` field = clause-level text + point text."""
-        lines: List[str] = []
-        for i, cl in enumerate(self.clauses, 1):
+        """Serialize the lead, clauses and points once; safe to call repeatedly."""
+        lines: List[str] = [self.text] if self.text else []
+        for cl in self.clauses:
             lines.append(f"{cl.number}. {cl.full_text()}")
-        return "\n".join(lines) if lines else self.text
+        return "\n".join(lines)
 
 
 @dataclass
@@ -197,7 +199,9 @@ class LegalStructureParser:
         doc_id: str,
         mode: str = ParseMode.ORIGINAL,
         source_filenames: Optional[List[str]] = None,
+        operative_points: bool = False,
     ):
+        self.operative_points = operative_points
         self.doc_id = doc_id
         self.mode = mode
         self.source_filenames = source_filenames or []
@@ -218,6 +222,13 @@ class LegalStructureParser:
 
         # --- Counters ---
         self._article_counter: int = 0  # for AMENDMENT mode (sequential)
+        self.review_diagnostics = {"source_lines": [], "duplicate_labels": [], "boundaries": [], "metadata_provenance": [], "paragraph_ledger": [], "line_ledger": []}
+        self._source_writes = []
+        self._source_event = None
+        self._quote_depth = 0
+        self._nonoperative = False
+        self._nonoperative_text = []
+        self._section_ids = set()
 
         # Stats
         self._stats = {"chapters": 0, "sections": 0, "articles": 0, "clauses": 0, "points": 0}
@@ -230,13 +241,135 @@ class LegalStructureParser:
         # Trích metadata cấp văn bản TRƯỚC khi parse (header + điều khoản
         # hiệu lực nằm ngoài cấu trúc Chương/Điều/Khoản/Điểm).
         self.document_meta = extract_document_metadata(paragraphs)
+        self.review_diagnostics["metadata_provenance"] = metadata_source_evidence(paragraphs)
 
         for para in paragraphs:
-            self._process_paragraph(para)
+            entry = {"paragraph_number": len(self.review_diagnostics['paragraph_ledger']) + 1,
+                     "source_filename": para.source_filename,
+                     "raw_sha256": hashlib.sha256(para.text.encode('utf-8')).hexdigest(),
+                     "destinations": [], "disposition": "DOCUMENT_HEADER_UNMAPPED"}
+            # Receipts originate at actual writes, never from the final state or
+            # a search for matching text. Retain empty/control source coordinates.
+            offset = 0
+            for line_number, raw_line in enumerate(para.text.splitlines(keepends=True) or [''], 1):
+                line = raw_line.rstrip('\r\n\v\f\x1c\x1d\x1e\x85\u2028\u2029')
+                event = {'paragraph_number': entry['paragraph_number'], 'line_number': line_number,
+                         'source_filename': para.source_filename, 'page_hint': para.page_hint,
+                         'source_char_start': offset, 'source_char_end': offset + len(raw_line),
+                         'raw_text': raw_line, 'raw_sha256': hashlib.sha256(raw_line.encode('utf-8')).hexdigest(),
+                         'ownership_origin': 'parser_write', 'destinations': [],
+                         'aggregate_destinations': [], 'diagnostic': 'UNMAPPED'}
+                self.review_diagnostics['line_ledger'].append(event)
+                self._source_event = event
+                if any(c.isprintable() and not c.isspace() for c in line):
+                    self._process_paragraph(Paragraph(line, para.source_filename, para.page_hint))
+                else:
+                    event['reason'] = 'BLANK_OR_CONTROL_ONLY'
+                self._source_event = None
+                offset += len(raw_line)
+            self.review_diagnostics['paragraph_ledger'].append(entry)
 
         # Flush last article/clause
         self._flush_article()
         self._flush_chapter()
+        self._resolve_source_writes()
+
+    def _record_source_write(self, owner, field, fragment, start=0):
+        """Record the precise object occurrence and range changed by this line."""
+        if self._source_event is not None:
+            self._source_writes.append((self._source_event, owner, field, start, fragment))
+
+    def _resolve_source_writes(self):
+        """Resolve object references to array paths after flush; IDs may collide."""
+        locations = {}
+        counts = {}
+        def add(node, path, parent_path, parent_id, article=None):
+            counts[node.id] = counts.get(node.id, 0) + 1
+            locations[id(node)] = {'id': node.id, 'path': path, 'parent_path': parent_path,
+                                  'parent_id': parent_id, 'id_occurrence': counts[node.id],
+                                  'occurrence': int(path.rsplit('/', 1)[-1]) + 1,
+                                  'kind': type(node).__name__, 'article_path': article}
+        def articles(items, path, parent):
+            for ai, art in enumerate(items):
+                ap = f'{path}/articles/{ai}'
+                add(art, ap, path, parent.id)
+                for ci, clause in enumerate(art.clauses):
+                    cp = f'{ap}/clauses/{ci}'
+                    add(clause, cp, ap, art.id, ap)
+                    for pi, point in enumerate(clause.points):
+                        add(point, f'{cp}/points/{pi}', cp, clause.id, ap)
+        for ci, chapter in enumerate(self.chapters):
+            path = f'chapters/{ci}'
+            add(chapter, path, 'document', self.doc_id)
+            articles(chapter.articles, path, chapter)
+            for si, section in enumerate(chapter.sections):
+                sp = f'{path}/sections/{si}'
+                add(section, sp, path, chapter.id)
+                articles(section.articles, sp, section)
+        for event in self.review_diagnostics['line_ledger']:
+            event['destinations'] = []
+            event['aggregate_destinations'] = []
+        for event, owner, field, start, fragment in self._source_writes:
+            location = locations.get(id(owner)) if owner is not None else {
+                'id': self.doc_id, 'path': 'document', 'parent_path': None,
+                'parent_id': None, 'occurrence': 1, 'id_occurrence': 1, 'kind': 'Document'}
+            if location is None:
+                event['reason'] = 'WRITE_TARGET_NOT_SERIALIZED'
+                continue
+            destination = {**location, 'field': field, 'start': start, 'end': start + len(fragment),
+                           'expected_text': fragment, 'ownership': 'direct'}
+            event['destinations'].append(destination)
+            if field == 'text' and location.get('article_path'):
+                event['aggregate_destinations'].append({'path': location['article_path'], 'field': 'text',
+                    'ownership': 'derived_aggregate', 'establishes_source_ownership': False})
+        for entry in self.review_diagnostics['paragraph_ledger']:
+            entry['destinations'] = [d for e in self.review_diagnostics['line_ledger']
+                                     if e['paragraph_number'] == entry['paragraph_number'] for d in e['destinations']]
+            entry['disposition'] = 'PARSED' if entry['destinations'] else 'DOCUMENT_HEADER_UNMAPPED'
+
+    @staticmethod
+    def _source_path(document, path):
+        value = document
+        for part in path.split('/'):
+            value = value[int(part)] if isinstance(value, list) else value[part]
+        return value
+
+    def verify_source_ledger(self, document):
+        """Verify exact destination/range/parent, without any substring fallback."""
+        from copy import deepcopy
+        rows = deepcopy(self.review_diagnostics['line_ledger'])
+        for event in rows:
+            event['diagnostic'] = 'UNMAPPED'
+            if not event['destinations']:
+                continue
+            if event.get('ownership_origin') != 'parser_write':
+                event['diagnostic'] = 'AMBIGUOUS'
+                continue
+            event['diagnostic'] = 'PRESERVED'
+            for dest in event['destinations']:
+                try:
+                    node = self._source_path(document, dest['path'])
+                    parent = self._source_path(document, dest['parent_path']) if dest['parent_path'] else None
+                    declared_parent = node.get({'Point':'clause_id', 'Clause':'article_id', 'Section':'chapter_id'}.get(dest['kind'], ''))
+                    if (node.get('id') != dest['id'] or (parent and parent.get('id') != dest['parent_id'])
+                            or (declared_parent is not None and declared_parent != dest['parent_id'])
+                            or (dest['kind'] != 'Document' and node.get('document_id') != self.doc_id)):
+                        event['diagnostic'] = 'WRONG_OWNER'
+                        break
+                    if dest['kind'] == 'Article':
+                        ch = self._source_path(document, '/'.join(dest['path'].split('/')[:2]))
+                        expected_section = parent['id'] if '/sections/' in dest['parent_path'] else None
+                        if node.get('chapter_id') != ch['id'] or node.get('section_id') != expected_section:
+                            event['diagnostic'] = 'WRONG_OWNER'
+                            break
+                    value = node.get(dest['field'])
+                    if not isinstance(value, str) or value[dest['start']:dest['end']] != dest['expected_text']:
+                        event['diagnostic'] = 'CONTENT_MISMATCH'
+                        break
+                except (KeyError, IndexError, TypeError, ValueError):
+                    event['diagnostic'] = 'UNMAPPED'
+                    break
+        return rows
 
     def build_document_dict(self) -> Dict:
         """Build final JSON dict matching doc/document/schema.json."""
@@ -251,11 +384,30 @@ class LegalStructureParser:
                 continue
             document[key] = value
 
+        if self._nonoperative_text:
+            document["part_note"] = "\n".join(self._nonoperative_text)
         doc_dict = {
             "schema_version": "1.1.0",
             "document": document,
             "chapters": self._build_chapters_list(),
         }
+        # Keep event identity: write receipts may be resolved again after feeding
+        # another source file following an intermediate review build.
+        for event, checked in zip(self.review_diagnostics['line_ledger'], self.verify_source_ledger(doc_dict)):
+            event.update(checked)
+        try:
+            validate_document_integrity(doc_dict)
+        except DocumentIntegrityError as exc:
+            exc.review_diagnostics = self.review_diagnostics
+            # Review-only rejected payload: never return invalid data as a
+            # successful parse, never modify legal labels or technical IDs.
+            exc.review_document = doc_dict
+            exc.review_only = True
+            raise
+        if self._quote_depth:
+            exc = DocumentIntegrityError("UNCLOSED_QUOTATION: source review required")
+            exc.review_diagnostics = self.review_diagnostics
+            raise exc
         return doc_dict
 
     # ============================================================
@@ -270,8 +422,8 @@ class LegalStructureParser:
         """
         text_stripped = text.strip()
 
-        # Skip very short / empty lines
-        if len(text_stripped) < 3:
+        # Short body lines are still content; skip only empty lines.
+        if not text_stripped:
             return "skip", {}
 
         # CHAPTER
@@ -300,12 +452,13 @@ class LegalStructureParser:
             if m:
                 return "clause", {"number": m.group(1), "text": m.group(2).strip()}
 
-        # POINT — only classify as separate point in ORIGINAL mode
-        # In AMENDMENT mode, "i)" / "l)" etc are quoted content within clause
-        if self.mode == ParseMode.ORIGINAL:
-            m = POINT_PATTERN.match(text_stripped)
-            if m:
-                return "point", {"number": m.group(1), "text": m.group(2).strip()}
+        # Quoted provision labels were consumed by the quote state machine.
+        # An unquoted, independently operative amendment point has its own source ID.
+        m = POINT_PATTERN.match(text_stripped)
+        if m and (self.mode == ParseMode.ORIGINAL or
+                  (self.operative_points and self.current_clause and re.match(
+                      r"^(?:Sửa đổi|Bổ sung|Thay thế|Bãi bỏ|X[oó][aá] bỏ|Bỏ\s+cụm\s+từ)\b", m[2], re.I))):
+            return "point", {"number": m[1], "text": m[2].strip()}
 
         # AMENDMENT: detect amendment patterns in text (title or body)
         if AMENDMENT_INDICATOR.search(text_stripped):
@@ -317,8 +470,37 @@ class LegalStructureParser:
     # State machine transitions
     # ============================================================
     def _process_paragraph(self, para: Paragraph) -> None:
-        ptype, groups = self._classify(para.text)
         text = para.text.strip()
+        self.review_diagnostics["source_lines"].append({"index": len(self.review_diagnostics["source_lines"])+1,
+            "text": text, "source_filename": para.source_filename})
+        # Quoted replacement provisions belong to the operative instruction,
+        # never to the source document hierarchy. Preserve every label verbatim.
+        # An original decree can itself contain quoted amendments (DOC168 A52).
+        # Their internal labels remain text of the operative source provision.
+        if self._quote_depth or text.startswith("“"):
+            self._quote_depth += text.count("“") - text.count("”")
+            self._quote_depth = max(0, self._quote_depth)
+            self._append_to_article(text)
+            return
+        # Word table cells can prefix the signature with an end-of-cell marker.
+        # Only a formal signature after the closing operative sentence creates
+        # this boundary; a header/citation containing CHÍNH PHỦ does not.
+        signature_tail = (self.mode == ParseMode.ORIGINAL and self.current_article is not None
+                          and self.current_article.text.rstrip().endswith('./.')
+                          and re.fullmatch(r'TM\.\s*CHÍNH PHỦ', text.lstrip('\x07').strip(), re.I))
+        if self._nonoperative or signature_tail or re.match(r"^(?:PHỤ LỤC(?:\s+(?:[IVXLCDM]+|\d+))?\s*$|Nơi nhận\s*:)", text, re.I):
+            if not self._nonoperative:
+                self._flush_article()
+                self.review_diagnostics["boundaries"].append({"kind": "nonoperative_tail", "text": text})
+            self._nonoperative = True
+            note_start = len('\n'.join(self._nonoperative_text)) + (1 if self._nonoperative_text else 0)
+            self._nonoperative_text.append(text)
+            self._record_source_write(None, 'part_note', text, note_start)
+            return
+        if self.mode == ParseMode.AMENDMENT:
+            # An operative instruction may open its quotation mid-line.
+            self._quote_depth = max(0, text.count("“") - text.count("”"))
+        ptype, groups = self._classify(text)
 
         if ptype == "skip":
             # Empty or too short — skip
@@ -326,22 +508,30 @@ class LegalStructureParser:
 
         if ptype == "chapter":
             self._transition_chapter(groups["roman"], text)
+            self._record_source_write(self.current_chapter, 'title', text)
             return
 
         if ptype == "section":
             self._transition_section(groups["number"], text)
+            self._record_source_write(self.current_section, 'title', text)
             return
 
         if ptype == "article":
             self._transition_article(groups["number"], groups["title"], text)
+            self._record_source_write(self.current_article, 'title', self.current_article.title)
+            self._record_source_write(self.current_article, 'number', groups['number'])
             return
 
         if ptype == "clause":
             self._handle_clause(groups["number"], groups["text"])
+            self._record_source_write(self.current_clause, 'text', groups['text'])
+            self._record_source_write(self.current_clause, 'number', groups['number'])
             return
 
         if ptype == "point":
             self._handle_point(groups["number"], groups["text"])
+            self._record_source_write(self.current_clause.points[-1], 'text', groups['text'])
+            self._record_source_write(self.current_clause.points[-1], 'number', groups['number'])
             return
 
         # body / amendment_body — append to current article text
@@ -352,6 +542,7 @@ class LegalStructureParser:
         self._flush_chapter()
 
         self.state = State.CHAPTER
+        self.current_section = None
         roman_str = _roman_to_str(roman)
         chapter_id = f"{self.doc_id}-CH-{roman_str}"
         title = full_text  # full text of chapter heading
@@ -377,6 +568,9 @@ class LegalStructureParser:
 
         self.state = State.SECTION
         sec_id = f"{self.doc_id}-M-{number}"
+        if sec_id in self._section_ids:
+            sec_id = f"{self.current_chapter.id}-M-{number}"
+        self._section_ids.add(sec_id)
         sec = Section(
             id=sec_id,
             document_id=self.doc_id,
@@ -429,35 +623,15 @@ class LegalStructureParser:
         log.debug("New article: %s", art_id)
 
     def _unique_clause_id(self, number: str) -> str:
-        """Sinh clause ID DUY NHẤT trong phạm vi article hiện tại.
-
-        Vì sao cần: một số văn bản (VD Nghị định 236/2026/NĐ-CP, Điều 19 —
-        phụ lục mẫu biểu) lặp lại số khoản nhiều lần trong cùng một Điều.
-        Nếu ID trùng (`...-A-19-K1` xuất hiện 10 lần) thì:
-          - Pinecone: các vector ghi đè lẫn nhau ⇒ mất nội dung.
-          - Neo4j: MERGE gộp làm 1 node ⇒ sai cấu trúc.
-        ⇒ Ghi suffix `-2`, `-3`... cho các lần lặp sau.
-        """
-        base = f"{self.current_article.id}-K{number}"
-        used = {c.id for c in self.current_article.clauses}
-        if base not in used:
-            return base
-        suffix = 2
-        while f"{base}-{suffix}" in used:
-            suffix += 1
-        return f"{base}-{suffix}"
+        """Keep the legal number; reject unresolved duplicates at validation."""
+        return f"{self.current_article.id}-K{number}"
 
     def _handle_clause(self, number: str, text: str) -> None:
         """Handle a new clause ( Khoản X. text )."""
         self._flush_clause()  # flush previous
 
         if not self.current_article:
-            # Orphan clause — create implicit article
-            self._article_counter += 1
-            self._transition_article(str(self._article_counter), "", text)
-            # Now set clause directly
-            self._pending_clause_text = text
-            return
+            raise DocumentIntegrityError(f"ORPHAN_CLAUSE: Khoản {number} has no Article; source review required")
 
         self.state = State.CLAUSE_BODY
         clause_id = self._unique_clause_id(number)
@@ -476,11 +650,13 @@ class LegalStructureParser:
     def _handle_point(self, letter: str, text: str) -> None:
         """Handle a point (a) text b) text ...)."""
         if not self.current_clause:
-            # Orphan point — skip or create clause
-            log.warning("Orphan point '%s)' without clause — skipping", letter)
-            return
+            raise DocumentIntegrityError(f"ORPHAN_POINT: Điểm {letter} has no Clause; source review required")
 
         point_id = f"{self.current_clause.id}-P{letter}"
+        if any(p.number == letter for p in self.current_clause.points):
+            self.review_diagnostics["duplicate_labels"].append({"kind": "Point", "label": letter,
+                "owner": self.current_clause.id, "id": point_id, "text": text,
+                "reason": "REPEATED_SOURCE_LABEL; no renumbering"})
         pt = Point(
             id=point_id,
             document_id=self.doc_id,
@@ -493,48 +669,28 @@ class LegalStructureParser:
         log.debug("New point: %s", point_id)
 
     def _append_to_article(self, text: str) -> None:
-        """Append body text.
+        """Append to the active provision, retaining unnumbered Article lead.
 
-        - ORIGINAL mode: append to article.text (between clauses)
-        - AMENDMENT mode:
-            - If current_clause exists: append to clause.text (quoted content)
-            - Else if current_article exists: create implicit clause "1" + set text
-              (the clause will be appended to article.clauses by _flush_clause)
+        AMENDMENT point labels remain quoted Clause content, as before. A lead
+        without a legal Clause number never creates a synthetic Khoản 1.
         """
-        if self.mode == ParseMode.AMENDMENT:
-            if self.current_clause is not None:
-                # Append to current clause's text (quoted content)
-                if self.current_clause.text:
-                    self.current_clause.text += "\n" + text
-                else:
-                    self.current_clause.text = text
-                return
-
-            if self.current_article is not None:
-                # No active clause — create an implicit clause "1" to hold this body.
-                # Don't append to article.clauses here; _flush_clause will do that
-                # when this article is flushed.
-                implicit_id = f"{self.current_article.id}-K1"
-                self.current_clause = Clause(
-                    id=implicit_id,
-                    document_id=self.doc_id,
-                    article_id=self.current_article.id,
-                    number="1",
-                    text=text,
-                    points=[],
-                )
-                self._stats["clauses"] += 1
-                return
-
-            return
-
         if not self.current_article:
+            # A heading's separate title line belongs to that heading. It must
+            # not disappear merely because the next Article has not started.
+            heading = self.current_section or self.current_chapter
+            if heading is not None:
+                start = len(heading.title) + (1 if heading.title else 0)
+                heading.title = f"{heading.title}\n{text}" if heading.title else text
+                self._record_source_write(heading, 'title', text, start)
             return
-        # ORIGINAL mode: accumulate in article.text field
-        if self.current_article.text:
-            self.current_article.text += "\n" + text
-        else:
-            self.current_article.text = text
+        owner = self.current_article
+        if self.current_clause is not None:
+            owner = self.current_clause
+            if self.current_clause.points:
+                owner = self.current_clause.points[-1]
+        start = len(owner.text) + (1 if owner.text else 0)
+        owner.text = f"{owner.text}\n{text}" if owner.text else text
+        self._record_source_write(owner, 'text', text, start)
 
     # ============================================================
     # Flush helpers (push accumulated items to parent)
@@ -558,8 +714,7 @@ class LegalStructureParser:
         # so build_text() can include the last clause's content.
         self._flush_clause()
 
-        # Build final text from clauses
-        self.current_article.text = self.current_article.build_text()
+        # Keep Article-only text separate; _build_article computes the aggregate.
 
         # Add to section (if any) or chapter directly
         if self.current_section:
@@ -595,6 +750,7 @@ class LegalStructureParser:
             self._flush_article()
             self.chapters.append(self.current_chapter)
             self.current_chapter = None
+            self.current_section = None
 
     # ============================================================
     # Build output JSON
@@ -632,7 +788,7 @@ class LegalStructureParser:
             "section_id": art.section_id,
             "number": art.number,
             "title": art.title,
-            "text": art.text,
+            "text": art.build_text(),
             "clauses": [self._build_clause(cl) for cl in art.clauses],
         }
 
@@ -667,6 +823,7 @@ def parse_document(
     doc_id: str,
     mode: str = ParseMode.ORIGINAL,
     source_filenames: Optional[List[str]] = None,
+    operative_points: bool = False,
 ) -> Dict:
     """One-shot parse: paragraphs → schema-compliant JSON dict."""
     # Normalize mode (accept both 'ORIGINAL' and 'original')
@@ -687,6 +844,7 @@ def parse_document(
             doc_id=doc_id,
             mode=mode,
             source_filenames=source_filenames,
+            operative_points=operative_points,
         )
         parser.feed_paragraphs(paragraphs)
         return parser.build_document_dict()

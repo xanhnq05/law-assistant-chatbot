@@ -92,6 +92,16 @@ async def _startup() -> None:
         ensure_indexes()
     except Exception as exc:
         log.error("Tạo index cho collection sessions thất bại: %s", exc)
+    # TASK07G4P: nếu demo login đang TẮT, thu hồi mọi refresh session của
+    # tài khoản demo. Nếu không, một session đã cấp khi demo mode còn bật vẫn
+    # có thể đổi lấy access token mới -> đường bypass sau khi tắt demo.
+    try:
+        from app.services.demo_auth import demo_login_enabled, revoke_demo_sessions
+
+        if not demo_login_enabled():
+            revoke_demo_sessions()
+    except Exception as exc:
+        log.warning("Không thu hồi session demo lúc khởi động: %s", exc)
 
 
 @app.on_event("shutdown")

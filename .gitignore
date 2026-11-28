@@ -24,13 +24,26 @@ env/
 **/.env.local
 **/.env.*.local
 
+**/.env.*
+
 # Kept safe — committed templates without secrets
 !.env.example
+!**/.env.example
+
+# Pytest / Typecheck / Coverage caches
+.pytest_cache/
+**/.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Node / React / Vite
 node_modules/
 dist/
 .vite/
+coverage/
+*.tsbuildinfo
 
 # IDE
 .vscode/
@@ -48,3 +61,13 @@ Thumbs.db
 
 # Local runtime artifacts (per-service)
 backend/services/*/runtime-logs/
+
+# Local archives, historical task outputs & Codex reports (never push)
+/codex_reports/
+/backend/codex_reports/
+/.e2e_out4.txt
+/_local_archive/
+/_g4*_out/
+/_g4*_patch*/
+/_g4*_bundle/
+/_g4*_rescore/

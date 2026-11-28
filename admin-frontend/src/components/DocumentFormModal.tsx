@@ -9,6 +9,7 @@ import {
   documentService,
   type DocumentMetadata,
   type DocumentRecord,
+  type RevisionReceipt,
   type DocumentType,
 } from "@/services/documentService";
 import { displayToIsoDate, isoToDisplayDate, maskDateInput } from "@/lib/utils";
@@ -46,8 +47,9 @@ interface DocumentFormModalProps {
   initialDoc?: DocumentRecord | null;
   /** List các Document khác để chọn làm "Document gốc" khi type=AMENDMENT. */
   allDocuments?: DocumentRecord[];
+  revisions?: RevisionReceipt[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (receipt?: RevisionReceipt) => void;
 }
 
 interface FormState {
@@ -56,11 +58,12 @@ interface FormState {
   title: string;
   docNumber: string;
   docYear: number;
-  status: StatusValue;
+  status: StatusValue | "";
   dateEnacted: string;
   dateEffective: string;
   issuingAuthority: string;
   amendsDocumentId: string;
+  amendsRevisionId?: string;
 }
 
 function emptyForm(): FormState {
@@ -70,7 +73,7 @@ function emptyForm(): FormState {
     title: "",
     docNumber: "",
     docYear: new Date().getFullYear(),
-    status: "active",
+    status: "",
     dateEnacted: "",
     dateEffective: "",
     issuingAuthority: "Chính phủ", // NEW: default = Chính phủ
@@ -112,6 +115,7 @@ export default function DocumentFormModal({
   mode,
   initialDoc,
   allDocuments,
+  revisions = [],
   onClose,
   onSaved,
 }: DocumentFormModalProps) {
@@ -259,28 +263,54 @@ export default function DocumentFormModal({
     setSubmitting(true);
     try {
       if (mode === "create") {
-        const metadata: DocumentMetadata = {
+        const metadata: Omit<DocumentMetadata, "status"> & { status?: string } = {
           title: form.title,
           document_type: form.docType,
           document_number: form.docNumber,
           document_year: form.docYear,
-          status: form.status,
+          ...(form.status ? { status: form.status } : {}),
           date_enacted: form.dateEnacted,
           date_effective: form.dateEffective,
           issuing_authority: form.issuingAuthority,
+          amends_revision_id: form.docType === "AMENDMENT" ? form.amendsRevisionId : undefined,
           amends_document_id:
             form.docType === "AMENDMENT" ? form.amendsDocumentId : undefined,
         };
-        const res = await documentService.upload(form.files, metadata);
-        toast.success(
-          `Upload thành công! doc_id=${res.doc_id}, status=${res.status}`
+        /**
+         * TASK07G4P2 - đường nhập mặc định là demo import.
+         *
+         * Admin không phải chọn chế độ nào: chỉ cần đăng nhập và upload.
+         * `POST /admin/documents/demo-import` chạy trọn pipeline
+         * (parse → JSON → Neo4j → Pinecone → Supabase → MongoDB) rồi kiểm
+         * tra đọc lại, nên tài liệu tự động trở thành truy xuất được.
+         *
+         * Idempotency key lấy từ danh tính file ⇒ retry cùng file dùng lại
+         * cùng revision, không tạo bản ghi trùng.
+         */
+        const res = await documentService.demoImport(
+          form.files,
+          metadata,
+          `demo-${form.docNumber}-${form.docYear}-${form.files
+            .map((f) => `${f.name}:${f.size}`)
+            .join(",")}`.slice(0, 120)
         );
+        if ("demo_ready" in res) {
+          toast.success(
+            res.demo_ready
+              ? `Đã nhập ${res.doc_id}. Văn bản sẵn sàng tra cứu.`
+              : `Nhập ${res.doc_id} chưa hoàn tất (${res.status}).`
+          );
+          // The demo profile does not create a staging revision receipt.
+          onSaved();
+        } else {
+          onSaved(res as RevisionReceipt);
+        }
       } else {
         const patch: Record<string, unknown> = {
           title: form.title,
           document_number: form.docNumber,
           document_year: form.docYear,
-          status: form.status,
+          ...(form.status ? { status: form.status } : {}),
           date_enacted: form.dateEnacted,
           date_effective: form.dateEffective,
           issuing_authority: form.issuingAuthority,
@@ -289,9 +319,9 @@ export default function DocumentFormModal({
           patch.amends_document_id = form.amendsDocumentId;
         }
         const res = await documentService.patchMetadata(initialDoc!.doc_id, patch);
+        onSaved();
         toast.success(`Đã cập nhật metadata cho ${res.doc_id}`);
       }
-      onSaved();
       onClose();
     } catch (err: unknown) {
       const msg =
@@ -352,7 +382,7 @@ export default function DocumentFormModal({
             ) : (
               <>
                 <Upload className="w-4 h-4" />
-                Upload
+                Nhập văn bản
               </>
             )}
           </button>
@@ -399,11 +429,26 @@ export default function DocumentFormModal({
           </div>
         </div>
 
+        {/* TASK07G4P2 - thông báo ngắn về luồng nhập mặc định.
+            Không còn checkbox chọn chế độ: Admin chỉ cần đăng nhập và upload. */}
+        {!isEdit && (
+          <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-4">
+            <p className="text-sm font-semibold text-teal-900">
+              Nhập tự động
+            </p>
+            <p className="text-xs text-teal-800 mt-1">
+              Xử lý trọn vẹn ngay: parse → JSON → Neo4j → Pinecone → Supabase →
+              MongoDB, rồi kiểm tra đọc lại. Văn bản được đánh dấu
+              <b> Sẵn sàng demo</b> và RAG sẽ truy xuất được.
+            </p>
+          </div>
+        )}
+
         {/* File Dropzone (create only) */}
         {!isEdit && (
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
-              File PDF / DOCX
+              File DOC / DOCX / PDF
             </label>
             <FileDropzone
               files={form.files}
@@ -489,6 +534,7 @@ export default function DocumentFormModal({
                 disabled={formDisabled}
                 className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
               >
+                {!isEdit && <option value="">Chưa xác minh</option>}
                 {STATUS_OPTIONS.map((s) => (
                   <option key={s.value} value={s.value}>
                     {s.label}
@@ -605,21 +651,27 @@ export default function DocumentFormModal({
                   Document gốc bị sửa đổi *
                 </label>
                 <select
-                  value={form.amendsDocumentId}
+                  value={form.amendsRevisionId ?? form.amendsDocumentId}
                   onChange={(e) =>
-                    setForm((p) => ({ ...p, amendsDocumentId: e.target.value }))
+                    setForm((p) => {
+                      const pin = revisions.find(r => r.revision_id === e.target.value);
+                      return { ...p, amendsDocumentId: pin?.doc_id ?? e.target.value, amendsRevisionId: pin?.revision_id };
+                    })
                   }
                   disabled={formDisabled}
                   className="w-full rounded-lg bg-white border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-50"
                 >
                   <option value="">-- Chọn document gốc --</option>
+                  {revisions.filter(r => r.status === "STAGED" && r.writer_state === "INDEX_STAGED").map(r => (
+                    <option key={r.revision_id} value={r.revision_id}>{r.doc_id} · revision {r.revision_id}</option>
+                  ))}
                   {amendableDocs.map((d) => (
                     <option key={d.doc_id} value={d.doc_id}>
                       {d.doc_id} — {d.metadata.title}
                     </option>
                   ))}
                 </select>
-                {amendableDocs.length === 0 && (
+                {amendableDocs.length === 0 && !revisions.some(r => r.writer_state === "INDEX_STAGED") && (
                   <p className="text-xs text-amber-600 mt-1">
                     Chưa có Document gốc nào trong hệ thống.
                   </p>
@@ -643,7 +695,7 @@ export default function DocumentFormModal({
         message={
           submitting
             ? mode === "create"
-              ? "Đang upload file và khởi tạo pipeline..."
+              ? "Đang nhập: parse → Neo4j → Pinecone → kiểm tra đọc lại..."
               : "Đang lưu metadata..."
             : ""
         }

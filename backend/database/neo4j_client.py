@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from neo4j import Driver, Session
 
 from core.config import log, NEO4J_DATABASE, NEO4J_PASSWORD, NEO4J_URI, NEO4J_USERNAME
+from database.redaction import redact_uri
 
 
 class Neo4jClient:
@@ -32,7 +33,7 @@ class Neo4jClient:
     def connect(self) -> Driver:
         """Establish connection to Neo4j. Idempotent."""
         if self._driver is None:
-            log.info("Connecting Neo4j at %s ...", NEO4J_URI)
+            log.info("Connecting Neo4j at %s ...", redact_uri(NEO4J_URI))
             self._driver = GraphDatabase.driver(
                 NEO4J_URI,
                 auth=(NEO4J_USERNAME, NEO4J_PASSWORD),

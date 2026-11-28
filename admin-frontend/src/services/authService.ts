@@ -1,6 +1,13 @@
 /**
- * Admin auth service - OAuth Google + role check.
- * Tận dụng lại auth-service hiện có (không tạo auth mới).
+ * Admin auth service - fixed demo admin account (TASK07G4P2).
+ *
+ * Admin đăng nhập bằng MỘT tài khoản cố định (`admin` / `admin`). Không có
+ * Google OAuth trong luồng Admin nữa; Google OAuth vẫn dùng cho User Chat ở
+ * `frontend/` và không bị đụng tới.
+ *
+ * This is a REAL backend authentication: the credentials are sent to the
+ * auth-service, which verifies them server-side and returns a normal JWT.
+ * Nothing about the credential is checked in the browser.
  */
 import { authApi } from "@/lib/services";
 
@@ -12,16 +19,35 @@ export interface AdminUser {
   picture?: string;
 }
 
+export interface DemoLoginResponse {
+  access_token: string;
+  refresh_token?: string | null;
+  token_type: string;
+  role: string;
+  username?: string;
+}
+
 const API = {
-  googleLogin: "/auth/google/login",
+  demoLogin: "/auth/demo/login",
   me: "/auth/me",
   refresh: "/auth/refresh",
   logout: "/auth/logout",
 };
 
 export const authService = {
-  getGoogleOAuthUrl(): string {
-    return `${import.meta.env.VITE_AUTH_SERVICE_URL || "http://localhost:8001"}${API.googleLogin}`;
+  /**
+   * Đăng nhập bằng tài khoản quản trị cố định (username/password).
+   *
+   * The credential is verified by the auth-service. When the demo login is
+   * disabled (or in production) the endpoint answers 404 and this call
+   * rejects.
+   */
+  async demoLogin(username: string, password: string): Promise<DemoLoginResponse> {
+    const { data } = await authApi.post<DemoLoginResponse>(API.demoLogin, {
+      username,
+      password,
+    });
+    return data;
   },
 
   async getMe(): Promise<AdminUser> {
@@ -30,8 +56,8 @@ export const authService = {
   },
 
   async refreshToken(): Promise<{ accessToken: string }> {
-    const { data } = await authApi.post<{ accessToken: string }>(API.refresh);
-    return data;
+    const { data } = await authApi.post<{ access_token: string }>(API.refresh);
+    return { accessToken: data.access_token };
   },
 
   async signOut(): Promise<void> {

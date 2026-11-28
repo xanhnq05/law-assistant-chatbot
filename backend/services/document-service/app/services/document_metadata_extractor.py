@@ -22,6 +22,7 @@ Cách hoạt động:
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any, Dict, Iterable, List, Optional
 
 # ============================================================
@@ -29,7 +30,7 @@ from typing import Any, Dict, Iterable, List, Optional
 # ============================================================
 # Số hiệu văn bản: "Số: 168/2024/NĐ-CP"
 DOC_NUMBER_PATTERN = re.compile(
-    r"Số\s*:\s*([0-9A-Za-zÀ-ỹ]+/[0-9]{4}/[A-ZĐ\-]+)",
+    r"Số\s*:\s*([0-9A-Za-zÀ-ỹ]+/[0-9]{4}/[A-ZĐ0-9\-]+)",
     re.IGNORECASE,
 )
 
@@ -89,6 +90,12 @@ _JUNK_RE = re.compile(r"[\x00-\x08\x0b\x0c\x07]")
 # Số ký tự tối đa để coi là tiêu đề văn bản
 _TITLE_MAX_LEN = 400
 
+# A short document's first 40 paragraphs may already contain legal provisions.
+_BODY_START = re.compile(
+    r"^(?:Điều\s+\d+[A-Za-z]?\s*[.:]|CHƯƠNG\s+[IVXLCDM]+\b|Mục\s+(?:\d+|[IVX]+)\b)",
+    re.IGNORECASE,
+)
+
 
 # ============================================================
 # Helpers
@@ -101,7 +108,10 @@ def _clean(text: str) -> str:
 
 
 def _iso(d: int, m: int, y: int) -> str:
-    return f"{y:04d}-{m:02d}-{d:02d}"
+    try:
+        return date(y, m, d).isoformat()
+    except ValueError as exc:
+        raise ValueError(f"INVALID_METADATA_DATE: {y:04d}-{m:02d}-{d:02d}; source review required") from exc
 
 
 def _detect_type_from_number(number: str) -> Optional[str]:
@@ -183,13 +193,17 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
         if raw is None and isinstance(p, dict):
             raw = p.get("text")
         if raw:
-            texts.append(_clean(str(raw)))
+            texts.extend(t for line in str(raw).splitlines() if (t := _clean(line)))
 
     meta: Dict[str, Any] = {}
     if not texts:
         return meta
 
-    head = texts[:40]
+    head: List[str] = []
+    for text in texts[:40]:
+        if _BODY_START.match(text):
+            break
+        head.append(text)
 
     # ---- 1. Số hiệu + loại văn bản ----
     number = ""
@@ -210,9 +224,8 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
         m = ENACTED_DATE_PATTERN.search(t)
         if m and ("tháng" in t.lower()) and ("ngày" in t.lower()):
             d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-            if 1 <= mo <= 12 and 1 <= d <= 31:
-                meta["date_enacted"] = _iso(d, mo, y)
-                break
+            meta["date_enacted"] = _iso(d, mo, y)
+            break
 
     # ---- 3. Loại văn bản & tiêu đề từ heading ----
     for i, t in enumerate(head):
@@ -249,17 +262,30 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
             break
 
     # ---- 4. Ngày có hiệu lực ----
-    for t in texts:
+    effective_lines = [t for t in texts if EFFECTIVE_DATE_PATTERN.search(t)]
+    general_lines = [t for t in effective_lines if re.match(r"^(?:\d+[.)]\s*)?(?:Nghị định|Luật|Thông tư|Quyết định|Pháp lệnh) này có hiệu lực", t, re.I)]
+    unscoped = [t for t in effective_lines if not re.search(r"(?:quy định|khoản|điểm|Điều\s+\d)", t[:EFFECTIVE_DATE_PATTERN.search(t).start()], re.I)]
+    for t in general_lines or unscoped:
         m = EFFECTIVE_DATE_PATTERN.search(t)
         if m:
             d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-            if 1 <= mo <= 12 and 1 <= d <= 31:
-                meta["date_effective"] = _iso(d, mo, y)
-                break
+            meta["date_effective"] = _iso(d, mo, y)
+            break
 
+    scoped = [t for t in effective_lines if t not in general_lines]
+    if scoped:
+        meta["effective_date_notes"] = "\n".join(scoped)
     # ---- 5. Cơ quan ban hành ----
     # Ưu tiên dòng ký ở cuối ("TM. CHÍNH PHỦ"), fallback dòng đầu ("CHÍNH PHỦ").
-    for t in reversed(texts[-40:]):
+    for t in head:
+        if ISSUING_AUTHORITY_PATTERN.match(t):
+            meta["issuing_authority"] = _normalize_authority(t)
+            break
+    operative = []
+    for t in texts:
+        if re.match(r"^PHỤ LỤC\b", t, re.I): break
+        operative.append(t)
+    for t in reversed(operative[-40:]) if "issuing_authority" not in meta else []:
         if ISSUING_AUTHORITY_PATTERN.match(t):
             authority = _normalize_authority(t)
             if authority:
@@ -277,3 +303,26 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
     meta["status"] = "active"
 
     return meta
+
+
+def metadata_source_evidence(paragraphs: Iterable[Any]) -> List[dict]:
+    """Internal review ledger, not fields added to the public law.json schema."""
+    evidence = []
+    body_started = False
+    annex_started = False
+    for index, para in enumerate(paragraphs, 1):
+        raw = getattr(para, "text", None) if not isinstance(para, dict) else para.get("text")
+        for line in str(raw or "").splitlines():
+            text = _clean(line)
+            if _BODY_START.match(text): body_started = True
+            if re.match(r"^PHỤ LỤC\b", text, re.I): annex_started = True
+            kind = None
+            if not body_started and DOC_NUMBER_PATTERN.search(text): kind = "header_number"
+            elif not body_started and ENACTED_DATE_PATTERN.search(text): kind = "header_date"
+            elif not body_started and ISSUING_AUTHORITY_PATTERN.match(text): kind = "header_authority"
+            elif EFFECTIVE_DATE_PATTERN.search(text): kind = "effective_statement"
+            elif ISSUING_AUTHORITY_PATTERN.match(text): kind = "annex_authority_ignored" if annex_started else "signature_candidate"
+            if kind:
+                evidence.append({"paragraph": index, "text": text, "kind": kind,
+                                 "source_filename": getattr(para, "source_filename", "")})
+    return evidence

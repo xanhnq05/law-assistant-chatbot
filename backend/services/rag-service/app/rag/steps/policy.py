@@ -22,6 +22,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Literal
 
+from app.rag.steps.vehicle_scope import normalise_vehicle_scope
+
 log = logging.getLogger("rag-service")
 
 
@@ -205,6 +207,8 @@ def reconcile_intent(llm_intent: str, heuristic_intent: str, query: str) -> str:
     Returns:
         intent đã hiệu chỉnh.
     """
+    if llm_intent not in _INTENSITY_BY_INTENT:
+        llm_intent = heuristic_intent
     q = (query or "").lower()
     if not q:
         return llm_intent or heuristic_intent
@@ -246,6 +250,11 @@ _MISSING_FACT_HINTS: dict[str, tuple[str, ...]] = {
 # ============================================================
 # VEHICLE TYPES (đủ để nhận diện "đã nêu loại xe")
 # ============================================================
+# TASK07G4O A1: the authoritative vehicle vocabulary now lives in
+# `app.rag.steps.vehicle_scope`, which also understands the
+# diacritic-free / colloquial spellings users actually type
+# ("oto", "xe may"). The tuple below is kept as a compatibility
+# list for callers that still import it.
 _VEHICLE_TYPES: tuple[str, ...] = (
     "xe máy", "xe ô tô", "ô tô", "mô tô", "xe gắn máy", "xe đạp",
     "xe đạp máy", "xe tải", "container", "xe khách", "xe buýt",
@@ -255,11 +264,11 @@ _VEHICLE_TYPES: tuple[str, ...] = (
 # ============================================================
 # VIOLATION-SPECIFIC BEHAVIOURS (mức phạt phụ thuộc loại xe)
 # ============================================================
-# Chỉ những hành vi mà Nghị định quy định mức phạt KHÁC NHAU theo loại xe
-# mới thực sự cần biết vehicle_type.
-# (Không tính các hành vi chung như "vượt đèn đỏ" — áp dụng chung mọi loại xe
-#  theo cùng một mức, nên không bắt buộc phải hỏi lại.)
+# Dấu hiệu cho các câu hỏi mức phạt cần đối chiếu theo loại phương tiện.
 _VEHICLE_SPECIFIC_VIOLATIONS: tuple[str, ...] = (
+    "vượt đèn đỏ",
+    "qua đèn đỏ",
+    "không chấp hành hiệu lệnh của đèn tín hiệu",
     "không đội mũ bảo hiểm",
     "đội mũ bảo hiểm",
     "chở quá số người",
@@ -276,6 +285,22 @@ _VEHICLE_SPECIFIC_VIOLATIONS: tuple[str, ...] = (
 )
 
 
+def mentions_vehicle_type(query: str) -> bool:
+    """True when the question names a vehicle (in any common spelling).
+
+    TASK07G4O A1: this used to be a plain substring test against
+    `_VEHICLE_TYPES`, which missed the diacritic-free forms the users
+    actually type ("oto chạy qua toc 12km/h"). It now delegates to the
+    shared vehicle vocabulary so B2 and B4 agree on what a vehicle is.
+    """
+    if any(vehicle in query.casefold() for vehicle in _VEHICLE_TYPES):
+        return True
+    try:
+        return normalise_vehicle_scope(query)["status"] != "absent"
+    except Exception:  # noqa: BLE001 - never break a request on a heuristic
+        return False
+
+
 def detect_missing_facts(
     cleaned_query: str,
     intent: Intent,
@@ -285,13 +310,13 @@ def detect_missing_facts(
     Phát hiện các dữ kiện có thể thiếu trong câu hỏi.
 
     Heuristic:
-      - penalty_lookup mà không có vehicle/document_scope → missing
+      - penalty_lookup thiếu loại xe với hành vi cần đối chiếu theo phương tiện
       - list_* intent không trigger missing (user muốn list tổng quát)
       - Các intent khác: check keyword mơ hồ
 
     Returns:
         list[str]: danh sách tên fact bị missing (vd ["vehicle_type", "document_scope"]).
-                   Empty list = câu hỏi đầy đủ dữ kiện.
+                   Danh sách rỗng nếu heuristic không phát hiện dữ kiện thiếu.
     """
     missing: list[str] = []
     q = cleaned_query.lower()
@@ -303,11 +328,10 @@ def detect_missing_facts(
     # Penalty lookup thường cần vehicle_type rõ ràng — NHƯNG chỉ khi mức phạt
     # thực sự phụ thuộc loại xe. Câu hỏi đã nêu loại xe → không thiếu.
     if intent == "penalty_lookup":
-        has_vehicle = any(v in q for v in _VEHICLE_TYPES)
         has_vehicle_specific_violation = any(
             v in q for v in _VEHICLE_SPECIFIC_VIOLATIONS
         )
-        if not has_vehicle and has_vehicle_specific_violation:
+        if not mentions_vehicle_type(q) and has_vehicle_specific_violation:
             missing.append("vehicle_type")
 
     # Các intent khác: detect chung
@@ -367,16 +391,15 @@ _FILTERS_BY_INTENT: dict[Intent, dict[str, Any]] = {
         "require_active": True,
         "document_type": "Nghị định",
     },
-    # Rule: trong bộ văn bản hiện có (Nghị định 168/2024, 236/2026) các quy tắc
-    # giao thông đều nằm trong Nghị định → filter "Nghị định".
+    # Intent quy tắc, thủ tục hoặc giải thích chưa xác định loại văn bản.
+    # Khi có trích dẫn cụ thể, B4 dùng phạm vi văn bản đã xác minh từ graph.
     "rule_lookup": {
         "require_active": True,
-        "document_type": "Nghị định",
+        "document_type": None,
     },
-    # Procedure: thủ tục đăng ký/giấy phép cũng nằm trong Nghị định.
     "procedure_lookup": {
         "require_active": True,
-        "document_type": "Nghị định",
+        "document_type": None,
     },
     # List overview → không filter active (xem cả structure)
     "list_chapters": {
@@ -398,7 +421,7 @@ _FILTERS_BY_INTENT: dict[Intent, dict[str, Any]] = {
     },
     "general_info": {
         "require_active": True,
-        "document_type": "Nghị định",
+        "document_type": None,
     },
 }
 

@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.rag.steps.expansion import (
+    CYPHER_DOCUMENT_META,
     check_document_status,
     expand_anchor,
     expand_all,
@@ -72,8 +73,9 @@ def test_missing_facts_list_intent_skipped():
 # build_retrieval_policy — coverage tests
 # ============================================================
 def test_policy_rule_lookup_luat_filter():
+    """Generic rule lookup leaves the document type open."""
     p = build_retrieval_policy("rule_lookup")
-    assert p["filters"]["document_type"] == "Luật"
+    assert p["filters"]["document_type"] is None
     assert p["filters"]["require_active"] is True
 
 
@@ -84,8 +86,9 @@ def test_policy_procedure_parent_expansion():
 
 
 def test_policy_general_info_siblings():
+    """General queries can need parent and child context as well as siblings."""
     p = build_retrieval_policy("general_info")
-    assert p["expansion"] == "siblings"
+    assert p["expansion"] == "neighbors"
     assert p["max_evidence_hint"] == 10
 
 
@@ -210,7 +213,7 @@ def test_check_document_status_inactive_no_amend():
 
 
 def test_check_document_status_inactive_with_amend_marks_active():
-    """Document inactive + có amendment → is_active=True (vẫn dùng được)."""
+    """A provision-level relation cannot reactivate the original document."""
     neo_session = MagicMock()
     neo_sess = MagicMock()
     neo_sess.__enter__ = MagicMock(return_value=neo_sess)
@@ -230,7 +233,11 @@ def test_check_document_status_inactive_with_amend_marks_active():
     neo_session.return_value = neo_sess
 
     info = check_document_status(neo_session, "D1", "2026-09-27")
-    assert info["has_active_amendment"] is True
+    assert info["status"] == "repealed" and info["verification_state"] == "inactive"
+    assert info["is_active"] is False
+    assert info["has_active_amendment"] is False
+    neo_sess.run.assert_called_once_with(CYPHER_DOCUMENT_META, document_id="D1")
+    row_amend.single.assert_not_called()
 
 
 def test_check_document_status_date_out_of_range():
@@ -258,10 +265,13 @@ def test_check_document_status_date_out_of_range():
 
 
 def test_check_document_status_empty_doc_id():
-    """document_id rỗng → fallback True."""
+    """A missing document identity leaves its status unknown."""
     neo_session = MagicMock()
     info = check_document_status(neo_session, "", "2026-09-27")
-    assert info["is_active"] is True
+    assert info["status"] == "unknown" and info["verification_state"] == "unknown"
+    assert info["status_reason"] == "MISSING_DOCUMENT_ID"
+    assert info["is_active"] is False
+    neo_session.assert_not_called()
 
 
 # ============================================================

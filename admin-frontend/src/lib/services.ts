@@ -109,15 +109,9 @@ docInstance.interceptors.request.use((config) => {
 docInstance.interceptors.response.use(
   (r) => r,
   async (error: AxiosError) => {
-    // Backend đã bypass auth (Phase 2 hardcoded admin), không redirect nữa.
-    // Chỉ log error.
     if (error.response?.status === 401 || error.response?.status === 403) {
       // eslint-disable-next-line no-console
-      console.warn(
-        "[docApi] Auth error (currently bypassed):",
-        error.response?.status,
-        error.response?.data
-      );
+      console.warn("[docApi] Auth error:", error.response.status);
     }
     throw error;
   }

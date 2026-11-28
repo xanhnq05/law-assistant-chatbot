@@ -528,6 +528,7 @@ def test_b4_expansion_neighbors_full(monkeypatch):
         vid="clause:D1-A-1-K2", score=0.9, doc_id="D1", doc_type="Nghị định",
         art_id="D1-A-1", ctype="clause",
     )
+    clause_match.metadata["clause_id"] = "D1-A-1-K2"
     # 3 clauses (K1, K2, K3) + 1 article (no clause)
     ctx_rows = []
     for k_num in ("1", "2", "3"):

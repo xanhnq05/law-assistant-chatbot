@@ -2,21 +2,25 @@
 # ============================================================
 # document-service — Admin Document Management
 # ============================================================
-FROM python:3.12-slim AS base
+FROM python:3.12-slim-bookworm AS base
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
 
 WORKDIR /home/app
 
 COPY requirements.txt ./
-RUN pip install -r requirements.txt
+RUN pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.15.0+cpu" \
+    && pip install -r requirements.txt
 
 COPY app ./app
+COPY schema/schema.json schema/relationship-schema.json ./schema/
 
 # Output dir cho JSON intermediate (sẽ mount volume nếu cần persist ra host)
 RUN mkdir -p /home/app/app/output/document /home/app/app/output/relationship && \

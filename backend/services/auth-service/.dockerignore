@@ -59,3 +59,8 @@ doc/
 
 # Backend tests
 **/tests/
+
+**/.env
+**/.env.*
+**/runtime-logs/
+**/codex_reports/

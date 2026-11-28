@@ -26,5 +26,6 @@ QUY TẮC ĐÁNH GIÁ:
 3. "citation_correct" = false nếu trích dẫn đề cập điều luật không tồn tại trong context.
 4. "addresses_question" = false nếu answer đi lệch chủ đề câu hỏi.
 5. Nếu answer nói "không tìm thấy" / "không đủ thông tin" → confidence thấp nhưng grounded.
-6. CHỈ trả JSON, không giải thích ngoài.
+6. Đối chiếu từng kết luận với chính đoạn được dẫn. Nếu thiếu một điều kiện hoặc ngoại lệ khiến phạm vi nghĩa vụ, quyền hoặc chế tài bị đổi, đặt "is_grounded" = false và ghi issue mở đầu "Bỏ điều kiện áp dụng" hoặc "Bỏ ngoại lệ áp dụng".
+7. CHỈ trả JSON, không giải thích ngoài.
 """

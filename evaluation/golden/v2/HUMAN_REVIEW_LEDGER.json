@@ -1,0 +1,218 @@
+{
+  "ledger_id": "07K5_GOLDEN_V2_HUMAN_REVIEW_LEDGER",
+  "dataset_id": "07K5_GOLDEN_18_V2_DRAFT",
+  "status": "OPEN - chờ người dùng review",
+  "authored_by": null,
+  "authored_at": null,
+  "note": "Ledger này do NGƯỜI REVIEW viết, không do agent tự điền. Mọi case hiện UNREVIEWED. G4Q chỉ chuẩn bị khung.",
+  "review_status_values": [
+    "APPROVE",
+    "REQUEST_CHANGES",
+    "NEEDS_ADJUDICATION",
+    "UNREVIEWED"
+  ],
+  "allowed_reviewers": [],
+  "total_cases": 18,
+  "reviewed_count": 0,
+  "unreviewed_count": 18,
+  "entries": [
+    {
+      "case_id": "07A-23",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07A-24",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07A-25",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L1-02",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L1-06",
+      "group": "original-13",
+      "v2_change_class": "NEEDS_ADJUDICATION",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L2-02",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L3-02",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L3-04",
+      "group": "original-13",
+      "v2_change_class": "NEEDS_ADJUDICATION",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L4-01",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L4-02",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L5-02",
+      "group": "original-13",
+      "v2_change_class": "EVIDENCE_UPDATED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L6-01",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07H-L6-02",
+      "group": "original-13",
+      "v2_change_class": "UNCHANGED",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07Q-S01",
+      "group": "supplemental",
+      "v2_change_class": "NEW_SUPPLEMENTAL",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07Q-S02",
+      "group": "supplemental",
+      "v2_change_class": "NEW_SUPPLEMENTAL",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07Q-S03",
+      "group": "supplemental",
+      "v2_change_class": "NEW_SUPPLEMENTAL",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07Q-S04",
+      "group": "supplemental",
+      "v2_change_class": "NEW_SUPPLEMENTAL",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    },
+    {
+      "case_id": "07Q-S05",
+      "group": "supplemental",
+      "v2_change_class": "NEW_SUPPLEMENTAL",
+      "review_status": "UNREVIEWED",
+      "reviewer": null,
+      "reviewed_at": null,
+      "correction_request": "",
+      "adjudication_note": "",
+      "evidence_checked": []
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "schema_version": "1",
+  "dataset_id": "07K4-golden-13-v1",
+  "label_version": "07K3-v2.1",
+  "ledger_version": "07K4-human-review-v1",
+  "intended_use": "FIXED_DIAGNOSTIC_COMPARISON",
+  "immutable": true,
+  "case_count": 13,
+  "case_ids": [
+    "07A-23",
+    "07A-24",
+    "07A-25",
+    "07H-L1-02",
+    "07H-L1-06",
+    "07H-L2-02",
+    "07H-L3-02",
+    "07H-L3-04",
+    "07H-L4-01",
+    "07H-L4-02",
+    "07H-L5-02",
+    "07H-L6-01",
+    "07H-L6-02"
+  ],
+  "cases_sha256": "3c10de0227ad9d84db24fa689ecb381548ea9c4e0dc859a9c206f1c1998de0ad",
+  "human_verified_count": 0,
+  "official_legal_accuracy_case_ids": [],
+  "official_gold_case_ids": [],
+  "files": [
+    {
+      "filename": "07K4_GOLDEN_13_FREEZE.json",
+      "size_bytes": 672889,
+      "sha256": "35fa0d473a329995f01b4d97f58ee9afe5b7c287ba50131868fa3ff3fe105bf0",
+      "migrated_from": "codex_reports/artifacts/07K4_GOLDEN_13_FREEZE.json"
+    },
+    {
+      "filename": "07K4_HUMAN_REVIEW_LEDGER.json",
+      "size_bytes": 35298,
+      "sha256": "00792b8c0219bbe3a6ef9f9eed683bfaac59b2a047ffebcbf1014e0bed5b210c",
+      "migrated_from": "codex_reports/artifacts/07K4_HUMAN_REVIEW_LEDGER.json"
+    },
+    {
+      "filename": "07K4_REVIEW_EVIDENCE.zip",
+      "size_bytes": 427767,
+      "sha256": "6a0a00c3cad7d6e581f6e944589efdcb007389e985699032bce6af2127092bad",
+      "migrated_from": "codex_reports/artifacts/07K4_REVIEW_EVIDENCE.zip"
+    },
+    {
+      "filename": "07K4_REVIEW_STATUS.md",
+      "size_bytes": 4307,
+      "sha256": "b1072be473d5838a113a4e16117ee311baafb519e43466e663e52a5755cfc1ed",
+      "migrated_from": "codex_reports/artifacts/07K4_REVIEW_STATUS.md"
+    }
+  ],
+  "missing_expected_artifacts": [
+    {
+      "filename": "Golden_Review_13_Cases.xlsx",
+      "status": "NOT_FOUND_IN_WORKSPACE_OR_ARCHIVES",
+      "preserved_review_equivalents_in_zip": [
+        "codex_reports/07K3_REVIEW_13_CASES_v2.md",
+        "codex_reports/07H1_GOLDEN_REVIEW_PACK.md"
+      ]
+    }
+  ],
+  "archival_note": "Original codex_reports/artifacts/07K4* files remain untouched as historical archive; evaluation/golden/v1/ is the sole official source for all future evaluations."
+}

@@ -14,6 +14,12 @@ import logging
 import os
 import time
 import unicodedata
+import hashlib
+import json
+import math
+from collections import Counter
+from app.services.vector_units import _iter_articles, build_units
+from app.services.document_integrity import validate_document_integrity
 from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
@@ -45,163 +51,24 @@ def _safe_id(raw_id: Optional[str]) -> str:
     return s
 
 
-def _safe(v: Optional[str]) -> str:
-    return (v or "").strip() or ""
-
-
-def _infer_doc_type(doc: Dict[str, Any]) -> str:
-    """Đoán loại văn bản."""
-    t = _safe(doc.get("type"))
-    if t:
-        return t
-    lid = (doc.get("id") or "").upper()
-    if lid.startswith("L"):
-        return "Luật"
-    if lid.startswith("PL"):
-        return "Pháp lệnh"
-    return "Văn bản"
-
-
-def _build_points_blob(clause: Dict[str, Any]) -> str:
-    """Gộp text của tất cả điểm thành 1 chuỗi."""
-    points = clause.get("points", []) or []
-    if not points:
-        return ""
-    return "\n".join(
-        f"{p.get('number', '?')}) {_safe(p.get('text'))}"
-        for p in points
-    )
-
-
-def _build_clause_blob(
-    article: Dict[str, Any],
-    clause: Dict[str, Any],
-    chapter_title: str,
-) -> str:
-    """Build text được embed cho 1 clause vector (gộp clause + points)."""
-    parts = []
-    if chapter_title:
-        parts.append(f"[Chương {chapter_title}]")
-    parts.append(f"Điều {article.get('number', '')}. {_safe(article.get('title', ''))}")
-    parts.append(f"Khoản {clause.get('number', '')}: {_safe(clause.get('text', ''))}")
-    points_blob = _build_points_blob(clause)
-    if points_blob:
-        parts.append(f"Các điểm:\n{points_blob}")
-    return "\n".join(parts).strip()
-
-
-def _iter_articles(chapters: List[Dict[str, Any]]):
-    """Yield (article, chapter) cho tất cả articles trong document.
-
-    Articles có thể nằm:
-      - trực tiếp trong chapter: chapter["articles"][]
-      - lồng trong section:      chapter["sections"][].articles[]
-
-    Cả 2 đều phải được index — nếu bỏ qua sections[] thì toàn bộ Điều nằm trong
-    Mục/Chương II+ (vd Nghị định 168/2024: Điều 6-40) sẽ không có trong Pinecone
-    → retrieval không bao giờ tìm được điều luật xử phạt.
-    """
-    for chapter in chapters:
-        for article in chapter.get("articles", []) or []:
-            yield article, chapter
-        for section in chapter.get("sections", []) or []:
-            for article in section.get("articles", []) or []:
-                yield article, chapter
-
-
-def build_units(documents: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Emit Article vector + Clause vector (gộp points) cho mỗi document."""
-    units: List[Dict[str, Any]] = []
-    for doc in documents:
-        law = doc.get("document") or {}
-        doc_id = law.get("id")
-        if not doc_id:
-            continue
-        doc_type = _infer_doc_type(law)
-        doc_number = law.get("number") or ""
-        issuing_authority = _safe(law.get("issuing_authority"))
-        date_enacted = law.get("date_enacted") or ""
-
-        chapters = doc.get("chapters", []) or []
-
-        for chapter in chapters:
-            chapter_id = chapter.get("id")
-            chapter_title = _safe(chapter.get("title"))
-
-            for article, owner_chapter in _iter_articles([chapter]):
-                article_id = article.get("id")
-                article_text = _safe(article.get("text") or article.get("content") or "")
-
-                # --- Article unit ---
-                if article.get("title") or article_text:
-                    article_text_full = f"{_safe(article.get('title'))} {article_text}".strip()
-                    units.append({
-                        "type": "article",
-                        "id": article_id,
-                        "document_id": doc_id,
-                        "chapter_id": chapter_id,
-                        "article_id": article_id,
-                        "clause_id": "",
-                        "point_id": "",
-                        "document_type": doc_type,
-                        "document_number": doc_number,
-                        "issuing_authority": issuing_authority,
-                        "date_enacted": date_enacted,
-                        "chapter_number": chapter.get("number"),
-                        "chapter_title": chapter_title,
-                        "article_number": article.get("number"),
-                        "article_title": _safe(article.get("title")),
-                        "clause_number": "",
-                        "clause_text": "",
-                        "points_text": "",
-                        "text": article_text_full,
-                    })
-
-                # --- Clause units (gộp points) ---
-                for clause in article.get("clauses", []) or []:
-                    clause_id = clause.get("id")
-                    clause_text = _safe(clause.get("text", ""))
-                    if not clause_text:
-                        continue
-
-                    points_blob = _build_points_blob(clause)
-                    embed_text = _build_clause_blob(article, clause, chapter_title)
-
-                    units.append({
-                        "type": "clause",
-                        "id": clause_id,
-                        "document_id": doc_id,
-                        "chapter_id": chapter_id,
-                        "article_id": article_id,
-                        "clause_id": clause_id,
-                        "point_id": "",
-                        "document_type": doc_type,
-                        "document_number": doc_number,
-                        "issuing_authority": issuing_authority,
-                        "date_enacted": date_enacted,
-                        "chapter_number": chapter.get("number"),
-                        "chapter_title": chapter_title,
-                        "article_number": article.get("number"),
-                        "article_title": _safe(article.get("title")),
-                        "clause_number": clause.get("number"),
-                        "clause_text": clause_text,
-                        "points_text": points_blob,
-                        "text": embed_text,
-                    })
-
-    return units
-
-
 class HFEmbedder:
     """Sentence-transformer wrapper."""
-    def __init__(self, model: str = EMBEDDING_MODEL, batch_size: int = EMBEDDING_BATCH):
+    def __init__(self, model: str = EMBEDDING_MODEL, batch_size: int = EMBEDDING_BATCH, *, local_snapshot=None):
         if SentenceTransformer is None:
             raise ImportError("sentence-transformers not installed. Run: pip install sentence-transformers")
         log.info("Loading model: %s ...", model)
-        self.model = SentenceTransformer(model)
+        if local_snapshot is None:
+            self.model = SentenceTransformer(model)
+        else:
+            self.model = SentenceTransformer(str(local_snapshot), local_files_only=True, trust_remote_code=False,
+                                             model_kwargs={"use_safetensors": True})
         self.batch_size = batch_size
 
     def embed(self, texts: List[str]) -> List[List[float]]:
+        token_ids = self.model.tokenizer(texts, truncation=False, padding=False)["input_ids"]
+        limit = self.model.max_seq_length
+        self.last_text_diagnostics = [{"tokens": len(ids), "model_max_tokens": limit,
+                                      "truncated": len(ids) > limit} for ids in token_ids]
         embeddings = self.model.encode(
             texts,
             batch_size=self.batch_size,
@@ -269,18 +136,122 @@ class PineconeImportService:
 
         Returns số vectors đã upsert.
         """
+        report = self.import_document_detailed(document, namespace=namespace, batch_size=batch_size)
+        if not report["indexing_complete"] and report["expected_units"]:
+            raise ValueError("PINECONE_IMPORT_INCOMPLETE: " + str(report["errors"]))
+        return report["successful_vectors"]
+
+    def import_document_detailed(self, document, namespace="", batch_size=100):
+        """Acknowledged writes only; not a query-visibility or stale-vector guarantee."""
         units = build_units([document])
-        if not units:
-            log.info("No units generated for document %s", document.get("document", {}).get("id"))
-            return 0
+        expected = sum(1 + len(a.get("clauses") or []) for a, _ in _iter_articles(document.get("chapters") or []))
+        report = dict(expected_units=expected, generated_units=len(units), attempted_vectors=0,
+            successful_vectors=0, failed_vectors=0, skipped_units=expected-len(units), duplicate_ids=[],
+            metadata_truncated=0, indexing_complete=False, errors=[], namespace=namespace,
+            index_name=self._index_name, model=EMBEDDING_MODEL, dimension=EMBEDDING_DIM,
+            retry_attempts=0, stale_vectors_checked=False, vectors=[], batches=[])
+        report["embedding_text_diagnostics"] = []
+        report["reader_namespace_compatible"] = namespace in ("", "__default__")
+        self.last_import_report = report
+        try:
+            if not isinstance(batch_size, int) or not 1 <= batch_size <= 1000:
+                raise ValueError("INVALID_BATCH_SIZE")
+            if not isinstance(namespace, str) or not namespace.isascii() or "\x00" in namespace or len(namespace)>512:
+                raise ValueError("INVALID_NAMESPACE")
+            ids = [f"{u['type']}:{_safe_id(u['document_id'])}:{_safe_id(u['id'])}" for u in units]
+            report["duplicate_ids"] = [key for key, n in Counter(ids).items() if n>1]
+            if report["duplicate_ids"]: raise ValueError("DUPLICATE_VECTOR_IDS")
+            validate_document_integrity(document)
+            for u, vector_id in zip(units, ids):
+                # Do not silently change the deployed ID format. Lossy IDs require migration approval.
+                if any(not isinstance(u[k],str) or not u[k] or _safe_id(u[k]) != u[k]
+                       or ":" in u[k] or "\x00" in u[k] for k in ("document_id","id")):
+                    raise ValueError("ID_MIGRATION_REQUIRED: " + str(u["id"]))
+                if len(vector_id)>512: raise ValueError("ID_MIGRATION_REQUIRED: ID_TOO_LONG")
+            if not units: return report
+            desc = self._pc.describe_index(self._index_name)
+            dim = desc.get("dimension") if isinstance(desc, dict) else getattr(desc,"dimension",None)
+            if dim != EMBEDDING_DIM: raise ValueError("INDEX_DIMENSION_MISMATCH")
+            status = desc.get("status", {}) if isinstance(desc, dict) else getattr(desc,"status",{})
+            if status.get("ready") is not True: raise ValueError("INDEX_NOT_READY")
+            if self._embedder is None: self._embedder = HFEmbedder()
+            source_hash = hashlib.sha256(json.dumps(document,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+            for start in range(0,len(units),batch_size):
+                batch = units[start:start+batch_size]
+                try:
+                    values = self._embedder.embed([u["text"] for u in batch])
+                    diagnostics = getattr(self._embedder, "last_text_diagnostics", None)
+                    if isinstance(diagnostics, list):
+                        report["embedding_text_diagnostics"].extend(diagnostics)
+                    if len(values)!=len(batch): raise ValueError("EMBEDDING_CARDINALITY_MISMATCH")
+                    if any(len(v)!=EMBEDDING_DIM or not all(math.isfinite(x) for x in v) for v in values):
+                        raise ValueError("EMBEDDING_DIMENSION_OR_VALUES_INVALID")
+                    records=[]
+                    for u, vector_id, vector in zip(batch,ids[start:start+batch_size],values):
+                        metadata = self._metadata(u, source_hash, document["document"])
+                        report["metadata_truncated"] += int(metadata["metadata_truncated"])
+                        report["vectors"].append({"vector_id":vector_id,"raw_node_id":u["id"],
+                            "embedding_chars":len(u["text"]),"metadata":metadata})
+                        records.append((vector_id,vector,metadata))
+                    # Bound request payload as well as per-record metadata (2 MB API limit).
+                    groups=[]; group=[]; size=0
+                    for record in records:
+                        n=len(json.dumps(record,ensure_ascii=False,allow_nan=False).encode())
+                        if n>1900000: raise ValueError("VECTOR_REQUEST_TOO_LARGE")
+                        if group and size+n>1900000: groups.append(group);group=[];size=0
+                        group.append(record);size+=n
+                    if group: groups.append(group)
+                    for group in groups:
+                        report["attempted_vectors"] += len(group)
+                        try:
+                            response=None
+                            for attempt in range(3):
+                                try:
+                                    response=self.index.upsert(vectors=group,namespace=namespace)
+                                    break
+                                except Exception as exc:
+                                    retryable=isinstance(exc,(TimeoutError,ConnectionError)) or getattr(exc,"status",None) in (429,500,502,503,504)
+                                    if not retryable or attempt==2: raise
+                                    report["retry_attempts"]+=1
+                                    time.sleep(0.25*(2**attempt))
+                            count=response.get("upserted_count") if isinstance(response,dict) else getattr(response,"upserted_count",None)
+                            if not isinstance(count,int) or isinstance(count,bool) or not 0<=count<=len(group):
+                                raise ValueError("UPSERT_ACK_INVALID")
+                            report["successful_vectors"]+=count
+                            report["batches"].append({"attempted":len(group),"acknowledged":count})
+                            if count!=len(group): report["errors"].append("PARTIAL_UPSERT_ACK")
+                        except Exception as exc:
+                            report["errors"].append(str(exc))
+                            report["batches"].append({"attempted":len(group),"acknowledged":0,"outcome":"unknown_or_failed"})
+                except Exception as exc:
+                    report["errors"].append(str(exc))
+        except Exception as exc:
+            report["errors"].append(str(exc))
+        finally:
+            report["failed_vectors"] = len(units)-report["successful_vectors"]
+            report["indexing_complete"] = bool(expected and expected==len(units)==report["successful_vectors"] and not report["errors"])
+        return report
 
-        # Filter vectors chỉ cho document này (just in case)
-        doc_id = document.get("document", {}).get("id")
-        units = [u for u in units if u.get("document_id") == doc_id]
-        if not units:
-            return 0
-
-        return self._upsert_units(units, namespace=namespace, batch_size=batch_size)
+    @staticmethod
+    def _metadata(unit, source_hash, law):
+        keys = ("type", "document_id", "chapter_id", "article_id", "clause_id", "point_id",
+                "document_type", "document_number", "issuing_authority", "date_enacted",
+                "chapter_number", "chapter_title", "article_number", "article_title", "clause_number")
+        meta = {k: str(unit.get(k) or "") for k in keys}
+        originals = {k: unit.get(k) or "" for k in ("clause_text","points_text","text")}
+        meta.update({k:v[:8000] for k,v in originals.items()})
+        meta.update(raw_node_id=unit["id"], source_artifact=unit["document_id"]+"/structured/law.json",
+            source_json_sha256=source_hash, embedding_text_sha256=hashlib.sha256(unit["text"].encode()).hexdigest(),
+            metadata_truncated=any(len(v)>8000 for v in originals.values()),
+            source_text_lookup="Neo4j node by raw_node_id; current law.json with source_json_sha256",
+            date_effective=law.get("date_effective") or "", status=law.get("status") or "")
+        # 8000 characters per field is not an aggregate UTF-8 byte bound.
+        while len(json.dumps(meta,ensure_ascii=False).encode())>40000:
+            key=max(originals,key=lambda k:len(meta[k].encode()))
+            if not meta[key]: raise ValueError("IDENTITY_METADATA_TOO_LARGE")
+            meta[key]=meta[key][:len(meta[key])//2]
+            meta["metadata_truncated"]=True
+        return meta
 
     def import_relationships_units(
         self,
@@ -298,57 +269,7 @@ class PineconeImportService:
         batch_size: int = 100,
     ) -> int:
         """Embed + upsert units vào Pinecone (theo batch)."""
-        if not units:
-            return 0
-
-        if self._embedder is None:
-            self._embedder = HFEmbedder()
-
-        # Lazy init index
-        self.ensure_index()
-
-        n_total = 0
-        for i in range(0, len(units), batch_size):
-            batch_units = units[i: i + batch_size]
-            texts = [u["text"] for u in batch_units]
-            vectors = self._embedder.embed(texts)
-            ids = [f"{u['type']}:{_safe_id(u['document_id'])}:{_safe_id(u['id'])}" for u in batch_units]
-            meta = [
-                {
-                    "type":              u["type"],
-                    "document_id":       u["document_id"],
-                    "chapter_id":        u.get("chapter_id") or "",
-                    "article_id":        u.get("article_id") or "",
-                    "clause_id":         u.get("clause_id") or "",
-                    "point_id":          "",
-                    "document_type":     u.get("document_type", ""),
-                    "document_number":   u.get("document_number", ""),
-                    "issuing_authority": u.get("issuing_authority", ""),
-                    "date_enacted":      u.get("date_enacted", ""),
-                    "chapter_number":    str(u.get("chapter_number", "")),
-                    "chapter_title":     u.get("chapter_title", ""),
-                    "article_number":    str(u.get("article_number", "")),
-                    "article_title":     u.get("article_title", ""),
-                    "clause_number":     str(u.get("clause_number", "")),
-                    "clause_text":       u.get("clause_text", "")[:8000],  # trim nếu quá dài
-                    "points_text":       u.get("points_text", "")[:8000],
-                }
-                for u in batch_units
-            ]
-
-            try:
-                self.index.upsert(
-                    vectors=list(zip(ids, vectors, meta)),
-                    namespace=namespace,
-                )
-                n_total += len(batch_units)
-                log.info("Pinecone upsert batch %d-%d OK (%d total)",
-                         i, i + len(batch_units), n_total)
-            except Exception as exc:
-                log.exception("Pinecone upsert batch %d-%d failed: %s",
-                              i, i + len(batch_units), exc)
-                raise
-        return n_total
+        raise ValueError("Use import_document for integrity validation and detailed accounting")
 
     def delete_document(self, law_id: str, namespace: str = "") -> int:
         """Xoá tất cả vectors thuộc 1 document_id.

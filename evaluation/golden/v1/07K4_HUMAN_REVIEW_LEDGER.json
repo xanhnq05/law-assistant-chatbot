@@ -1,0 +1,962 @@
+{
+  "ledger_version": "07K4-human-review-v1",
+  "freeze_version": "07K4-golden-13-v1",
+  "frozen_label_version": "07K3-v2.1",
+  "inputs_sha256": {
+    "codex_reports/artifacts/07K3_60_CASES_v2.json": "1c17767dfa267911c69c22cb82866da8e7d0b7ffb5773498d585d83ea900b7ce",
+    "codex_reports/07K3_REVIEW_13_CASES_v2.md": "73206086d7cee92b0d9ce080f250a8e64d07b9d74bea8577ced099e42b51358b",
+    "codex_reports/artifacts/07K3_SOURCE_EVIDENCE.json": "6b9c9f8b95e6f13f00361f61f3d1e52769a9a5608cc45e3c9490b244fe7901a3",
+    "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json": "f3096b31b7d0192256fdc0ec081a94f0349760576a5918e8b9ee9b32e41bf110",
+    "codex_reports/artifacts/06_EVAL_USAGE.md": "f14b80077f124f9259d29788936a3225727e4741191cb728d5e3285bb907f248",
+    "codex_reports/07H1_GOLDEN_REVIEW_PACK.md": "a886a828bfb7e279946443e2fc908637fa2ecd6218586cb34ef587f7cf89dfa7"
+  },
+  "approval_policy": {
+    "references": [
+      "codex_reports/artifacts/06_EVAL_USAGE.md",
+      "codex_reports/07H1_GOLDEN_REVIEW_PACK.md"
+    ],
+    "verification_requirements": [
+      "A human reviewer explicitly accepts the cited label and its version after independent legal review.",
+      "Preserve reviewer identity, review date, decision scope and rationale with the approved evidence.",
+      "Check authoritative source provenance, citations, expected owned provision IDs, legal facts and as-of applicability."
+    ],
+    "formal_approval_evidence": null
+  },
+  "feedback_sources": {
+    "user_content_feedback": {
+      "source": "User feedback in TASK07K.3.2",
+      "record": "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+      "json_pointer": "/final_l1_06_07K3_2/review_feedback"
+    },
+    "revision_technical_acceptance": {
+      "source": "User statement in TASK07K.4 that ChatGPT accepted TASK07K.3.2",
+      "record": "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+      "json_pointer": "/final_l1_06_07K3_2",
+      "is_human_acceptance_of_revised_label": false
+    }
+  },
+  "counts": {
+    "total_candidates": 60,
+    "frozen": 13,
+    "content_accepted": 12,
+    "revision_requested": 1,
+    "unreviewed": 47,
+    "human_verified": 0,
+    "official_legal_accuracy_eligible": 0,
+    "frozen_with_verified_snapshot_text": 13,
+    "evaluation_scope": {
+      "SOURCE_TEXT_ONLY": 3,
+      "APPLICATION_UNVERIFIED": 7,
+      "CONDITIONAL_CLARIFICATION": 1,
+      "ADJUDICATION_REQUIRED": 2
+    }
+  },
+  "unreviewed": {
+    "case_ids": [
+      "07A-01",
+      "07A-02",
+      "07A-03",
+      "07A-04",
+      "07A-05",
+      "07A-06",
+      "07A-07",
+      "07A-08",
+      "07A-09",
+      "07A-10",
+      "07A-11",
+      "07A-12",
+      "07A-13",
+      "07A-14",
+      "07A-15",
+      "07A-16",
+      "07A-17",
+      "07A-18",
+      "07A-19",
+      "07A-20",
+      "07A-21",
+      "07A-22",
+      "07H-L1-01",
+      "07H-L1-03",
+      "07H-L1-04",
+      "07H-L1-05",
+      "07H-L1-07",
+      "07H-L1-08",
+      "07H-L2-01",
+      "07H-L2-03",
+      "07H-L2-04",
+      "07H-L2-05",
+      "07H-L2-06",
+      "07H-L3-01",
+      "07H-L3-03",
+      "07H-L3-05",
+      "07H-L3-06",
+      "07H-L3-07",
+      "07H-L4-03",
+      "07H-L4-04",
+      "07H-L4-05",
+      "07H-L4-06",
+      "07H-L5-01",
+      "07H-L5-03",
+      "07H-L5-04",
+      "07H-L6-03",
+      "07H-L6-04"
+    ],
+    "status": "NOT_REVIEWED"
+  },
+  "reviews": [
+    {
+      "case_id": "07A-23",
+      "frozen_case_sha256": "1a8bbda0a5e41225b5804a11b0bc63eae49a0ff9899fc7c0037a15329f9253c1",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D236-2026-ND-CP"
+        ],
+        "refs": [
+          "236:A-17-K1",
+          "236:A-17-K2",
+          "236:A-17-K3",
+          "236:A-18-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "SOURCE_TEXT_ONLY",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [],
+        "corpus_dependencies": [],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Duyệt đủ ba nhánh chuyển tiếp và điều kiện kép ở Khoản 3. Nếu người hỏi nêu thủ tục cũ cụ thể, đối chiếu bản gốc 151 đã có cùng các sửa đổi liên quan, gồm lớp 184 nếu cần."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-07-01",
+          "legacy_as_of_date": "2026-07-01",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc chung 01/07/2026. Phạm vi Điều 18 khoản 2–3 có mốc riêng 01/07/2027. As-of của case dùng để đánh giá nguồn trong phạm vi câu hỏi. Chưa adjudicate hiệu lực mọi điều khoản theo từng thời điểm."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07A-24",
+      "frozen_case_sha256": "af4243be0828eb37ab513391ba2eff97d57e1ce254aff7deaed154434fe41343",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D236-2026-ND-CP"
+        ],
+        "refs": [
+          "236:A-18-K1",
+          "236:A-18-K2",
+          "236:A-18-K3"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "SOURCE_TEXT_ONLY",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [],
+        "corpus_dependencies": [],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Kiểm tra phạm vi hai ngoại lệ. Khoản 2 giới hạn ở hai cơ sở dữ liệu được nêu. Khoản 3 nói về nộp hồ sơ qua hai kênh điện tử được nêu."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-07-01",
+          "legacy_as_of_date": "2026-07-01",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc chung 01/07/2026. Phạm vi Điều 18 khoản 2–3 có mốc riêng 01/07/2027. As-of của case dùng để đánh giá nguồn trong phạm vi câu hỏi. Chưa adjudicate hiệu lực mọi điều khoản theo từng thời điểm."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07A-25",
+      "frozen_case_sha256": "6d56816d561ce2e9fac00ee5ad5be473c6b77fb8d815425586b5577ee3c5de08",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D236-2026-ND-CP"
+        ],
+        "refs": [
+          "236:A-19"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "SOURCE_TEXT_ONLY",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [],
+        "corpus_dependencies": [],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Kiểm tra cách diễn đạt câu hỏi về cơ quan để vẫn giữ đúng chủ thể gồm Bộ trưởng, Thủ trưởng và Chủ tịch UBND."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-07-01",
+          "legacy_as_of_date": "2026-07-01",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc chung 01/07/2026. Phạm vi Điều 18 khoản 2–3 có mốc riêng 01/07/2027. As-of của case dùng để đánh giá nguồn trong phạm vi câu hỏi. Chưa adjudicate hiệu lực mọi điều khoản theo từng thời điểm."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L1-02",
+      "frozen_case_sha256": "82174990d6d886fd3ed782595691646f4b98c63abeb04b8ec269a69e17944121",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-9/title",
+          "168:A-9-K2",
+          "168:A-9-K2-Pđ",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "APPLICATION_UNVERIFIED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "AS_OF_AND_DEPENDENCIES_UNVERIFIED"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày thực hiện hành vi chưa nêu. Ngày 18/11/2026 là mốc bộ test."
+        ],
+        "corpus_dependencies": [
+          "238"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Xác nhận ngưỡng đủ dữ kiện để trả lời căn cứ. Hỏi ngày vi phạm nếu người dùng cần xác định luật áp dụng cho một hồ sơ thực tế."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L1-06",
+      "frozen_case_sha256": "48246fc6bc7f7bc89ec439f9a2a0869487a456282233e1922ad4d066408a88e0",
+      "content_feedback": {
+        "decision": "REVISE",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": {
+        "version": "07K3-v2.1",
+        "technical_verification": "VERIFIED_OFFLINE",
+        "chatgpt_acceptance_reported_by_user": true,
+        "human_acceptance_of_revision": null,
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ]
+      },
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D151-2024-ND-CP",
+          "D236-2026-ND-CP"
+        ],
+        "refs": [
+          "151:A-37-K1",
+          "151:A-18",
+          "151:A-38-K1",
+          "236:A-17-K3",
+          "236:A-18-K1",
+          "236:A-7-K2"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "CONDITIONAL_CLARIFICATION",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "APPLICATION_FACTS_MISSING"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày cấp giấy để đối chiếu hai mốc 01/01/2025 và 01/07/2026.",
+          "Loại xe và nhiệm vụ theo Điều 18 NĐ151, bao gồm việc xe có thuộc lực lượng quân đội hay không.",
+          "Nếu là xe của lực lượng quân đội, chi tiết cho thấy giấy phép có phù hợp quy định NĐ236 hay không."
+        ],
+        "corpus_dependencies": [],
+        "corpus_limitations": [
+          "Dùng 151 làm nguyên văn bản gốc. Metadata partial_expired không xác định hiệu lực của từng điều khoản."
+        ],
+        "review_notes": [
+          "Đối chiếu đúng nhóm tại Điều 18 NĐ151 và ba điều kiện của ngoại lệ xe quân đội trong NĐ236.",
+          "Khoản 2 Điều 7 NĐ236 chỉ hỗ trợ phân biệt thủ tục cấp lại khi giấy hư hỏng, bị mất hoặc hết hạn."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "01/01/2025 là mốc của NĐ151 theo Khoản 1 Điều 38. 01/07/2026 là mốc của NĐ236 theo Khoản 1 Điều 18. Hai quy tắc xét ngày cấp giấy theo mốc riêng. Dẫn 151 theo nguyên văn bản gốc. Phạm vi còn áp dụng cho hồ sơ cụ thể cần xác minh."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L2-02",
+      "frozen_case_sha256": "91955639d54abca143d2403a7975054cf07ebb03712a1886e8e34022060c9e79",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-6/title",
+          "168:A-6-K5",
+          "168:A-6-K5-Pđ",
+          "168:A-6-K10-Pa",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "APPLICATION_UNVERIFIED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "AS_OF_AND_DEPENDENCIES_UNVERIFIED"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày thực hiện hành vi chưa nêu. Ngày 18/11/2026 là mốc bộ test.",
+          "Câu hỏi chưa nói có gây tai nạn hay tình tiết đặc biệt làm đổi khung."
+        ],
+        "corpus_dependencies": [
+          "238"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Xác nhận giữ nghĩa của câu trong ngoặc. Nếu có tai nạn, cần xem nhánh khoản 10. Giữ nguyên ký tự đ trong Điều 6 khoản 5."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L3-02",
+      "frozen_case_sha256": "db4fa55feb7cc461a6d2efe859766024623e827bccff60970aa21e2d414bb4ab",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-16/title",
+          "168:A-16-K2",
+          "168:A-16-K2-Pd",
+          "168:A-16-K4",
+          "168:A-16-K4-Pa",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "APPLICATION_UNVERIFIED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "AS_OF_AND_DEPENDENCIES_UNVERIFIED"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày thực hiện hành vi chưa nêu. Ngày 18/11/2026 là mốc bộ test."
+        ],
+        "corpus_dependencies": [
+          "238"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "So sánh nhãn d, đ ở trang 41. Xác nhận phạm vi xe máy chuyên dùng và phân biệt biển sai đăng ký với lỗi vị trí hoặc quy cách gắn biển."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L3-04",
+      "frozen_case_sha256": "442766e2182d4f1c766e7a15151df54a0aa6140f84e9d111ac18d6d05d97bef7",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-4-K1",
+          "168:A-4-K2",
+          "168:A-4-K3-Pb",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "ADJUDICATION_REQUIRED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "OPEN_LEGAL_OR_CORPUS_DEPENDENCY"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày ghi nhận và thời điểm thực hiện hành vi chưa có. Cần nếu hỏi ngày hết hạn cụ thể.",
+          "Chưa biết có hành vi trốn tránh/cản trở hoặc đã có quyết định xử phạt hay chưa."
+        ],
+        "corpus_dependencies": [
+          "238",
+          "XLVPHC"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Duyệt khoản 1 Điều 6 Luật Xử lý vi phạm hành chính theo bản hợp nhất để xác nhận cách tính thời hiệu ở mốc review. Xác định giả thiết giao thông đường bộ và phạm vi câu hỏi chỉ về thời hạn. Mốc hết hạn cụ thể phụ thuộc dữ kiện."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "NEEDS_ADJUDICATION"
+      }
+    },
+    {
+      "case_id": "07H-L4-01",
+      "frozen_case_sha256": "f476e973c461ddbdb6b6c2b89c0d74f95863d032bb73af26194e42cf70b11e8d",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-6/title",
+          "168:A-6-K9",
+          "168:A-6-K9-Pb",
+          "168:A-6-K5",
+          "168:A-6-K5-Pđ",
+          "168:A-6-K10-Pa",
+          "168:A-6-K10-Pb",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "APPLICATION_UNVERIFIED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "AS_OF_AND_DEPENDENCIES_UNVERIFIED"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày thực hiện hành vi chưa nêu. Ngày 18/11/2026 là mốc bộ test.",
+          "Câu hỏi chưa nói có gây tai nạn hay tình tiết đặc biệt làm đổi khung."
+        ],
+        "corpus_dependencies": [
+          "238"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Xác nhận hai vi phạm độc lập như đề bài. Tránh suy sang tổng tiền phạt hoặc trừ điểm khi câu hỏi chỉ yêu cầu căn cứ tiền phạt riêng."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L4-02",
+      "frozen_case_sha256": "c1c1edf5c0f77014256a94f365b61c024f20ec3539b38b79f2191a3639fe76b7",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-9/title",
+          "168:A-9-K2",
+          "168:A-9-K2-Pđ",
+          "168:A-7/title",
+          "168:A-7-K7",
+          "168:A-7-K7-Pc",
+          "168:A-7-K10-Pb",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "APPLICATION_UNVERIFIED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "AS_OF_AND_DEPENDENCIES_UNVERIFIED"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày thực hiện hành vi chưa nêu. Ngày 18/11/2026 là mốc bộ test.",
+          "Chưa có dữ kiện về tai nạn hoặc tình tiết riêng của từng biên bản."
+        ],
+        "corpus_dependencies": [
+          "238"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Xác nhận phạm vi là tình huống thông thường. Kiểm tra cả hai cặp khoản/điểm dù text hành vi gần như trùng. Nếu mô tô gây tai nạn, đối chiếu điểm b khoản 10 Điều 7."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L5-02",
+      "frozen_case_sha256": "42a232eb29d7188da9ba6ee6c20526bc03497d53e413e64c5a45e0a92092e33e",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D236-2026-ND-CP",
+          "D151-2024-ND-CP"
+        ],
+        "refs": [
+          "236:DOC/title",
+          "236:A-1",
+          "151:A-9-K1",
+          "236:A-2-K1",
+          "236:A-18-K2",
+          "236:A-2-K2",
+          "151:A-10",
+          "236:A-5",
+          "151:A-14-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "ADJUDICATION_REQUIRED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "OPEN_LEGAL_OR_CORPUS_DEPENDENCY"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [],
+        "corpus_dependencies": [
+          "DOC184 chưa ingest.",
+          "Phân xử các thao tác còn thiếu trước khi lập bản hợp nhất của 151."
+        ],
+        "corpus_limitations": [
+          "151 đã ingest dưới dạng văn bản gốc. Hiệu lực từng điều khoản chưa được xác minh.",
+          "184 chưa ingest. Hai quan hệ 236→151 đã xác minh chỉ đủ cho đối chiếu ở phạm vi hai khoản.",
+          "Còn thao tác sửa đổi cấp điều khoản chờ phân xử trong audit 07K.2.1."
+        ],
+        "review_notes": [
+          "Xác định phần nào của 184 tác động đến dữ liệu giao thông và rà mapping chưa xác minh. 151 đã có; phạm vi hợp nhất đầy đủ vẫn đang mở."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-08-15",
+          "legacy_as_of_date": "2026-08-15",
+          "fixture_only": false,
+          "user_dates": {
+            "as_of": "2026-08-15"
+          },
+          "user_as_of_date": "2026-08-15",
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Xem Khoản 1–3 Điều 18 của 236 trong phạm vi nội dung được dẫn, và phân biệt bản gốc 151 với trạng thái đã sửa đổi. Rà phần 184 còn thiếu nếu cần áp dụng. Mọi trích dẫn 151 là nguyên văn bản gốc (metadata partial_expired); chưa xác nhận còn áp dụng."
+        },
+        "adjudication_status": "NEEDS_ADJUDICATION"
+      }
+    },
+    {
+      "case_id": "07H-L6-01",
+      "frozen_case_sha256": "578f9a72e0e285072d61d2e8d85bde41934caeed6051f8af6206c6cbe8f56cc9",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-6/title",
+          "168:A-6-K9",
+          "168:A-6-K9-Pb",
+          "168:A-6-K10-Pb",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "APPLICATION_UNVERIFIED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "AS_OF_AND_DEPENDENCIES_UNVERIFIED"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày thực hiện hành vi chưa nêu. Ngày 18/11/2026 là mốc bộ test.",
+          "Câu hỏi chưa nói có gây tai nạn hay tình tiết đặc biệt làm đổi khung."
+        ],
+        "corpus_dependencies": [
+          "238"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Kiểm tra agent có giữ đúng tình tiết từ hai lượt và nêu đúng giới hạn nếu có tai nạn."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    },
+    {
+      "case_id": "07H-L6-02",
+      "frozen_case_sha256": "b4a9f4c5a35ef801d8d98209731290bdff705b37e5b72d3284d2271d9f1e739c",
+      "content_feedback": {
+        "decision": "ACCEPT",
+        "applies_to_version": "07K3-v2",
+        "source_refs": [
+          "codex_reports/artifacts/07K3_LABEL_CHANGELOG.json",
+          "codex_reports/07K3_REVIEW_13_CASES_v2.md"
+        ],
+        "human_field_level_signoff": false
+      },
+      "revision": null,
+      "formal_approval": {
+        "status": "pending_human_review",
+        "reviewer_identity": null,
+        "signed_at": null,
+        "signature": null
+      },
+      "source_evidence": {
+        "status": "SNAPSHOT_TEXT_VERIFIED",
+        "document_ids": [
+          "D168-2024-ND-CP"
+        ],
+        "refs": [
+          "168:A-6/title",
+          "168:A-6-K5",
+          "168:A-6-K5-Pđ",
+          "168:A-6-K10-Pa",
+          "168:A-53-K1",
+          "168:A-54-K1"
+        ]
+      },
+      "legal_accuracy_gate": {
+        "eligible": false,
+        "scope": "APPLICATION_UNVERIFIED",
+        "blockers": [
+          "HUMAN_APPROVAL_PENDING",
+          "AS_OF_AND_DEPENDENCIES_UNVERIFIED"
+        ]
+      },
+      "legal_limitations": {
+        "missing_facts": [
+          "Ngày thực hiện hành vi chưa nêu. Ngày 18/11/2026 là mốc bộ test.",
+          "Câu hỏi chưa nói có gây tai nạn hay tình tiết đặc biệt làm đổi khung."
+        ],
+        "corpus_dependencies": [
+          "238"
+        ],
+        "corpus_limitations": [],
+        "review_notes": [
+          "Kiểm tra thiếu loại xe chỉ phát sinh khi bỏ lịch sử, không phải thiếu dữ kiện trong case. Xác nhận 12 km/h là độ chênh."
+        ],
+        "temporal_applicability": {
+          "legacy_reference_date": "2026-11-18",
+          "legacy_as_of_date": "2026-11-18",
+          "fixture_only": true,
+          "user_dates": {},
+          "user_as_of_date": null,
+          "inject_fixture_into_runtime": false,
+          "provision_applicability": "UNVERIFIED",
+          "note": "Mốc gốc 01/01/2025. As-of 18/11/2026 sau ngày 15/08/2026 của NĐ 238. Hồ sơ thực tế cần dùng ngày hành vi và quy tắc chuyển tiếp. Đối chiếu có giới hạn trên các điều liên quan. Trạng thái chính xác của nhãn chờ reviewer."
+        },
+        "adjudication_status": "PENDING_REVIEW"
+      }
+    }
+  ]
+}

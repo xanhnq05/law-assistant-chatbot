@@ -27,11 +27,20 @@ services:
     # Expose ra host để debug (VD: xem log trực tiếp).
     # Nginx gateway vẫn gọi nội bộ qua tên service.
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     env_file:
       - ./backend/.env
     environment:
       AUTH_SERVICE_PORT: "8001"
+      # TASK07G4P1 - demo admin login (localhost demo only).
+      # The credential is a FIXED public pair (admin/admin), so it is refused
+      # unless the deployment is on the local/demo allowlist AND the request
+      # Host is a local host.
+      #
+      # These values come from `env_file` (backend/.env) ONLY. An
+      # `environment:` entry would override `env_file`, and compose
+      # interpolation `${...}` reads the project-root `.env`, not
+      # `backend/.env`. Set them in backend/.env instead.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/', timeout=3).status==200 else 1)"]
       interval: 30s
@@ -49,11 +58,13 @@ services:
     container_name: tlpl-chat
     restart: unless-stopped
     ports:
-      - "8002:8002"
+      - "127.0.0.1:8002:8002"
     env_file:
       - ./backend/.env
     environment:
       CHAT_SERVICE_PORT: "8002"
+      RAG_SERVICE_URL: "http://rag-service:8003"
+      RAG_TIMEOUT_SECONDS: "90"
     depends_on:
       - auth-service
       - rag-service
@@ -74,9 +85,14 @@ services:
     container_name: tlpl-rag
     restart: unless-stopped
     ports:
-      - "8003:8003"
+      - "127.0.0.1:8003:8003"
     env_file:
       - ./backend/.env
+    environment:
+      RAG_READINESS_ALLOW_UNKNOWN_DOCUMENTS: "false"
+      # TASK08A: tạm tắt B7 (Verification) cho localhost demo & E2E.
+      # Đổi thành "true" (hoặc bỏ dòng này) khi bật lại B7 ở TASK08D.
+      VERIFICATION_ENABLED: "false"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/', timeout=3).status==200 else 1)"]
       interval: 30s
@@ -95,11 +111,20 @@ services:
     container_name: tlpl-documents
     restart: unless-stopped
     ports:
-      - "8004:8004"
+      - "127.0.0.1:8004:8004"
     env_file:
       - ./backend/.env
     environment:
       DOCUMENT_SERVICE_PORT: "8004"
+      # TASK07G4P1: demo import profile (localhost demo only).
+      # The G3Q revision-staging pipeline needs a dedicated staging Neo4j
+      # database + Pinecone index (paid tiers). The demo profile writes
+      # straight into the serving destinations with the existing application
+      # credentials and verifies by APPLICATION-LEVEL read-back. It never
+      # produces a production seal.
+      #
+      # DEMO_IMPORT_ENABLED / DEMO_IMPORT_MAX_DOCUMENTS come from
+      # `env_file` (backend/.env) ONLY - see the note on auth-service.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8004/', timeout=3).status==200 else 1)"]
       interval: 30s
@@ -145,7 +170,7 @@ services:
     container_name: tlpl-admin-frontend
     restart: unless-stopped
     ports:
-      - "5174:80"
+      - "127.0.0.1:5174:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 30s
@@ -161,7 +186,7 @@ services:
     container_name: tlpl-nginx
     restart: unless-stopped
     ports:
-      - "8080:80"   # <-- cổng duy nhất người dùng truy cập
+      - "127.0.0.1:8080:80"   # <-- cổng duy nhất người dùng truy cập
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -169,6 +194,7 @@ services:
       - chat-service
       - rag-service
       - frontend
+      - document-service
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
       interval: 30s

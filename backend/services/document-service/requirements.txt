@@ -1,6 +1,7 @@
 # document-service dependencies
 python-dotenv>=1.0
 fastapi>=0.110
+python-multipart>=0.0.20
 uvicorn[standard]>=0.27
 pydantic>=2.6
 pymongo>=4.6
@@ -9,8 +10,13 @@ supabase>=2.0
 
 # Phase 2+ parsers (cài sẵn để service build thành công)
 PyMuPDF>=1.24
-python-docx>=1.1
+python-docx>=1.2
 jsonschema>=4.21
+neo4j>=5.20
+pinecone>=5.0,<6.0
+sentence-transformers==6.3.0
+transformers==5.23.0
+tokenizers==0.23.3
 
 # Tests
 pytest>=8.0

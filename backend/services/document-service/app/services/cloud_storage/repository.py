@@ -16,14 +16,16 @@ USAGE:
 """
 from __future__ import annotations
 
+import json
 import logging
+from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any, Optional
+from app.services.relationship_contracts import relationship_identity, validate_storage_relationships
 
 from app.services.cloud_storage.client import CloudStorage
-from app.services.cloud_storage.exceptions import StorageNotFoundError
+from app.services.cloud_storage.exceptions import StorageBackendError, StorageConflictError, StorageNotFoundError
 from app.services.cloud_storage.paths import (
-    LAW_JSON_NAME,
     RELATIONSHIPS_JSON_NAME,
     list_paths_under_law,
     original_dir,
@@ -98,32 +100,24 @@ class DocumentRepository:
         *,
         snapshot: bool = True,
     ) -> str:
-        """Save structured/law.json. Auto-snapshot version cũ nếu tồn tại.
+        """Publish a first revision, or acknowledge an exact retry.
 
-        Args:
-            law_id
-            law_dict: JSON-serializable dict
-            snapshot: True = snapshot phiên bản hiện tại trước khi ghi đè (default)
-
-        Returns:
-            version_label vừa snapshot, hoặc "" nếu snapshot=False hoặc không có gì để snapshot.
+        The snapshot argument is kept for existing callers. Standard Storage
+        cannot replace an expected revision atomically, even with a backup.
         """
-        validate_law_id(law_id)
-        version_label = ""
-        if snapshot:
-            version_label = snapshot_if_exists(
-                cs=self._cs,
-                law_id=law_id,
-                filenames=[LAW_JSON_NAME],
-            ) or ""
+        path = structured_law_path(law_id)
+        payload = json.dumps(law_dict, ensure_ascii=False, indent=2).encode("utf-8")
+        try:
+            current = self._cs.download_bytes(path)
+        except StorageNotFoundError:
+            self._cs.upload_bytes(path, payload, content_type="application/json; charset=utf-8", upsert=False)
+            if self._cs.download_bytes(path) != payload:
+                raise StorageBackendError("CURRENT_WRITE_UNVERIFIED")
+            return ""
 
-        self._cs.upload_json(
-            structured_law_path(law_id),
-            law_dict,
-            content_type="application/json; charset=utf-8",
-        )
-        log.info("Saved law.json for %s (snapshot=%s)", law_id, version_label or "none")
-        return version_label
+        if current != payload:
+            raise StorageConflictError("CURRENT_REPLACEMENT_BLOCKED: conditional write unavailable")
+        return ""
 
     # ------------------------------------------------------------
     # relationships.json
@@ -178,6 +172,7 @@ class DocumentRepository:
                 relationships_doc[key] = []
             elif not isinstance(relationships_doc[key], list):
                 raise ValueError(f"relationships_doc.{key} phải là list")
+        validate_storage_relationships(relationships_doc, law_id)
         # Inject metadata
         relationships_doc["law_id"] = law_id
         relationships_doc["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -272,71 +267,51 @@ class DocumentRepository:
         *,
         outgoing: Optional[list[RelationshipRecord]] = None,
     ) -> None:
-        """Merge outgoing relationships cho law_id (caller đã detect từ amendment body).
+        """Merge by provision identity, preserving legacy data and orientation.
 
-        Side effects:
-            - Append incoming entries vào relationships.json của target docs
-              (vì relationship 2 chiều — 'outgoing' của A là 'incoming' của B)
-            - Append outgoing entries vào relationships.json của law_id
+        Preflight every document before saving. Sequential cloud writes are not
+        atomic: failed saves must be reported/retried by the caller.
         """
         validate_law_id(law_id)
         outgoing_rels = outgoing or []
         for r in outgoing_rels:
             self._validate_relationship(r)
+            if r["source"]["document_id"] != law_id or r["target"]["document_id"] == law_id:
+                raise ValueError("RELATIONSHIP_SOURCE_TARGET_MISMATCH")
+            validate_law_id(r["target"]["document_id"])
+        if not outgoing_rels:
+            return
+        law_ids = [law_id, *sorted({r["target"]["document_id"] for r in outgoing_rels})]
+        documents = {key: deepcopy(self.load_relationships(key)) for key in law_ids}
+        for key, doc in documents.items():
+            validate_storage_relationships(doc, key)
 
-        # Update outgoing for self
-        if outgoing_rels:
-            doc = self.load_relationships(law_id)
-            doc["outgoing"].extend([dict(r) for r in outgoing_rels])
-            self.save_relationships(law_id, doc, snapshot=False)
+        def append_unique(items, incoming):
+            keys = {relationship_identity(r) for r in items}
+            for record in incoming:
+                identity = relationship_identity(record)
+                if identity not in keys:
+                    items.append(deepcopy(record))
+                    keys.add(identity)
 
-        # Propagate to target docs (as incoming)
-        target_docs = set()
-        for r in outgoing_rels:
-            target = r.get("target", {})
-            target_law = target.get("document_id")
-            if target_law and target_law != law_id:
-                target_docs.add(target_law)
-
-        for target_law in target_docs:
-            # Build mirrored relationship (swap source/target)
+        append_unique(documents[law_id]["outgoing"], outgoing_rels)
+        for target_law in law_ids[1:]:
             mirrored = []
             for r in outgoing_rels:
-                if r.get("target", {}).get("document_id") == target_law:
-                    swapped = {
-                        "source": r.get("target"),
-                        "target": r.get("source"),
-                        "type": r.get("type"),
-                        "description": r.get("description"),
-                        "confidence": r.get("confidence"),
-                        "detected_at": r.get("detected_at"),
-                    }
+                if r["target"]["document_id"] == target_law:
+                    swapped = deepcopy(r)
+                    swapped["source"], swapped["target"] = swapped["target"], swapped["source"]
                     mirrored.append(swapped)
-            if mirrored:
-                doc = self.load_relationships(target_law)
-                # Append incoming (dedup by source/target/type)
-                existing_keys = {
-                    (
-                        r.get("source", {}).get("document_id"),
-                        r.get("target", {}).get("document_id"),
-                        r.get("type"),
-                    )
-                    for r in doc.get("incoming", [])
-                }
-                for m in mirrored:
-                    key = (
-                        m["source"].get("document_id"),
-                        m["target"].get("document_id"),
-                        m["type"],
-                    )
-                    if key not in existing_keys:
-                        doc["incoming"].append(m)
-                self.save_relationships(target_law, doc, snapshot=False)
+            append_unique(documents[target_law]["incoming"], mirrored)
+        for key in law_ids:
+            validate_storage_relationships(documents[key], key)
+        for key in law_ids:
+            self.save_relationships(key, documents[key], snapshot=False)
 
     # ------------------------------------------------------------
     # Cascade delete
     # ------------------------------------------------------------
-    def delete_law_folder(self, law_id: str) -> dict[str, int]:
+    def delete_law_folder(self, law_id: str) -> dict[str, Any]:
         """Xoá TOÀN BỘ folder {law_id}/ trên Cloud Storage.
 
         Bao gồm:
@@ -348,26 +323,14 @@ class DocumentRepository:
             Dict {'deleted': int, 'prefixes': int} — số paths đã xoá.
         """
         validate_law_id(law_id)
-        deleted_total = 0
-        deleted_paths: list[str] = []
+        prefixes = list_paths_under_law(law_id)
+        keys = [key for prefix in prefixes for key in self._cs.list_object_keys(prefix)]
+        for start in range(0, len(keys), 100):
+            self._cs.delete(keys[start:start + 100])
+        if any(self._cs.list_object_keys(prefix) for prefix in prefixes):
+            raise RuntimeError(f"Storage objects remain under {law_id} after cascade")
+        return {"deleted": len(keys), "paths": keys}
 
-        # List all 3 root prefixes rồi xoá
-        for prefix in list_paths_under_law(law_id):
-            try:
-                paths = self._cs.list_prefix(prefix, limit=1000)
-            except Exception:
-                log.warning("list_prefix failed for %s", prefix, exc_info=True)
-                continue
-            for p in paths:
-                try:
-                    self._cs.delete(p)
-                    deleted_paths.append(p)
-                    deleted_total += 1
-                except Exception:
-                    log.warning("delete failed for %s", p, exc_info=True)
-
-        log.info("Cascade delete %s/: %d files deleted", law_id, deleted_total)
-        return {"deleted": deleted_total, "paths": deleted_paths}
 
     # ------------------------------------------------------------
     # List / versions
@@ -402,3 +365,4 @@ class DocumentRepository:
                 raise ValueError(f"relationship.{endpoint} phải là dict")
             if not ep.get("document_id"):
                 raise ValueError(f"relationship.{endpoint}.document_id là required")
+        relationship_identity(r)

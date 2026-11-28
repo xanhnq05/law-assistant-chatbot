@@ -1,0 +1,14 @@
+# Verifiers compare raw hashes. Keep these bytes unchanged on checkout.
+evaluation/golden/v1/** -text
+evaluation/golden/v2/** -text
+evaluation/b8/** -text
+evaluation/scripts/g4q/fixtures/** -text
+backend/services/rag-service/tests/b2_b5_test/fixtures/*.json.gz -text
+backend/services/document-service/tests/fixtures/*.json.gz -text
+
+# Preserve checksummed Markdown and the diff context prefix in the review patch.
+backend/services/rag-service/tests/b2_b5_test/FIX_DIFF.patch whitespace=-blank-at-eol,-blank-at-eof
+evaluation/b8/B8_EVAL_RUBRIC_V1_FROZEN.md whitespace=-blank-at-eol,-blank-at-eof
+evaluation/golden/v1/07K4_REVIEW_STATUS.md whitespace=-blank-at-eol,-blank-at-eof
+evaluation/golden/v2/GOLDEN_V2_REVIEW.md whitespace=-blank-at-eol,-blank-at-eof
+evaluation/golden/v2/LABEL_CHANGELOG.md whitespace=-blank-at-eol,-blank-at-eof

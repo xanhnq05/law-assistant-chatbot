@@ -33,6 +33,7 @@ SESSION_IDLE_TTL_SECONDS = 2 * 3600 # 2 giờ
 # Ngưỡng trigger auto-summarize — import từ app.core.config (single source of
 # truth) để tránh drift giữa config và runtime.
 from app.core.config import SUMMARY_TRIGGER_MESSAGES  # noqa: E402
+from app.core.redaction import redact  # noqa: E402
 MAX_SESSIONS_IN_MEMORY = 500       # LRU cap
 
 SUMMARY_PROMPT_TEMPLATE = """Bạn là trợ lý pháp lý. Tóm tắt ngắn gọn (≤ 200 từ) cuộc hội thoại sau
@@ -172,7 +173,7 @@ class _MongoPersistence:
         except Exception as exc:
             log.warning(
                 "[Memory] MongoDB unavailable, falling back to in-process only: %s",
-                exc,
+                redact(str(exc)),
             )
             self._client = None
             self._db = None
@@ -432,10 +433,16 @@ class ConversationMemory:
       - Background thread auto-summarization.
     """
 
-    def __init__(self, mongo_uri: str | None = None) -> None:
+    def __init__(
+        self,
+        mongo_uri: str | None = None,
+        db_name: str = "rag_memory",
+    ) -> None:
         self._sessions: OrderedDict[str, Session] = OrderedDict()
         self._lock = threading.RLock()
-        self._mongo = _MongoPersistence(mongo_uri)
+        # TASK07G4N: honour the configured database name so evaluation runs can
+        # be isolated from real user sessions (MONGODB_DB_NAME).
+        self._mongo = _MongoPersistence(mongo_uri, db_name=db_name)
         self._summarizer = _BackgroundSummarizer(memory=self)
         self._summarizer.start()
 
@@ -654,9 +661,12 @@ def get_memory() -> ConversationMemory:
     if _memory_singleton is None:
         with _singleton_lock:
             if _memory_singleton is None:
-                from app.core.config import MONGODB_URI
+                from app.core.config import MONGODB_DB_NAME, MONGODB_URI
 
-                _memory_singleton = ConversationMemory(mongo_uri=MONGODB_URI)
+                _memory_singleton = ConversationMemory(
+                    mongo_uri=MONGODB_URI,
+                    db_name=MONGODB_DB_NAME,
+                )
     return _memory_singleton
 
 

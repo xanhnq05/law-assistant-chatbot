@@ -18,6 +18,8 @@ const LABEL_MAP: Record<string, string> = {
   EXPIRED: "Hết hạn",
   FAILED: "Thất bại",
   AMBIGUOUS: "Mơ hồ",
+  // TASK07G4P1 - demo profile: imported + application-level read-back OK.
+  DEMO_READY: "Sẵn sàng demo",
   // Effective status (metadata.status)
   active: "Còn hiệu lực",
   partial_expired: "Hết hiệu lực một phần",
@@ -32,6 +34,8 @@ const COLOR_MAP: Record<string, string> = {
   EXPIRED: "bg-slate-100 text-slate-500 border-slate-200",
   FAILED: "bg-red-50 text-red-700 border-red-200",
   AMBIGUOUS: "bg-amber-50 text-amber-700 border-amber-200",
+  // TASK07G4P1 - demo profile (application-level read-back verified).
+  DEMO_READY: "bg-teal-50 text-teal-700 border-teal-200",
   // metadata.status (effective)
   active: "bg-emerald-50 text-emerald-700 border-emerald-200",
   partial_expired: "bg-amber-50 text-amber-700 border-amber-200",
@@ -82,6 +86,7 @@ const PILL_LABEL: Record<string, string> = {
   EXPIRED: "Hết hiệu lực",
   FAILED: "Thất bại",
   AMBIGUOUS: "Mơ hồ",
+  DEMO_READY: "Sẵn sàng demo",
   active: "Còn hiệu lực",
   partial_expired: "Hết hiệu lực một phần",
   expired: "Hết hiệu lực toàn bộ",

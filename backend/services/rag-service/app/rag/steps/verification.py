@@ -249,6 +249,32 @@ def _context_has_citation(
     return False
 
 
+def _has_delivered_provision(blocks, citation):
+    article, clause, point = (str(citation.get(key) or "").casefold() for key in ("article", "clause", "point"))
+    for block in blocks:
+        if str(block.get("article_number") or "").casefold() != article:
+            continue
+        if not (clause or point):
+            return True
+        rendered = block.get("context_block") or ""
+        if str(block.get("clause_number") or "").casefold() == clause:
+            if not point and (block.get("clause_text") or "") and block["clause_text"] in rendered:
+                return True
+            if str(block.get("point_number") or "").casefold() == point and block.get("point_text") and block["point_text"] in rendered:
+                return True
+            if any(str(p.get("number") or "").casefold() == point and p.get("text") and p["text"] in rendered
+                   for p in block.get("clause_points") or [] if p):
+                return True
+        if not block.get("clause_number"):
+            if not point and any(str(c.get("number") or "").casefold() == clause and c.get("text") and c["text"] in rendered
+                                 for c in block.get("article_clauses") or [] if c):
+                return True
+            if point and any(str(p.get("clause") or "").casefold() == clause and str(p.get("number") or "").casefold() == point
+                             and p.get("text") and p["text"] in rendered for p in block.get("article_points") or [] if p):
+                return True
+    return False
+
+
 def _extract_doc_prefix(text: str) -> str | None:
     """Trích xuất prefix văn bản từ text (vd: 'Nghị định 168/2024/NĐ-CP').
 
@@ -582,6 +608,87 @@ def _parse_llm_json(content: str) -> dict[str, Any] | None:
     return None
 
 
+# ============================================================
+# TASK07G4O A3 - ISSUE SEVERITY
+# ============================================================
+# The LLM judge may report an issue that does NOT invalidate the answer
+# ("answer is a bit verbose") and an issue that DOES ("answer contains
+# information not present in context"). In G4N case `07H-L6-02` the judge
+# reported the second kind and the answer still got PASS, which is a false
+# assurance.
+#
+# The severity is derived from the ISSUE TEXT, never from the law. A
+# serious issue downgrades a PASS to a WARN so the user sees the caveat.
+_SERIOUS_ISSUE_MARKERS: tuple[str, ...] = (
+    "not present in context",
+    "không có trong ngữ cảnh",
+    "không có trong context",
+    "not in context",
+    "not supported by",
+    "không được hỗ trợ",
+    "hallucinat",
+    "suy đoán",
+    "suy diễn",
+    "không có trong căn cứ",
+    "not in the context",
+    "contradicts",
+    "mâu thuẫn",
+    "không được căn cứ",
+    "bỏ điều kiện áp dụng",
+    "bỏ ngoại lệ áp dụng",
+    "thiếu điều kiện áp dụng",
+    "thiếu ngoại lệ",
+    "không đúng hành vi",
+    "sai điều khoản",
+    "wrong provision",
+    "unsupported",
+    "áp dụng hồi tố",
+    "không đủ căn cứ để hợp nhất",
+    "unverified applicability",
+    "invented",
+    "bịa",
+)
+
+_MINOR_ISSUE_MARKERS: tuple[str, ...] = (
+    "verbose",
+    "dài dòng",
+    "could be clearer",
+    "rõ hơn",
+    "minor",
+    "nhỏ",
+)
+
+
+def classify_judge_issue(issue: str) -> str:
+    """Classify one judge issue as "serious", "minor" or "unknown"."""
+    text = (issue or "").strip().lower()
+    if not text:
+        return "unknown"
+    for marker in _SERIOUS_ISSUE_MARKERS:
+        if marker in text:
+            return "serious"
+    for marker in _MINOR_ISSUE_MARKERS:
+        if marker in text:
+            return "minor"
+    return "unknown"
+
+
+def classify_judge_issues(issues: list[str]) -> dict[str, list[str]]:
+    """Split the judge issues into serious / minor / unknown."""
+    serious: list[str] = []
+    minor: list[str] = []
+    unknown: list[str] = []
+    for issue in issues or []:
+        kind = classify_judge_issue(issue)
+        if kind == "serious":
+            serious.append(issue)
+        elif kind == "minor":
+            minor.append(issue)
+        else:
+            unknown.append(issue)
+    return {"serious": serious, "minor": minor, "unknown": unknown}
+
+
 def _llm_judge(
     verifier_llm,
     question: str,
@@ -591,9 +698,9 @@ def _llm_judge(
     """Gọi LLM verifier (model nhỏ) để chấm điểm answer có grounded không."""
     # Rút gọn context để tiết kiệm token
     ctx_lines = []
-    for i, b in enumerate(context_blocks[:5], start=1):
+    for i, b in enumerate(context_blocks, start=1):
         ctx_lines.append(
-            f"[{i}] {b.get('citation','')}: {b.get('context_block','')[:400]}"
+            f"[{i}] {b.get('context_block','')}"
         )
     ctx_text = "\n".join(ctx_lines)
 
@@ -705,7 +812,10 @@ def step_verify_answer(
     """
     # Chuẩn hoá input: ưu tiên legal_context nếu có
     if legal_context is not None:
-        context_blocks = [_evidence_to_block(e) for e in legal_context.evidence]
+        from app.rag.admission import delivered_evidence
+        context_blocks = [_evidence_to_block(e) for e in delivered_evidence(legal_context)]
+        if 'b4_count' in legal_context.stats and 'b6_admission' not in legal_context.stats:
+            context_blocks = [] # B5-produced context requires an actual delivery receipt
     elif context_blocks is None:
         context_blocks = []
 
@@ -716,6 +826,23 @@ def step_verify_answer(
     rule = _rule_based_score(answer, context_blocks, amendments_check)
     rule_score = rule["score"]
     issues = list(rule["issues"])
+    deterministic_issues = []
+    if legal_context is not None and 'b6_admission' in legal_context.stats:
+        from app.rag.grounding_checks import receipt_issues
+
+        stats = legal_context.stats
+        deterministic_issues = receipt_issues(
+            answer, getattr(legal_context.request, "resolved_query", None) or question, context_blocks,
+            stats["b6_admission"].get("required_coverage") or {},
+            (stats.get("retrieval_trace") or {}).get("amendment_lookup") or {},
+            _extract_citations, _has_delivered_provision,
+        )
+        issues.extend(deterministic_issues)
+        admitted = {str(b.get('citation_index')) for b in context_blocks}
+        invalid = set(re.findall(r'\[(\d+)\]', answer)) - admitted
+        if invalid:
+            issues.append('citation_index_not_admitted: ' + ', '.join(sorted(invalid)))
+            rule['cites_valid_doc'] = False
 
     # 3) LLM-as-Judge (optional)
     should_use_llm = (
@@ -779,7 +906,8 @@ def step_verify_answer(
     # 5) Quyết định status với điều kiện chặt hơn
     # FAIL nếu: thiếu citation HOẶC citation invalid HOẶC không grounded
     if (
-        not rule["has_citation"]
+        deterministic_issues
+        or not rule["has_citation"]
         or not rule["cites_valid_doc"]
         or not rule["context_grounded"]
     ):
@@ -793,6 +921,24 @@ def step_verify_answer(
         status = VerificationStatus.WARN
     else:
         status = VerificationStatus.FAIL
+
+    # 5b) TASK07G4O A3 - a serious judge issue downgrades a PASS.
+    #
+    # The rule checks above can be satisfied while the judge has found that
+    # the answer states something the context does not support. That is not
+    # a PASS: the user would read the unsupported statement as fact. The
+    # status becomes WARN so the caveat travels with the answer.
+    judge_severity = classify_judge_issues(llm_issues)
+    if judge_severity["serious"] and status == VerificationStatus.PASS:
+        status = VerificationStatus.WARN
+        issues.append(
+            "[B7] Câu trả lời có thông tin chưa được căn cứ được cung cấp hỗ trợ: "
+            + "; ".join(judge_severity["serious"][:3])
+        )
+        log.warning(
+            "[B7] PASS downgraded to WARN: serious judge issue(s): %s",
+            "; ".join(judge_severity["serious"][:3]),
+        )
 
     # 6) Build friendly message (P13)
     status_message = _build_status_message(status, issues)

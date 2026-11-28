@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import Enum
+from typing import Literal
 from typing import List, Optional
 from typing_extensions import Self
 
@@ -30,6 +31,10 @@ class ProcessingStatus(str, Enum):
     EXPIRED = "EXPIRED"
     FAILED = "FAILED"
     AMBIGUOUS = "AMBIGUOUS"
+    # TASK07G4P1: the application read back exactly what it wrote, so the
+    # document is retrievable. This is NOT a production seal and NOT
+    # "published"; it only means "consistent and served".
+    DEMO_READY = "DEMO_READY"
 
 
 # Effective status (lowercase, vi-VN) — dùng cho metadata.status
@@ -77,6 +82,8 @@ class DocumentMetadata(BaseModel):
     version: Optional[str] = None
     # AMENDMENT only
     amends_document_id: Optional[str] = None
+    amends_revision_id: Optional[str] = None
+    target_revisions: Optional[dict[str, str]] = None
 
     @model_validator(mode="after")
     def _validate_dates_and_status(self) -> Self:
@@ -154,6 +161,23 @@ class UploadResponse(BaseModel):
     message: str = "Upload thành công. Đang xử lý."
 
 
+class RevisionOriginal(UploadedFileInfo):
+    sha256: str
+
+
+class RevisionReceipt(BaseModel):
+    doc_id: str
+    document_type: DocumentType
+    operation_id: str
+    revision_id: str
+    status: Literal["REGISTERED", "QUEUED", "STAGED", "INPUT_MISMATCH"]
+    writer_state: Literal["PENDING", "STAGING", "STAGING_FAILED", "INDEX_STAGED"] = "PENDING"
+    writer_step: Optional[str] = None
+    embedding_status: Literal["MODEL_IDENTITY_UNVERIFIED", "MODEL_IDENTITY_BOUND"] = "MODEL_IDENTITY_UNVERIFIED"
+    search_ready: Literal[False] = False
+    files: List[RevisionOriginal]
+
+
 class AdminMeResponse(BaseModel):
     """Response từ GET /admin/me."""
 
@@ -196,6 +220,7 @@ class DocumentDetailResponse(BaseModel):
 
     document: DocumentRecord
     logs: List[ProcessingLogEntry] = []
+    original_download_ids: list[str | None] = Field(default_factory=list)
 
 
 class MetadataUpdateRequest(BaseModel):
@@ -268,7 +293,14 @@ class DeleteResponse(BaseModel):
     message: str = "Document deleted"
 
 
+class ReconcileTargetsRequest(BaseModel):
+    """Pin newly imported or updated target revisions and create a reconciled immutable revision."""
+
+    target_revisions: dict[str, str] = Field(..., min_length=1)
+
+
 class ReparseResponse(BaseModel):
+
     """Response từ POST reparse."""
 
     doc_id: str

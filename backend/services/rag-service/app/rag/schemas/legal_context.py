@@ -26,6 +26,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.rag.context import build_citation
+from app.rag.evidence_integrity import legal_content
 
 log = logging.getLogger("rag-service")
 
@@ -59,6 +60,22 @@ class RequestInfo(BaseModel):
         default_factory=dict,
         description="Retrieval policy cho B4: intensity, expansion, max_evidence_hint, filters. "
                     "Đây là contract chính thức B2→B4.",
+    )
+    # --- TASK07G4O A3: grounding handoff ---
+    grounding: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Handoff B2→B6: các dữ kiện còn thiếu được chia thành "
+                    "blocking / advisory, kèm chỉ dẫn không được suy diễn "
+                    "mức phạt ngoài căn cứ.",
+    )
+    missing_fact_classification: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Phân loại missing_facts: blocking / advisory / confirmed.",
+    )
+    vehicle_scope: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Phạm vi phương tiện của câu hỏi (B2), dùng để B5 loại "
+                    "nguồn sai đối tượng.",
     )
 
 
@@ -364,24 +381,19 @@ class LegalContextBuilder:
     def _pick_content(block: dict[str, Any]) -> str:
         """Chọn legal content thực sự từ B4 block.
 
-        Ưu tiên:
-          1. clause_text / point_text nếu có (sâu nhất)
-          2. article_text
-          3. context_block (fallback cuối — đã format đẹp nhưng không phải raw legal text)
+        Chỉ lấy raw segments đúng cấp node và children đã có trong B4.
+        Clause rỗng không lấy body của Article cha; display labels không là raw text.
         """
-        # B4 hiện tại chưa populate clause_text / article_text trực tiếp vào block —
-        # chúng nằm trong Neo4j ctx row. Orchestrator chỉ truyền context_block đã format.
-        # Nên fallback an toàn nhất là context_block.
-        if block.get("clause_text"):
-            return str(block["clause_text"])
-        if block.get("article_text"):
-            return str(block["article_text"])
-        return str(block.get("context_block") or "")
+        return legal_content(block)
 
     @staticmethod
     def _infer_source(block: dict[str, Any]) -> Literal["pinecone", "neo4j", "hybrid"]:
         """Infer retrieval source. B4 hiện tại chủ yếu là pinecone-driven
         (Pinecone hit → Neo4j enrich), nên default = 'hybrid' khi có cả 2 tín hiệu."""
+        if block.get("text_source") == "pinecone_metadata":
+            return "pinecone"
+        if (block.get("pinecone_meta") or {}).get("retrieval_channel") == "lexical":
+            return "neo4j"
         has_pinecone = bool(block.get("vector_id") or block.get("pinecone_meta"))
         has_neo4j = bool(
             block.get("law_document_number")
@@ -413,7 +425,7 @@ class LegalContextBuilder:
             article=f"Điều {block['article_number']}" if block.get("article_number") else "",
             clause=f"Khoản {block['clause_number']}" if block.get("clause_number") else "",
             point=f"Điểm {block['point_number']}" if block.get("point_number") else "",
-            source="neo4j",  # citation text luôn derive từ Neo4j metadata (authoritative)
+            source="pinecone" if block.get("text_source") == "pinecone_metadata" else "neo4j",
         )
 
     # ---------- main build ----------
@@ -440,6 +452,10 @@ class LegalContextBuilder:
             "kept_count": 0,
             "dropped_count": 0,
         }
+        for block in retrieved_blocks:
+            if block.get("pruning_stats") is not None:
+                stats["pruning"] = block["pruning_stats"]
+                break
 
         if not retrieved_blocks:
             return LegalContext(
@@ -455,13 +471,25 @@ class LegalContextBuilder:
         deduped = self._dedup(retrieved_blocks)
         stats["deduped_count"] = len(deduped)
 
-        # 2) Sort by final_score desc
-        deduped.sort(key=lambda b: float(b.get("score", 0.0) or 0.0), reverse=True)
+        # Reranked anchors retain their order ahead of unranked expansions.
+        deduped.sort(key=self._priority, reverse=True)
 
         # 3) Cap
         kept = deduped[: self._max_evidence]
         stats["kept_count"] = len(kept)
         stats["dropped_count"] = max(0, len(deduped) - len(kept))
+        stats["dropped_ids"] = [b.get("vector_id") for b in deduped[self._max_evidence:]]
+        duplicate_drops = []
+        kept_objects = {id(b) for b in deduped}
+        for block in retrieved_blocks:
+            if id(block) not in kept_objects:
+                duplicate_drops.append({"id": block.get("vector_id"), "reason": "DUPLICATE_IDENTITY"})
+        stats["dropped"] = duplicate_drops + [
+            {"id": b.get("vector_id"), "reason": "MAX_EVIDENCE",
+             "expansion_kind": b.get("expansion_kind") or "anchor", "expanded_from": b.get("expanded_from") or [],
+             "stable_id": self._extract_stable_id(b).model_dump(), "source_version": b.get("source_version"),
+             "source_json_sha256": b.get("source_json_sha256")}
+            for b in deduped[self._max_evidence:]]
 
         # 4) Build evidence
         evidence_items: list[EvidenceItem] = []
@@ -543,30 +571,40 @@ class LegalContextBuilder:
 
     # ---------- internals ----------
     @staticmethod
+    def _priority(block: dict[str, Any]) -> tuple[int, bool, bool, bool, float]:
+        rerank = block.get("rerank_score")
+        return (-int(block.get('selection_order', 0)), block.get("expansion_kind", "anchor") == "anchor", bool(block.get("dependency_required")),
+            rerank is not None, float(rerank if rerank is not None else block.get("score") or 0.0))
+
+    @staticmethod
     def _dedup(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Dedup theo stable_id (Neo4j IDs). Giữ block có final_score cao nhất.
 
         Lý do KHÔNG dedup theo citation string: cùng citation ("Điều 6, Khoản 4")
         có thể đến từ 2 văn bản khác nhau (Luật vs Nghị định). Stable ID là chính xác.
         """
-        seen: dict[str, dict[str, Any]] = {}
+        seen: dict[tuple, dict[str, Any]] = {}
         for b in blocks:
-            meta = b.get("pinecone_meta") or {}
-            key_parts = [
-                b.get("law_document_id") or meta.get("document_id") or "",
-                meta.get("chapter_id") or b.get("chapter_id") or "",
-                meta.get("article_id") or b.get("article_id") or "",
-                meta.get("clause_id") or b.get("clause_id") or "",
-                meta.get("point_id") or b.get("point_id") or "",
-            ]
-            key = "|".join(key_parts)
-            if not key.strip("|"):
+            stable_id = LegalContextBuilder._extract_stable_id(b)
+            node_key = stable_id.dedup_key()
+            key = f"{stable_id.document_id or ''}|{node_key}"
+            if not node_key:
                 # Không có stable ID — fallback dùng citation string
                 key = f"fallback:{b.get('citation') or b.get('vector_id') or id(b)}"
 
-            score = float(b.get("score", 0.0) or 0.0)
-            if key not in seen or float(seen[key].get("score", 0.0) or 0.0) < score:
+            meta = b.get("pinecone_meta") or {}
+            version = b.get("source_version") or meta.get("source_version")
+            fingerprint = b.get("source_json_sha256") or meta.get("source_json_sha256")
+            key = (key, version, fingerprint)
+            previous = seen.get(key)
+            if previous is None or LegalContextBuilder._priority(previous) < LegalContextBuilder._priority(b):
                 seen[key] = b
+            if previous is not None:
+                chosen = seen[key]
+                chosen["expanded_from"] = list(dict.fromkeys((previous.get("expanded_from") or []) + (b.get("expanded_from") or [])))
+                chosen["source_vector_ids"] = list(dict.fromkeys(
+                    (previous.get("source_vector_ids") or [previous.get("vector_id")]) +
+                    (b.get("source_vector_ids") or [b.get("vector_id")])))
         return list(seen.values())
 
     @staticmethod

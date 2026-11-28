@@ -35,11 +35,14 @@ export interface RagFollowup {
   rationale?: string;
   related_article?: string;
   confidence?: number;
+  kind?: "clarification" | "conditional" | "temporal" | "exploration" | "next_action" | string;
+  interaction_mode?: "send" | "prefill";
+  prefill_template?: string;
 }
 
 /** B7 — kết quả symbolic verification. */
 export interface RagVerification {
-  status: "pass" | "warn" | "fail" | string;
+  status: "pass" | "warn" | "fail" | "disabled" | "skipped" | string;
   confidence: number;
   has_citation?: boolean;
   citation_count?: number;

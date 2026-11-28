@@ -34,8 +34,8 @@ def step_embed_batch(engine, texts: list[str]) -> list[list[float]]:
     ).tolist()
 
 
-def step_embed_cleaned_query(engine, cleaned: dict[str, Any]) -> list[float]:
-    """Embed cleaned_query (kết hợp query + key_legal_terms để retrieval tốt hơn).
+def build_embedding_text(cleaned: dict[str, Any]) -> str:
+    """Text dùng chung cho B3 encode và B5 request.retrieval_query.
 
     Ưu tiên `resolved_query` (câu đã resolve đại từ tham chiếu từ history)
     vì nó độc lập → embed khớp context tốt hơn câu gốc chứa đại từ.
@@ -52,4 +52,16 @@ def step_embed_cleaned_query(engine, cleaned: dict[str, Any]) -> list[float]:
         enriched = f"{base}\nThuật ngữ: {' '.join(terms[:5])}"
     else:
         enriched = base
-    return step_embed_question(engine, enriched)
+    return enriched
+
+
+def step_embed_cleaned_query(engine, cleaned: dict[str, Any]) -> list[float]:
+    """Embed resolved query và key terms bằng cùng text B5 ghi nhận."""
+    from app.rag.steps.scope import normalize_query_scope, resolve_scope
+    understanding = cleaned.setdefault('query_understanding', normalize_query_scope(
+        cleaned.get('resolved_query') or cleaned.get('original') or cleaned.get('cleaned_query') or ''))
+    if understanding['document_references']:
+        # B2 normalizes citations; B3 resolves exact existing graph IDs before
+        # B4 applies the same scope to both retrieval channels. No ID templates.
+        cleaned['_graph_resolved_scope'] = resolve_scope(engine, understanding)
+    return step_embed_question(engine, build_embedding_text(cleaned))

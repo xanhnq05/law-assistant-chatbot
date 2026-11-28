@@ -1,0 +1,15 @@
+# Direct dependencies of the G3X/G3Y contracts and G3S/G3W preview.
+# Install the pinned CPU build of torch in the Dockerfile before this file.
+torch==2.15.0+cpu
+pymongo==4.17.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+langchain-core==1.8.4
+sentence-transformers==6.3.0
+transformers==5.23.0
+tokenizers==0.23.3
+
+# Peer read-only providers (G4P): the graph, vector and storage adapters.
+neo4j==5.28.4
+pinecone==5.4.2
+supabase==2.31.0

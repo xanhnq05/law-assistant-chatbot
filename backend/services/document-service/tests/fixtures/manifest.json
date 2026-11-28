@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "scope": "Existing offline test replay only",
+  "fixture": {
+    "path": "backend/services/document-service/tests/fixtures/document_replays.json.gz",
+    "bytes": 122960,
+    "sha256": "92b8ea2b77aa62b662360610accf4df5dea6f3b4ed4666a2a82cf6df3f9955ef",
+    "uncompressed_bytes": 1063267,
+    "payload_sha256": "f4d6e955b42dd0008e15d9c2f87af5ed2e4d015336ed9b583ace0ffe3dad4649",
+    "sources": [
+      "02_RELATIONS_EVIDENCE.json",
+      "07A/168.2024.NĐ.CP.extracted.json",
+      "07C/D168-2024-ND-CP.production_paragraphs.json",
+      "07A/236.2026.NĐ.CP.extracted.json",
+      "07C/D236-2026-ND-CP.production_paragraphs.json",
+      "07C/D168-2024-ND-CP.fresh_extraction.json",
+      "07C/storage_final/D236-2026-ND-CP/structured/law.json"
+    ],
+    "tracked_original_docs": [
+      {
+        "path": "backend/services/document-service/doc_to_test/168.2024.NĐ.CP.doc",
+        "bytes": 647680,
+        "sha256": "174e395eecce018d603dd6c2f8aa301d1ce1dd6886ee8594fa9c68c5da7418f7"
+      },
+      {
+        "path": "backend/services/document-service/doc_to_test/236.2026.NĐ.CP.doc",
+        "bytes": 261120,
+        "sha256": "63b82860e7c8baf56a3840f94bbe30054d5f5608f0b72c53c5e4c16d430da597"
+      }
+    ]
+  },
+  "original_artifact_fingerprints": {
+    "02_RELATIONS_EVIDENCE.json": {
+      "bytes": 102334,
+      "sha256": "d57d32029f16594365d421d361ee372dd264b319fe7b38d8c80de9e2ead38e64"
+    },
+    "07A/168.2024.NĐ.CP.extracted.json": {
+      "bytes": 753678,
+      "sha256": "8b4206ba48daa6b9bdbe6612ebcd265735c05e3a6b2a27ee8afa77657f85223e"
+    },
+    "07C/D168-2024-ND-CP.production_paragraphs.json": {
+      "bytes": 438215,
+      "sha256": "2ad967d68c04bdba88ea5adca63b73b9fe578b977fc0cdcfa4d31f2cfd58d494"
+    },
+    "07A/236.2026.NĐ.CP.extracted.json": {
+      "bytes": 231087,
+      "sha256": "de14651c00be9741399ec642c4884e3d8ad3a144d12e2bc7ddfd4ac12aa2ca30"
+    },
+    "07C/D236-2026-ND-CP.production_paragraphs.json": {
+      "bytes": 158483,
+      "sha256": "966b146b86d6299475e3fbfe72fa02727923dac03e4e89876f0a52348e279d46"
+    },
+    "07C/D168-2024-ND-CP.fresh_extraction.json": {
+      "bytes": 753551,
+      "sha256": "70106f588c228c770c2beb6d0e0278aea97d2d24c10c200dc85407ea0b3b62af"
+    },
+    "07C/storage_final/D236-2026-ND-CP/structured/law.json": {
+      "bytes": 124021,
+      "sha256": "e31618ecae0fc2ffe8feb5960058a1463f9eac89b18f90940bf9fe8f750d073e"
+    }
+  },
+  "fields_retained": [
+    "07A paragraphs and existing DOC digests",
+    "07C production paragraphs, in original order",
+    "Three raw 07C indexed lines",
+    "Historical D236 chapter tree",
+    "02 graph input and canonical edges for all scenarios"
+  ]
+}

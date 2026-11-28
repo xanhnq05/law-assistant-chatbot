@@ -166,7 +166,9 @@ def test_policy_expansion_hint_broad():
 
 
 def test_policy_expansion_hint_list_view():
-    p = build_retrieval_policy("general_info", expansion_hint="list_view")
+    # The hint can only reinforce an actual list intent.
+    assert build_retrieval_policy("general_info", expansion_hint="list_view") == build_retrieval_policy("general_info")
+    p = build_retrieval_policy("list_clauses", expansion_hint="list_view")
     assert p["expansion"] == "none"
     assert p["intensity"] == "list"
 
@@ -182,7 +184,7 @@ def test_policy_unknown_intent_fallback():
     """Intent không hợp lệ → fallback general_info."""
     p = build_retrieval_policy("some_unknown_intent_xyz")
     assert p["source_intent"] == "general_info"
-    assert p["expansion"] == "siblings"
+    assert p == build_retrieval_policy("general_info")
 
 
 # ============================================================

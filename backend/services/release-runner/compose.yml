@@ -1,0 +1,30 @@
+services:
+  release-verifier:
+    build:
+      context: ..
+      dockerfile: release-runner/Dockerfile
+    image: tro-ly-luat/release-verifier:g4p
+    # G4P: the verifier reads the four providers (MongoDB, Neo4j, Pinecone,
+    # Supabase Storage) over the network with dedicated read-only identities.
+    # The container still drops every capability, stays read-only, and runs as
+    # an unprivileged user. It joins only the internal network below, never the
+    # published application network.
+    networks:
+      - verifier-readonly
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=1g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # The operator-owned configuration (no secrets) and the reader-credential
+      # file (secrets) are supplied by the operator, never by candidate input.
+      VERIFIER_OPERATOR_CONFIG_FILE: /run/verifier/operator-config.json
+      VERIFIER_READER_CREDENTIALS_FILE: /run/verifier/reader-credentials.json
+
+networks:
+  verifier-readonly:
+    driver: bridge
+    internal: true

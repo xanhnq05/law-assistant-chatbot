@@ -24,6 +24,9 @@ export interface FollowupRef {
   rationale?: string;
   related_article?: string;
   confidence?: number;
+  kind?: string;
+  interaction_mode?: "send" | "prefill";
+  prefill_template?: string;
 }
 
 export interface VerificationRef {

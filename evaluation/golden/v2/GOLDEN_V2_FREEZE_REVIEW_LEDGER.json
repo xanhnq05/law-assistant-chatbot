@@ -1,0 +1,168 @@
+{
+  "ledger_id": "07K5_GOLDEN_18_V2_FREEZE_REVIEW_LEDGER",
+  "dataset_id": "07K5_GOLDEN_18_V2_FROZEN",
+  "confirmation": {
+    "decision": "APPROVED_FOR_FREEZE_AS_DATASET",
+    "project_owner": "Chủ dự án trong cuộc trò chuyện Codex",
+    "source": "User-submitted TASK07G4R request in this conversation, Phase A",
+    "recorded_at_utc": "2026-11-27T09:21:03+00:00",
+    "confirmed_draft_id": "07K5_GOLDEN_18_V2_DRAFT",
+    "confirmed_draft_version": "v2-draft-2",
+    "confirmed_draft_sha256": "d9e42ea4c44a105760716c4fa49dd39531497fc00b2fd627fcd00a1023258c4d",
+    "scope": "Dataset-level approval of the named G4Q1 draft",
+    "professional_legal_approval": false
+  },
+  "source_review_files": {
+    "workbook_sha256": "7398dd3c8b8b459f19aa1265e049b723f50f9e287ee66820da21ced548ceb13e",
+    "draft_ledger_sha256": "689cdbdc4a95df4930696652606b478a867231ccdf24252bb8bec10547f0b050",
+    "g4q1_handoff_matches": true,
+    "per_case_review_entries": 0,
+    "per_case_evidence_checks_recorded": 0
+  },
+  "entries": [
+    {
+      "case_id": "07A-23",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07A-24",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07A-25",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L1-02",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L1-06",
+      "group": "original-13",
+      "expected_response_category": "NEEDS_CLARIFICATION",
+      "draft_adjudication_status": "NEEDS_CLARIFICATION",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L2-02",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L3-02",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L3-04",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L4-01",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L4-02",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L5-02",
+      "group": "original-13",
+      "expected_response_category": "INSUFFICIENT_CORPUS",
+      "draft_adjudication_status": "NEEDS_ADJUDICATION",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L6-01",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07H-L6-02",
+      "group": "original-13",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07Q-S01",
+      "group": "supplemental",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07Q-S02",
+      "group": "supplemental",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07Q-S03",
+      "group": "supplemental",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07Q-S04",
+      "group": "supplemental",
+      "expected_response_category": "INSUFFICIENT_CORPUS",
+      "draft_adjudication_status": "NEEDS_ADJUDICATION",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    },
+    {
+      "case_id": "07Q-S05",
+      "group": "supplemental",
+      "expected_response_category": "ANSWERABLE",
+      "draft_adjudication_status": "PENDING_REVIEW",
+      "per_case_review_status": "UNREVIEWED",
+      "evidence_checks_recorded": []
+    }
+  ]
+}

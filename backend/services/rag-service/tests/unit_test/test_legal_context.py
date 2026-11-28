@@ -654,3 +654,11 @@ def test_e2e_missing_fact_query_path():
     policy = cleaned["retrieval_policy"]
     assert policy["expansion"] == "neighbors", \
         "Missing fact → expansion phải boost lên neighbors để lấy đủ context"
+
+    from tests.b2_b5_test._support import make_block
+
+    context = build_legal_context(question=q, cleaned=cleaned, retrieved_blocks=[make_block()])
+    assert context.request.resolved_query == q
+    assert context.request.intent == "penalty_lookup"
+    assert context.request.retrieval_policy == context.stats["retrieval_policy"] == policy
+    assert context.request.retrieval_policy["missing_facts"] == ["vehicle_type"]

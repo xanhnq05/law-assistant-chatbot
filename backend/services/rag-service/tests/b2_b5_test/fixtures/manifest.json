@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "scope": "Existing offline test replay only",
+  "fixture": {
+    "path": "backend/services/rag-service/tests/b2_b5_test/fixtures/selection07f_replay.json.gz",
+    "bytes": 37307,
+    "sha256": "a525917f1406ea9873c2d32ea16ce7a6e06350ec6d3b5f0fa53f96ddbc19cccd",
+    "uncompressed_bytes": 610844,
+    "payload_sha256": "00d9e300e243bfd1f318e8541bd03a61187f72f11c0bbbe7fcfd97ff2f0c7313",
+    "sources": [
+      "07E/final_replay/pilot_runs.json"
+    ],
+    "cases": [
+      {
+        "case_id": "07A-23",
+        "candidate_count": 10
+      },
+      {
+        "case_id": "07A-24",
+        "candidate_count": 13
+      },
+      {
+        "case_id": "07A-15",
+        "candidate_count": 13
+      },
+      {
+        "case_id": "07A-20",
+        "candidate_count": 13
+      },
+      {
+        "case_id": "07A-22",
+        "candidate_count": 11
+      },
+      {
+        "case_id": "07A-25",
+        "candidate_count": 9
+      }
+    ]
+  },
+  "original_artifact_fingerprints": {
+    "07E/final_replay/pilot_runs.json": {
+      "bytes": 17662578,
+      "sha256": "df50fbae1ff72832d915343410b7cf58bdb375b17a8c09c27119059586c6da2b"
+    }
+  },
+  "fields_retained": [
+    "Six case IDs and queries",
+    "Complete B2 output and B4 output blocks in original order"
+  ]
+}

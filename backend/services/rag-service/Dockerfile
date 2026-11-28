@@ -29,7 +29,8 @@ WORKDIR /home/app
 
 # Copy requirements và cài trước để cache layer
 COPY requirements.txt ./requirements.txt
-RUN pip install -r requirements.txt
+RUN pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.15.0+cpu" \
+    && pip install -r requirements.txt
 
 # Copy TOÀN BỘ service (self-contained)
 COPY app ./app

@@ -27,10 +27,15 @@ class User(BaseModel):
 
 
 class UserPublic(BaseModel):
-    """Thông tin user an toàn để trả về client (không lộ _id nội bộ)."""
+    """Thông tin user an toàn để trả về client (không lộ _id nội bộ).
+
+    `google_id` là Optional vì tài khoản demo (TASK07G4O) được seed
+    idempotent trong MongoDB mà không có Google account. Trước đây trường
+    này bắt buộc, khiến `/auth/me` trả 500 cho tài khoản demo.
+    """
 
     id: str
-    google_id: str
+    google_id: Optional[str] = None
     email: EmailStr
     name: str
     picture: Optional[str] = None
