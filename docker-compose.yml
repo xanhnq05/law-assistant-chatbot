@@ -28,6 +28,7 @@ services:
     # Nginx gateway vẫn gọi nội bộ qua tên service.
     ports:
       - "127.0.0.1:8001:8001"
+      - "[::1]:8001:8001"
     env_file:
       - ./backend/.env
     environment:
@@ -59,6 +60,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8002:8002"
+      - "[::1]:8002:8002"
     env_file:
       - ./backend/.env
     environment:
@@ -86,6 +88,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8003:8003"
+      - "[::1]:8003:8003"
     env_file:
       - ./backend/.env
     environment:
@@ -112,6 +115,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8004:8004"
+      - "[::1]:8004:8004"
     env_file:
       - ./backend/.env
     environment:
@@ -139,8 +143,9 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        # Nhúng vào bundle Vite. Browser gọi nginx-gateway qua localhost:8080.
-        VITE_API_URL: "http://localhost:8080"
+        # Same-origin gateway mode: bundle dùng relative URLs (/auth, /chats, /api/chat).
+        VITE_USE_GATEWAY: "true"
+        VITE_CANONICAL_ORIGIN: "http://localhost:8080"
     image: tro-ly-luat/frontend:latest
     container_name: tlpl-frontend
     restart: unless-stopped
@@ -166,11 +171,15 @@ services:
     build:
       context: ./admin-frontend
       dockerfile: Dockerfile
+      args:
+        # Same-origin proxy mode: nginx nội bộ proxy /auth/* và /admin/*.
+        VITE_USE_GATEWAY: "true"
     image: tro-ly-luat/admin-frontend:latest
     container_name: tlpl-admin-frontend
     restart: unless-stopped
     ports:
       - "127.0.0.1:5174:80"
+      - "[::1]:5174:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 30s
@@ -178,6 +187,7 @@ services:
       retries: 3
     depends_on:
       - auth-service
+      - document-service
     networks:
       - tlpl-net
 
@@ -186,7 +196,8 @@ services:
     container_name: tlpl-nginx
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:80"   # <-- cổng duy nhất người dùng truy cập
+      - "127.0.0.1:8080:80"   # <-- cổng duy nhất người dùng truy cập (IPv4 loopback)
+      - "[::1]:8080:80"       # <-- IPv6 loopback để localhost luôn phân giải được trên Windows
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:

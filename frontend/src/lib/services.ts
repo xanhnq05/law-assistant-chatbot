@@ -28,12 +28,34 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
-const AUTH_SERVICE_URL =
-  import.meta.env.VITE_AUTH_SERVICE_URL || "http://localhost:8001";
-const CHAT_SERVICE_URL =
-  import.meta.env.VITE_CHAT_SERVICE_URL || "http://localhost:8002";
+export const USE_GATEWAY = import.meta.env.VITE_USE_GATEWAY === "true";
+
+function resolveDevUrl(envValue: string | undefined, fallback: string): string {
+  if (envValue !== undefined) return envValue.trim().replace(/\/+$/, "");
+  return fallback;
+}
+
+export const AUTH_SERVICE_URL =
+  import.meta.env.VITE_USE_GATEWAY === "true"
+    ? ""
+    : resolveDevUrl(
+        import.meta.env.VITE_AUTH_SERVICE_URL,
+        import.meta.env.DEV ? "http://localhost:8001" : ""
+      );
+export const CHAT_SERVICE_URL =
+  import.meta.env.VITE_USE_GATEWAY === "true"
+    ? ""
+    : resolveDevUrl(
+        import.meta.env.VITE_CHAT_SERVICE_URL,
+        import.meta.env.DEV ? "http://localhost:8002" : ""
+      );
 export const RAG_SERVICE_URL =
-  import.meta.env.VITE_RAG_SERVICE_URL || "http://localhost:8003";
+  import.meta.env.VITE_USE_GATEWAY === "true"
+    ? ""
+    : resolveDevUrl(
+        import.meta.env.VITE_RAG_SERVICE_URL,
+        import.meta.env.DEV ? "http://localhost:8003" : ""
+      );
 
 // =====================================================================
 // Helper: tạo axios instance cơ bản

@@ -12,12 +12,36 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
-const AUTH_SERVICE_URL =
-  import.meta.env.VITE_AUTH_SERVICE_URL || "http://localhost:8001";
-const DOCUMENT_SERVICE_URL =
-  import.meta.env.VITE_DOCUMENT_SERVICE_URL || "http://localhost:8004";
+export const USE_GATEWAY = import.meta.env.VITE_USE_GATEWAY === "true";
 
-export { AUTH_SERVICE_URL, DOCUMENT_SERVICE_URL };
+function resolveDevUrl(envValue: string | undefined, fallback: string): string {
+  if (envValue !== undefined) return envValue.trim().replace(/\/+$/, "");
+  return fallback;
+}
+
+const AUTH_SERVICE_URL =
+  import.meta.env.VITE_USE_GATEWAY === "true"
+    ? ""
+    : resolveDevUrl(
+        import.meta.env.VITE_AUTH_SERVICE_URL,
+        import.meta.env.DEV ? "http://localhost:8001" : ""
+      );
+const DOCUMENT_SERVICE_URL =
+  import.meta.env.VITE_USE_GATEWAY === "true"
+    ? ""
+    : resolveDevUrl(
+        import.meta.env.VITE_DOCUMENT_SERVICE_URL,
+        import.meta.env.DEV ? "http://localhost:8004" : ""
+      );
+const DOCUMENT_GATEWAY_URL =
+  import.meta.env.VITE_USE_GATEWAY === "true"
+    ? ""
+    : resolveDevUrl(
+        import.meta.env.VITE_DOCUMENT_DOWNLOAD_GATEWAY_URL,
+        import.meta.env.DEV ? "http://localhost:8080" : ""
+      );
+
+export { AUTH_SERVICE_URL, DOCUMENT_SERVICE_URL, DOCUMENT_GATEWAY_URL };
 
 // ----------------------------------------------------------------
 // Helper

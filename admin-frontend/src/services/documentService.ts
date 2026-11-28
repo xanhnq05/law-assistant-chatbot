@@ -1,7 +1,7 @@
 /**
  * Document service - gọi document-service backend.
  */
-import { docApi } from "@/lib/services";
+import { DOCUMENT_GATEWAY_URL, docApi } from "@/lib/services";
 
 export type DocumentType = "ORIGINAL" | "AMENDMENT";
 export type ProcessingStatus =
@@ -43,7 +43,7 @@ export interface UploadedFileInfo {
   public_url?: string | null;
 }
 
-const revisionGateway = import.meta.env.VITE_DOCUMENT_DOWNLOAD_GATEWAY_URL || "http://localhost:8080";
+const revisionGateway = DOCUMENT_GATEWAY_URL;
 
 export interface RevisionReceipt {
   document_type: DocumentType;

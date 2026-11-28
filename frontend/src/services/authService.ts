@@ -1,4 +1,8 @@
-import { authApi } from "@/lib/services";
+import { AUTH_SERVICE_URL, USE_GATEWAY, authApi } from "@/lib/services";
+
+const CANONICAL_ORIGIN = (
+  import.meta.env.VITE_CANONICAL_ORIGIN ?? ""
+).trim().replace(/\/+$/, "");
 
 /**
  * Auth service - chỉ xử lý Google OAuth + user info.
@@ -43,7 +47,17 @@ export const authService = {
    * Browser redirect tới đây → Google → callback → redirect về frontend/#token=xxx
    */
   getGoogleOAuthUrl(): string {
-    return `${import.meta.env.VITE_AUTH_SERVICE_URL || "http://localhost:8001"}${API.googleLogin}`;
+    if (USE_GATEWAY) {
+      if (
+        CANONICAL_ORIGIN &&
+        typeof window !== "undefined" &&
+        window.location.origin !== CANONICAL_ORIGIN
+      ) {
+        return `${CANONICAL_ORIGIN}${API.googleLogin}`;
+      }
+      return API.googleLogin;
+    }
+    return `${AUTH_SERVICE_URL}${API.googleLogin}`;
   },
 
   /** Lấy thông tin user hiện tại từ JWT */

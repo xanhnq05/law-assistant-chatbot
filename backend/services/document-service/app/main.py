@@ -50,7 +50,9 @@ app = FastAPI(
 _allowed_origins = [
     FRONTEND_URL.rstrip("/"),
     ADMIN_FRONTEND_URL.rstrip("/"),
-    "http://localhost:5174",      # admin SPA (Vite dev)
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "http://localhost:5174",      # admin SPA (Vite dev / Docker)
     "http://127.0.0.1:5174",
     "http://localhost:5173",      # user SPA (optional debug)
     "http://127.0.0.1:5173",

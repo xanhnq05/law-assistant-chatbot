@@ -107,7 +107,8 @@ export async function ragAsk(
 /** Health check cho rag-service (dùng cho diagnostics) */
 export async function ragPing(): Promise<boolean> {
   try {
-    const res = await fetch(`${RAG_SERVICE_URL}/`, { method: "GET" });
+    const pingUrl = RAG_SERVICE_URL ? `${RAG_SERVICE_URL}/` : "/rag/";
+    const res = await fetch(pingUrl, { method: "GET" });
     return res.ok;
   } catch {
     return false;

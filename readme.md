@@ -13,13 +13,19 @@ Chatbot pháp luật giao thông Việt Nam do một người phát triển toà
     docker compose up -d --build --wait
     docker compose ps
 
-Chỉ chạy lệnh Copy-Item khi chưa có backend/.env. Frontend, Admin và các cổng backend chỉ publish trên IPv4 loopback. Chạy docker compose down để dừng demo.
+Chỉ chạy lệnh Copy-Item khi chưa có backend/.env. Toàn bộ cổng public và cổng backend debug chỉ publish trên **IPv4 và IPv6 loopback (`127.0.0.1` và `[::1]`)**, không mở ra LAN, hỗ trợ truy cập bằng cả `localhost` và `127.0.0.1`. Chạy `docker compose down` để dừng demo.
 
-- **User Chat** tại http://localhost:8080. Đăng nhập bằng Google. Callback đang dùng cho demo là http://localhost:8001/auth/google/callback. Google Cloud Console cần đăng ký đúng URI này cho OAuth client sử dụng. Nếu đã đăng ký và hoạt động, giữ nguyên cấu hình hiện tại.
-- **Admin** tại http://localhost:5174. Profile demo mặc định dùng admin/admin khi DEMO_ADMIN_LOGIN_ENABLED=true và APP_ENV=local. Admin quản lý tài liệu tại /upload.
-- **Backend health** tại các cổng localhost 8001 (Auth), 8002 (Chat), 8003 (RAG) và 8004 (Document). Gateway health tại http://localhost:8080/healthz.
+### Chế độ Docker Compose (mặc định cho demo)
 
-B6 dùng openai/gpt-oss-120b. B8 dùng openai/gpt-oss-20b, hỗ trợ gửi gợi ý ngay hoặc chỉ điền nháp. B7 đang OFF trong Compose. Giao diện hiển thị trạng thái chưa kiểm chứng. Demo phụ thuộc cấu hình cloud đã cấp và hạn mức Groq.
+- **User Chat:** `http://localhost:8080` (cũng truy cập được qua `http://127.0.0.1:8080`). Bundle build với `VITE_USE_GATEWAY=true` và `VITE_CANONICAL_ORIGIN=http://localhost:8080`, gọi API **same-origin** qua Nginx Gateway (`/auth/*`, `/chats/*`, `/api/chat`, `/rag/*`). Đăng nhập bằng Google OAuth với callback `http://localhost:8080/auth/google/callback` (nếu mở từ `127.0.0.1:8080`, luồng đăng nhập tự chuyển về canonical origin `http://localhost:8080` trước khi tạo OAuth state). Google Cloud Console cần đăng ký `http://localhost:8080` (Authorized JavaScript origins) và `http://localhost:8080/auth/google/callback` (Authorized redirect URIs).
+- **Admin Portal:** `http://localhost:5174` (cũng truy cập được qua `http://127.0.0.1:5174`). Bundle build với `VITE_USE_GATEWAY=true`, gọi API **same-origin** qua Nginx nội bộ (`/auth/*` → `auth-service:8001`, `/admin/*` → `document-service:8004`). Profile demo mặc định dùng `admin`/`admin` khi `DEMO_ADMIN_LOGIN_ENABLED=true` và `APP_ENV=local`. Admin quản lý tài liệu tại `/upload` (không dùng Google OAuth).
+- **Backend debug ports (loopback-only):** `8001` (Auth), `8002` (Chat), `8003` (RAG) và `8004` (Document). Gateway health tại `http://localhost:8080/healthz`.
+
+### Chế độ phát triển cục bộ (`npm run dev`)
+
+- Khi chạy trực tiếp `npm run dev` ngoài Docker (User Vite tại `http://localhost:5173`, Admin Vite tại `http://localhost:5174`), không đặt `VITE_USE_GATEWAY=true`; frontend dùng các biến `VITE_*_SERVICE_URL` trong `.env.local` (xem `frontend/.env.example`) để gọi trực tiếp các cổng `8001–8004`.
+
+B6 dùng `openai/gpt-oss-120b`. B8 đang **ON** với `openai/gpt-oss-20b`, hỗ trợ gửi gợi ý ngay hoặc chỉ điền nháp. B7 đang **OFF** (`VERIFICATION_ENABLED=false`) trong Compose; giao diện hiển thị trạng thái chưa kiểm chứng. Demo phụ thuộc cấu hình cloud đã cấp và hạn mức Groq.
 
 ## Chạy kiểm tra offline
 

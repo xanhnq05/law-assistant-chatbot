@@ -9,6 +9,8 @@ COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
+ARG VITE_USE_GATEWAY=true
+ENV VITE_USE_GATEWAY=$VITE_USE_GATEWAY
 RUN npm run build
 
 # -------- runtime --------

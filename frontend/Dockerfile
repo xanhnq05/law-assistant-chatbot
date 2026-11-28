@@ -25,12 +25,13 @@ RUN npm ci --no-audit --no-fund
 # Copy toàn bộ source + build production
 COPY . .
 
-# Khi build, VITE_API_URL được nhúng vào bundle.
-# Trình duyệt chạy trên host gọi nginx-gateway qua localhost:8080,
-# nginx sẽ proxy /auth, /chats sang đúng service backend.
-# (Đây là URL browser gọi, không phải URL nội bộ container.)
-ARG VITE_API_URL=http://localhost:8080
-ENV VITE_API_URL=$VITE_API_URL
+# Khi build Docker, bật same-origin gateway mode (relative URLs: /auth, /chats, /api/chat).
+# Trình duyệt gọi trực tiếp cổng gateway đang mở (localhost:8080 hoặc 127.0.0.1:8080),
+# không nhúng hardcoded backend ports 8001/8002/8003 vào bundle.
+ARG VITE_USE_GATEWAY=true
+ARG VITE_CANONICAL_ORIGIN=http://localhost:8080
+ENV VITE_USE_GATEWAY=$VITE_USE_GATEWAY
+ENV VITE_CANONICAL_ORIGIN=$VITE_CANONICAL_ORIGIN
 
 RUN npm run build
 
