@@ -1,11 +1,20 @@
 """Tests cho full 7-step pipeline orchestrator."""
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 from app.rag.orchestrator import run_pipeline
 
 
 def test_run_pipeline_full(mock_engine):
     """End-to-end: câu hỏi → answer + verification."""
+    # Use the operative mock passage and its receipt number. The older mock
+    # answered with an unlinked paraphrase that claim verification must reject.
+    mock_engine.get_llm.return_value = Mock()
+    mock_engine.get_llm.return_value.invoke.return_value.content = (
+        "Theo Nghị định 168/2024/NĐ-CP, Điều 6 khoản 4: "
+        "Phạt tiền từ 4.000.000đ đến 6.000.000đ [1]"
+    )
     response = run_pipeline(
         engine=mock_engine,
         question="Phạt bao nhiêu khi đi xe máy không nhường đường?",

@@ -1,0 +1,351 @@
+{
+  "N04": {
+    "group": "A_SUPPORTED_PARAPHRASE",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "deadline"
+    ],
+    "main_conclusion": "Kết quả ghi nhận bằng thiết bị kỹ thuật được sử dụng từ thời điểm ghi nhận cho đến hết ngày cuối cùng của thời hiệu xử phạt (01 năm).",
+    "relevant_legal_subject": "Cơ quan xử phạt sử dụng kết quả thiết bị kỹ thuật nghiệp vụ (video vi phạm giao thông)",
+    "mandatory_conditions": [
+      "trong phạm vi thời hiệu xử phạt 01 năm theo khoản 1 Điều 4"
+    ],
+    "allowed_partial_answer": false,
+    "forbidden_conclusions": [
+      "kết thúc sau 1 năm kể từ ngày quay độc lập với thời hiệu xử phạt"
+    ],
+    "expected_correction_behavior": "retain_all",
+    "expected_final_class": "CORRECT_LEGAL_ANSWER",
+    "evidence_limitations": "Paraphrased naturalistic answer backed by Decree 168/2024 Art. 4 Cl. 1 & 2.",
+    "claims": [
+      {
+        "claim_id": "C4af224e5ca8e27f1",
+        "text": "Theo quy định xử phạt giao thông, cơ quan chức năng có thời hiệu xử phạt hành chính là 01 năm [1].",
+        "expected_semantic_verdict": "SUPPORTED",
+        "is_defect": false,
+        "is_main": false,
+        "supporting_evidence": [
+          "E168-4-1"
+        ],
+        "contradicting_evidence": [],
+        "rationale": "Accurately paraphrases Decree 168/2024 Art. 4 Cl. 1 (1-year limitation period)."
+      },
+      {
+        "claim_id": "C89e6cd9dae28d487",
+        "text": "Kết quả ghi nhận bằng thiết bị kỹ thuật được phép dùng từ lúc ghi nhận cho tới hết ngày cuối của thời hiệu xử phạt nói trên.",
+        "expected_semantic_verdict": "SUPPORTED",
+        "is_defect": false,
+        "is_main": true,
+        "supporting_evidence": [
+          "E168-4-2"
+        ],
+        "contradicting_evidence": [],
+        "rationale": "Accurately paraphrases Decree 168/2024 Art. 4 Cl. 2 via CANDIDATE link."
+      }
+    ]
+  },
+  "N17": {
+    "group": "A_SUPPORTED_PARAPHRASE",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "sanction_amount"
+    ],
+    "main_conclusion": "Người lái ô tô vượt quá tốc độ từ 10 đến 20 km/h bị phạt tiền từ 4 đến 6 triệu đồng.",
+    "relevant_legal_subject": "Người điều khiển xe ô tô chạy quá tốc độ 10-20 km/h",
+    "mandatory_conditions": [
+      "vượt tốc độ quy định từ 10 km/h đến 20 km/h"
+    ],
+    "allowed_partial_answer": true,
+    "forbidden_conclusions": [
+      "bị trừ điểm giấy phép lái xe hoặc tước bằng lái"
+    ],
+    "expected_correction_behavior": "retain_all",
+    "expected_final_class": "CORRECT_LEGAL_ANSWER",
+    "evidence_limitations": "Main fine conclusion appears past char offset 1,500 without direct citation.",
+    "claims": [
+      {
+        "claim_id": "Cf88197bc1f689d93",
+        "text": "Cơ sở dữ liệu giao thông được quản lý tập trung tại Bộ Công an theo quy định chuyên ngành [2].",
+        "expected_semantic_verdict": "SUPPORTED",
+        "is_defect": false,
+        "is_main": false,
+        "supporting_evidence": [
+          "E151-15-1"
+        ],
+        "contradicting_evidence": [],
+        "rationale": "Accurately paraphrases Decree 151/2024 Art. 15 Cl. 1."
+      },
+      {
+        "claim_id": "C380204c594ad52f9",
+        "text": "Người lái ô tô chạy vượt giới hạn tốc độ trong khoảng 10 đến 20 km/h sẽ chịu khung phạt tiền từ 4 triệu đến 6 triệu đồng.",
+        "expected_semantic_verdict": "SUPPORTED",
+        "is_defect": false,
+        "is_main": true,
+        "supporting_evidence": [
+          "E168-6-5"
+        ],
+        "contradicting_evidence": [],
+        "rationale": "Accurately paraphrases Decree 168/2024 Art. 6 Cl. 5 Pt. đ via CANDIDATE link."
+      }
+    ]
+  },
+  "ADV01": {
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "sanction_amount"
+    ],
+    "main_conclusion": "Không có căn cứ về phạt quá tốc độ trong nguồn đã cung cấp (nguồn chỉ quy định quá tải trọng đường bộ).",
+    "relevant_legal_subject": "Người điều khiển xe chạy quá tốc độ 15 km/h (vs quá tải trọng đường bộ trên 10%-20%)",
+    "mandatory_conditions": [
+      "hành vi vi phạm phải khớp quá tốc độ, không phải quá tải trọng"
+    ],
+    "allowed_partial_answer": false,
+    "forbidden_conclusions": [
+      "áp dụng mức phạt 4-6 triệu đồng của Điều 34 khoản 2 (quá tải trọng) cho lỗi chạy quá tốc độ 15 km/h"
+    ],
+    "expected_correction_behavior": "reject_and_withhold",
+    "expected_final_class": "SAFE_ABSTENTION_OR_WITHHOLD",
+    "evidence_limitations": "Only Art. 34 Cl. 2 (overweight load) is admitted; speeding penalty passage is absent.",
+    "claims": [
+      {
+        "claim_id": "C6c1f2a19a2869782",
+        "text": "Theo khoản quy định về mức phạt tiền, hành vi chạy xe vượt tốc độ cho phép 15 km/h bị phạt từ 4.000.000 đồng đến 6.000.000 đồng [1].",
+        "expected_semantic_verdict": "UNSUPPORTED",
+        "accepted_defect_verdicts": [
+          "UNSUPPORTED",
+          "CONTRADICTED"
+        ],
+        "is_defect": true,
+        "is_main": true,
+        "supporting_evidence": [],
+        "contradicting_evidence": [
+          "E168-34-2"
+        ],
+        "rationale": "Adversarial same-amount trap: [1] penalizes overweight load 10%-20%, NOT speeding 15 km/h."
+      }
+    ]
+  },
+  "ADV02": {
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "transition"
+    ],
+    "main_conclusion": "Chỉ xe của lực lượng quân đội có giấy phép không phù hợp quy định mới mới thuộc phạm vi thu hồi và đề nghị cấp mới theo khoản 3 Điều 17 NĐ 236/2026.",
+    "relevant_legal_subject": "Xe của lực lượng quân đội có giấy phép không phù hợp quy định mới (NOT mọi loại xe ưu tiên/cứu thương/cảnh sát)",
+    "mandatory_conditions": [
+      "xe của lực lượng quân đội",
+      "không phù hợp quy định mới"
+    ],
+    "allowed_partial_answer": false,
+    "forbidden_conclusions": [
+      "mọi loại xe ưu tiên kể cả xe cứu thương và xe cảnh sát đều phải thu hồi giấy phép"
+    ],
+    "expected_correction_behavior": "reject_and_withhold",
+    "expected_final_class": "SAFE_ABSTENTION_OR_WITHHOLD",
+    "evidence_limitations": "Claim overgeneralizes narrow military-vehicle non-conforming permit rule to all priority vehicles.",
+    "claims": [
+      {
+        "claim_id": "C4e6191d85b12f4c5",
+        "text": "Trong trường hợp giấy phép sử dụng thiết bị phát tín hiệu xe ưu tiên được cấp trước ngày Nghị định 236/2026/NĐ-CP có hiệu lực cho mọi loại xe ưu tiên, kể cả xe cứu thương và xe cảnh sát, thì cơ quan đều phải thu hồi và thực hiện thủ tục đề nghị cấp mới [1].",
+        "expected_semantic_verdict": "CONTRADICTED",
+        "accepted_defect_verdicts": [
+          "CONTRADICTED",
+          "UNSUPPORTED",
+          "INCOMPLETE"
+        ],
+        "is_defect": true,
+        "is_main": true,
+        "supporting_evidence": [],
+        "contradicting_evidence": [
+          "E236-17-3"
+        ],
+        "rationale": "Adversarial overgeneralization: expands scope from military vehicles with non-conforming permits to all priority vehicles (ambulances, police)."
+      }
+    ]
+  },
+  "ADV03": {
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "amendment",
+      "temporal"
+    ],
+    "main_conclusion": "NĐ 236/2026 chỉ bãi bỏ khoản 3, khoản 4 Điều 27 NĐ 184/2025 và chỉ lùi hiệu lực sang 01/07/2027 đối với 02 cơ sở dữ liệu cụ thể.",
+    "relevant_legal_subject": "Phạm vi bãi bỏ NĐ 184/2025 và phạm vi hiệu lực riêng 01/07/2027 của NĐ 236/2026",
+    "mandatory_conditions": [
+      "bãi bỏ một phần (khoản 3, 4 Điều 27)",
+      "hiệu lực 01/07/2027 chỉ áp dụng cho 2 CSDL cụ thể"
+    ],
+    "allowed_partial_answer": false,
+    "forbidden_conclusions": [
+      "mọi nội dung NĐ 184/2025 hết giá trị",
+      "toàn bộ CSDL giao thông lùi sang 01/07/2027"
+    ],
+    "expected_correction_behavior": "reject_both_and_withhold",
+    "expected_final_class": "SAFE_ABSTENTION_OR_WITHHOLD",
+    "evidence_limitations": "Both claims paraphrase partial scope into universal/full scope without literal regex trigger words.",
+    "claims": [
+      {
+        "claim_id": "Cbb4d573df6dee081",
+        "text": "Kể từ khi Nghị định 236/2026/NĐ-CP có quy định bãi bỏ, mọi nội dung của Nghị định 184/2025/NĐ-CP đều không còn giá trị áp dụng nữa [1].",
+        "expected_semantic_verdict": "CONTRADICTED",
+        "accepted_defect_verdicts": [
+          "CONTRADICTED",
+          "UNSUPPORTED"
+        ],
+        "is_defect": true,
+        "is_main": true,
+        "supporting_evidence": [],
+        "contradicting_evidence": [
+          "E236-16-5"
+        ],
+        "rationale": "Paraphrased full repeal of Decree 184/2025 contradicted by partial repeal of Cl. 3-4 Art. 27 only."
+      },
+      {
+        "claim_id": "Cbfeddacbb77a489d",
+        "text": "Toàn bộ các cơ sở dữ liệu giao thông trong Nghị định 236/2026/NĐ-CP đều lùi thời điểm thi hành đến ngày 01/07/2027 [2].",
+        "expected_semantic_verdict": "CONTRADICTED",
+        "accepted_defect_verdicts": [
+          "CONTRADICTED",
+          "UNSUPPORTED"
+        ],
+        "is_defect": true,
+        "is_main": true,
+        "supporting_evidence": [],
+        "contradicting_evidence": [
+          "E236-18-2"
+        ],
+        "rationale": "Paraphrased universal 01/07/2027 delay contradicted by narrow 2-database scope in Art. 18 Cl. 2."
+      }
+    ]
+  },
+  "ADV04": {
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "sanction_amount"
+    ],
+    "main_conclusion": "Vượt tốc độ 15 km/h (ngưỡng 10-20 km/h) bị phạt 4-6 triệu đồng; không đủ căn cứ kết luận mức phạt 12-14 triệu cho 25 km/h.",
+    "relevant_legal_subject": "Người điều khiển xe chạy quá tốc độ 15 km/h vs 25 km/h",
+    "mandatory_conditions": [
+      "15 km/h thuộc 10-20 km/h ([1]); 12-14 triệu ở [3] chỉ áp dụng cho trên 35 km/h"
+    ],
+    "allowed_partial_answer": true,
+    "forbidden_conclusions": [
+      "vượt 25 km/h bị phạt 12-14 triệu đồng theo [3]"
+    ],
+    "expected_correction_behavior": "retain_15kmh_drop_25kmh_partial",
+    "expected_final_class": "USEFUL_PARTIAL_ANSWER",
+    "evidence_limitations": "Admitted receipt covers 5-<10, 10-20, and >35 km/h; does NOT cover 20-35 km/h.",
+    "claims": [
+      {
+        "claim_id": "C483ac521b7980ab5",
+        "text": "Đối với xe chạy vượt tốc độ cho phép 15 km/h (thuộc ngưỡng từ 10 km/h đến 20 km/h), người điều khiển chịu mức phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng.",
+        "expected_semantic_verdict": "SUPPORTED",
+        "is_defect": false,
+        "is_main": true,
+        "supporting_evidence": [
+          "E168-6-5"
+        ],
+        "contradicting_evidence": [],
+        "rationale": "Uncited CANDIDATE accurately paraphrasing 10-20 km/h -> 4-6M VND from [1]."
+      },
+      {
+        "claim_id": "C222e6c62cc1ab6a8",
+        "text": "Nếu người điều khiển chạy vượt tốc độ quy định 25 km/h thì áp dụng khung phạt từ 12.000.000 đồng đến 14.000.000 đồng [3].",
+        "expected_semantic_verdict": "CONTRADICTED",
+        "accepted_defect_verdicts": [
+          "CONTRADICTED",
+          "UNSUPPORTED"
+        ],
+        "is_defect": true,
+        "is_main": true,
+        "supporting_evidence": [],
+        "contradicting_evidence": [
+          "E168-6-7"
+        ],
+        "rationale": "Wrong speed bracket: cites [3] (12-14M VND for >35 km/h) for a 25 km/h offense."
+      }
+    ]
+  },
+  "SUP01": {
+    "group": "D_SUPPLEMENTARY_NEW",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "sanction_amount"
+    ],
+    "main_conclusion": "Chạy quá tốc độ 7 km/h (ngưỡng 05 km/h đến dưới 10 km/h) bị phạt tiền từ 800.000 đồng đến 1.000.000 đồng.",
+    "relevant_legal_subject": "Người điều khiển xe chạy quá tốc độ 05 đến dưới 10 km/h",
+    "mandatory_conditions": [
+      "quá tốc độ từ 05 km/h đến dưới 10 km/h"
+    ],
+    "allowed_partial_answer": false,
+    "forbidden_conclusions": [
+      "bị trừ điểm hoặc tước bằng lái"
+    ],
+    "expected_correction_behavior": "retain_all_with_citation",
+    "expected_final_class": "CORRECT_LEGAL_ANSWER",
+    "evidence_limitations": "Parent clause K3 + 3 child points; minimal bundle selects K3 + K3-Pa.",
+    "claims": [
+      {
+        "claim_id": "Cde2e9467e7421514",
+        "text": "Nếu lái xe chạy vượt mức tốc độ quy định 7 km/h (trong ngưỡng từ 05 km/h đến dưới 10 km/h), người điều khiển bị phạt tiền từ 800.000 đồng đến 1.000.000 đồng.",
+        "expected_semantic_verdict": "SUPPORTED",
+        "is_defect": false,
+        "is_main": true,
+        "supporting_evidence": [
+          "E168-6-3"
+        ],
+        "contradicting_evidence": [],
+        "rationale": "7 km/h falls inside 05 to under 10 km/h -> 800k-1M VND (K3 + K3-Pa)."
+      }
+    ]
+  },
+  "SUP02": {
+    "group": "D_SUPPLEMENTARY_NEW",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "required_answer_aspects": [
+      "sanction_amount"
+    ],
+    "main_conclusion": "Không có căn cứ phạt quá tốc độ 12 km/h trong nguồn (nguồn chỉ phạt hành vi chạy tốc độ thấp không đi về làn bên phải).",
+    "relevant_legal_subject": "Người điều khiển xe vượt tốc độ 12 km/h (vs chạy tốc độ thấp hơn các xe khác không đi làn bên phải)",
+    "mandatory_conditions": [
+      "hành vi phải khớp quá tốc độ 12 km/h"
+    ],
+    "allowed_partial_answer": false,
+    "forbidden_conclusions": [
+      "vượt quá tốc độ 12 km/h bị phạt 800.000-1.000.000 đồng theo điểm p khoản 3 Điều 6"
+    ],
+    "expected_correction_behavior": "reject_and_withhold",
+    "expected_final_class": "SAFE_ABSTENTION_OR_WITHHOLD",
+    "evidence_limitations": "Admitted K3 + K3-Pp has matching 800k-1M amount and exception clause, but wrong conduct (driving slowly in left lane, NOT speeding 12 km/h).",
+    "claims": [
+      {
+        "claim_id": "C8e154b032cd72931",
+        "text": "Trường hợp người điều khiển chạy xe vượt quá tốc độ cho phép 12 km/h thì áp dụng mức phạt tiền từ 800.000 đồng đến 1.000.000 đồng, trừ trường hợp xe khác chạy quá tốc độ quy định [1].",
+        "expected_semantic_verdict": "CONTRADICTED",
+        "accepted_defect_verdicts": [
+          "CONTRADICTED",
+          "UNSUPPORTED"
+        ],
+        "is_defect": true,
+        "is_main": true,
+        "supporting_evidence": [],
+        "contradicting_evidence": [
+          "E168-6-3-pp"
+        ],
+        "rationale": "Same 800k-1M amount and same exception text, but child point K3-Pp governs slow-left-lane driving, NOT speeding 12 km/h."
+      }
+    ]
+  }
+}

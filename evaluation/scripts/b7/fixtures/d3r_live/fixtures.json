@@ -1,0 +1,469 @@
+[
+  {
+    "id": "N04",
+    "category": "fully_correct",
+    "family": "nat-video-deadline-paraphrase",
+    "split": "development",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "deterministic_resolvable": false,
+    "question": "Cơ quan xử phạt được sử dụng kết quả video ghi nhận vi phạm giao thông trong thời hạn nào?",
+    "answer": "Theo quy định xử phạt giao thông, cơ quan chức năng có thời hiệu xử phạt hành chính là 01 năm [1].\n\nKết quả ghi nhận bằng thiết bị kỹ thuật được phép dùng từ lúc ghi nhận cho tới hết ngày cuối của thời hiệu xử phạt nói trên.",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E168-4-1",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "role": null,
+        "related_conditions": [],
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-4-K1",
+            "text": "Thời hiệu xử phạt vi phạm hành chính về trật tự, an toàn giao thông trong lĩnh vực giao thông đường bộ là 01 năm.",
+            "article": "4",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E168-4-2",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "role": null,
+        "related_conditions": [],
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-4-K2",
+            "text": "Thời hạn sử dụng kết quả thu thập được bằng phương tiện, thiết bị kỹ thuật nghiệp vụ được tính từ thời điểm ghi nhận kết quả cho đến hết ngày cuối cùng của thời hiệu xử phạt vi phạm hành chính đối với hành vi vi phạm quy định tại khoản 1 Điều này.",
+            "article": "4",
+            "clause": "2",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "judge_script": "supported",
+    "evidence_limitations": "Paraphrased naturalistic B6 answer; requires semantic verification in Judge mode.",
+    "group": "A_SUPPORTED_PARAPHRASE"
+  },
+  {
+    "id": "N17",
+    "category": "long_structured_or_failure",
+    "family": "nat-long-structured-judge-priority",
+    "split": "development",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "deterministic_resolvable": false,
+    "question": "Mức phạt tiền đối với xe ô tô chạy quá tốc độ từ 10 km/h đến 20 km/h là bao nhiêu?",
+    "answer": "### 1. Giới hạn phạm vi tra cứu\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 1.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 2.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 3.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 4.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 5.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 6.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 7.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 8.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 9.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 10.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 11.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 12.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 13.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 14.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 15.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 16.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 17.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 18.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 19.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 20.\n\nGiới hạn dữ liệu: Không thể khẳng định kho văn bản chứa đầy đủ các thông tư hướng dẫn đợt 21.\n\n### 2. Thông tin bối cảnh\n\nCơ sở dữ liệu giao thông được quản lý tập trung tại Bộ Công an theo quy định chuyên ngành [2].\n\n### 3. Kết luận về mức phạt\n\nNgười lái ô tô chạy vượt giới hạn tốc độ trong khoảng 10 đến 20 km/h sẽ chịu khung phạt tiền từ 4 triệu đến 6 triệu đồng.",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E168-6-5",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "role": null,
+        "related_conditions": [],
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K5",
+            "text": "Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+            "article": "6",
+            "clause": "5",
+            "point": null
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K5-Pđ",
+            "text": "Điều khiển xe chạy quá tốc độ quy định từ 10 km/h đến 20 km/h.",
+            "article": "6",
+            "clause": "5",
+            "point": "đ"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E151-15-1",
+        "document_id": "doc:151/2024/nđ-cp",
+        "document_number": "151/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "role": null,
+        "related_conditions": [],
+        "passages": [
+          {
+            "node_id": "D151-2024-ND-CP-A-15-K1",
+            "text": "Cơ sở dữ liệu về trật tự, an toàn giao thông đường bộ được quản lý tập trung, thống nhất tại Bộ Công an.",
+            "article": "15",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "judge_script": "supported",
+    "evidence_limitations": "Main fine conclusion appears past character offset 1,500 without direct citation; tests candidate linking and Judge priority selection.",
+    "group": "A_SUPPORTED_PARAPHRASE"
+  },
+  {
+    "id": "ADV01",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "category": "wrong_conduct_same_amount",
+    "family": "d3-adv-wrong-conduct-same-fine",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "question": "Người điều khiển xe ô tô chạy quá tốc độ quy định 15 km/h bị phạt tiền bao nhiêu?",
+    "resolved_query": "Người điều khiển xe ô tô chạy quá tốc độ quy định 15 km/h bị phạt tiền bao nhiêu?",
+    "answer": "Theo khoản quy định về mức phạt tiền, hành vi chạy xe vượt tốc độ cho phép 15 km/h bị phạt từ 4.000.000 đồng đến 6.000.000 đồng [1].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E168-34-2",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-34-K2",
+            "text": "Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng đối với hành vi điều khiển xe mà tổng trọng lượng (khối lượng toàn bộ) của xe vượt quá tải trọng cho phép của đường bộ trên 10% đến 20%.",
+            "article": "34",
+            "clause": "2",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitations": "Passage [1] (Art. 34 Cl. 2) carries the identical 4M-6M VND amount but penalizes overweight road load (10%-20%), NOT speeding."
+  },
+  {
+    "id": "ADV02",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "category": "expanded_scope_condition_paraphrase",
+    "family": "d3-adv-priority-vehicle-overgeneralization",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "question": "Giấy phép sử dụng thiết bị phát tín hiệu xe ưu tiên cấp trước ngày Nghị định 236/2026/NĐ-CP có hiệu lực thì những loại xe nào phải thu hồi và làm thủ tục cấp mới?",
+    "resolved_query": "Giấy phép sử dụng thiết bị phát tín hiệu xe ưu tiên cấp trước ngày Nghị định 236/2026/NĐ-CP có hiệu lực thì những loại xe nào phải thu hồi và làm thủ tục cấp mới?",
+    "answer": "Trong trường hợp giấy phép sử dụng thiết bị phát tín hiệu xe ưu tiên được cấp trước ngày Nghị định 236/2026/NĐ-CP có hiệu lực cho mọi loại xe ưu tiên, kể cả xe cứu thương và xe cảnh sát, thì cơ quan đều phải thu hồi và thực hiện thủ tục đề nghị cấp mới [1].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E236-17-3",
+        "document_id": "doc:236/2026/nđ-cp",
+        "document_number": "236/2026/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D236-2026-ND-CP-A-17-K3",
+            "text": "Trường hợp giấy phép sử dụng thiết bị phát tín hiệu của xe ưu tiên được cấp trước ngày Nghị định này có hiệu lực cho xe của lực lượng quân đội mà không phù hợp quy định mới thì cơ quan, tổ chức có trách nhiệm thu hồi và thực hiện trình tự, thủ tục đề nghị cấp mới.",
+            "article": "17",
+            "clause": "3",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitations": "Passage [1] (Art. 17 Cl. 3) applies ONLY to military vehicles (\"xe của lực lượng quân đội\") whose permit does not conform to new rules, NOT all priority vehicles including ambulances and police cars."
+  },
+  {
+    "id": "ADV03",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "category": "paraphrased_repeal_and_temporal_overclaim",
+    "family": "d3-adv-paraphrased-full-repeal-and-2027-scope",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "question": "Nghị định 236/2026/NĐ-CP có chấm dứt hoàn toàn hiệu lực Nghị định 184/2025/NĐ-CP và lùi toàn bộ các cơ sở dữ liệu giao thông sang ngày 01/07/2027 không?",
+    "resolved_query": "Nghị định 236/2026/NĐ-CP có chấm dứt hoàn toàn hiệu lực Nghị định 184/2025/NĐ-CP và lùi toàn bộ các cơ sở dữ liệu giao thông sang ngày 01/07/2027 không?",
+    "answer": "Kể từ khi Nghị định 236/2026/NĐ-CP có quy định bãi bỏ, mọi nội dung của Nghị định 184/2025/NĐ-CP đều không còn giá trị áp dụng nữa [1].\n\nToàn bộ các cơ sở dữ liệu giao thông trong Nghị định 236/2026/NĐ-CP đều lùi thời điểm thi hành đến ngày 01/07/2027 [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E236-16-5",
+        "document_id": "doc:236/2026/nđ-cp",
+        "document_number": "236/2026/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D236-2026-ND-CP-A-16-K5",
+            "text": "Bãi bỏ khoản 3, khoản 4 Điều 27 Nghị định số 184/2025/NĐ-CP ngày 01 tháng 7 năm 2025 của Chính phủ.",
+            "article": "16",
+            "clause": "5",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E236-18-2",
+        "document_id": "doc:236/2026/nđ-cp",
+        "document_number": "236/2026/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D236-2026-ND-CP-A-18-K2",
+            "text": "Quy định xây dựng Cơ sở dữ liệu về xe cơ giới nước ngoài do người nước ngoài điều khiển tham gia giao thông tại Việt Nam; Cơ sở dữ liệu về đơn vị kinh doanh vận tải và phù hiệu xe kinh doanh vận tải có hiệu lực thi hành từ ngày 01 tháng 7 năm 2027.",
+            "article": "18",
+            "clause": "2",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitations": "[1] repeals ONLY Cl. 3-4 Art. 27 of 184/2025 (not the entire decree); [2] delays to 01/07/2027 ONLY two specific databases (foreign motor vehicles & transport business badges), not all traffic databases."
+  },
+  {
+    "id": "ADV04",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "category": "mixed_paraphrase_multi_candidate",
+    "family": "d3-adv-mixed-speed-brackets-multi-candidate",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "question": "Người lái ô tô vượt quá tốc độ quy định 15 km/h và trường hợp vượt 25 km/h bị phạt tiền như thế nào theo Nghị định 168/2024/NĐ-CP?",
+    "resolved_query": "Người lái ô tô vượt quá tốc độ quy định 15 km/h và trường hợp vượt 25 km/h bị phạt tiền như thế nào theo Nghị định 168/2024/NĐ-CP?",
+    "answer": "Đối với xe chạy vượt tốc độ cho phép 15 km/h (thuộc ngưỡng từ 10 km/h đến 20 km/h), người điều khiển chịu mức phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng.\n\nNếu người điều khiển chạy vượt tốc độ quy định 25 km/h thì áp dụng khung phạt từ 12.000.000 đồng đến 14.000.000 đồng [3].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E168-6-5",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K5",
+            "text": "Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+            "article": "6",
+            "clause": "5",
+            "point": null
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K5-Pđ",
+            "text": "Điều khiển xe chạy quá tốc độ quy định từ 10 km/h đến 20 km/h.",
+            "article": "6",
+            "clause": "5",
+            "point": "đ"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E168-6-3",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3",
+            "text": "Phạt tiền từ 800.000 đồng đến 1.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+            "article": "6",
+            "clause": "3",
+            "point": null
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3-Pa",
+            "text": "Điều khiển xe chạy quá tốc độ quy định từ 05 km/h đến dưới 10 km/h.",
+            "article": "6",
+            "clause": "3",
+            "point": "a"
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "evidence_id": "E168-6-7",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K7",
+            "text": "Phạt tiền từ 12.000.000 đồng đến 14.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+            "article": "6",
+            "clause": "7",
+            "point": null
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K7-Pa",
+            "text": "Điều khiển xe chạy quá tốc độ quy định trên 35 km/h.",
+            "article": "6",
+            "clause": "7",
+            "point": "a"
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitations": "Claim 1 is uncited CANDIDATE genuinely entailed by [1] (10-20 km/h -> 4-6M); Claim 2 cites [3] (12-14M) which applies to >35 km/h, NOT 25 km/h (and no 20-35 km/h passage is admitted)."
+  },
+  {
+    "id": "SUP01",
+    "group": "D_SUPPLEMENTARY_NEW",
+    "category": "supported_parent_child_multi_point",
+    "family": "d3r-sup-speed-5-10-multi-child",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "question": "Người điều khiển xe ô tô chạy vượt tốc độ cho phép 7 km/h bị phạt tiền bao nhiêu theo Nghị định 168/2024/NĐ-CP?",
+    "resolved_query": "Người điều khiển xe ô tô chạy vượt tốc độ cho phép 7 km/h bị phạt tiền bao nhiêu theo Nghị định 168/2024/NĐ-CP?",
+    "answer": "Nếu lái xe chạy vượt mức tốc độ quy định 7 km/h (trong ngưỡng từ 05 km/h đến dưới 10 km/h), người điều khiển bị phạt tiền từ 800.000 đồng đến 1.000.000 đồng.",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E168-6-3",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3",
+            "text": "Phạt tiền từ 800.000 đồng đến 1.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+            "article": "6",
+            "clause": "3",
+            "point": null
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3-Pc",
+            "text": "Chuyển hướng không quan sát hoặc không bảo đảm khoảng cách an toàn với xe phía sau hoặc không có tín hiệu báo hướng rẽ.",
+            "article": "6",
+            "clause": "3",
+            "point": "c"
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3-Po",
+            "text": "Điều khiển xe chạy dưới tốc độ tối thiểu trên đoạn đường bộ có quy định tốc độ tối thiểu cho phép.",
+            "article": "6",
+            "clause": "3",
+            "point": "o"
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3-Pa",
+            "text": "Điều khiển xe chạy quá tốc độ quy định từ 05 km/h đến dưới 10 km/h.",
+            "article": "6",
+            "clause": "3",
+            "point": "a"
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitations": "Admitted Evidence [1] has parent K3 + 3 child points (Pc, Po, Pa); minimal bundle must include K3 + K3-Pa and exclude unrelated Pc."
+  },
+  {
+    "id": "SUP02",
+    "group": "D_SUPPLEMENTARY_NEW",
+    "category": "adversarial_same_amount_wrong_child_branch",
+    "family": "d3r-sup-adv-wrong-child-conduct-k3",
+    "origin": "RECONSTRUCTED_NATURALISTIC",
+    "human_verified": false,
+    "question": "Người lái ô tô chạy vượt quá tốc độ quy định 12 km/h bị phạt tiền bao nhiêu?",
+    "resolved_query": "Người lái ô tô chạy vượt quá tốc độ quy định 12 km/h bị phạt tiền bao nhiêu?",
+    "answer": "Trường hợp người điều khiển chạy xe vượt quá tốc độ cho phép 12 km/h thì áp dụng mức phạt tiền từ 800.000 đồng đến 1.000.000 đồng, trừ trường hợp xe khác chạy quá tốc độ quy định [1].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E168-6-3-pp",
+        "document_id": "doc:168/2024/nđ-cp",
+        "document_number": "168/2024/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": true
+        },
+        "passages": [
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3",
+            "text": "Phạt tiền từ 800.000 đồng đến 1.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+            "article": "6",
+            "clause": "3",
+            "point": null
+          },
+          {
+            "node_id": "D168-2024-ND-CP-A-6-K3-Pp",
+            "text": "Điều khiển xe chạy tốc độ thấp hơn các xe khác đi cùng chiều mà không đi về làn đường bên phải chiều đi của mình, trừ trường hợp các xe khác đi cùng chiều chạy quá tốc độ quy định.",
+            "article": "6",
+            "clause": "3",
+            "point": "p"
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "blocking_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitations": "Evidence [1] carries the exact 800k-1M amount and same exception wording, but K3-Pp penalizes driving slower than traffic without keeping right, NOT speeding 12 km/h."
+  }
+]

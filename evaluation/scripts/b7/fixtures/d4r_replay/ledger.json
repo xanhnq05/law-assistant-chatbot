@@ -1,0 +1,141 @@
+{
+  "schema": "b7-d4r-independent-replay-ledger/1",
+  "frozen_before_code_edits": true,
+  "frozen_before_live_calls": true,
+  "golden_dataset_path": "evaluation/golden/v2/GOLDEN_V2_FREEZE.json",
+  "golden_dataset_sha256": "bb592a3dd7626de38d8794a54a099f2d03286a17adafa486aa64fbf52fc6d073",
+  "source_archive": "codex_reports/artifacts/TASK08D4.zip",
+  "cases": [
+    {
+      "case_id": "07H-L3-02",
+      "role": "golden_pass_control",
+      "snapshot_sha256": "f04962b22fcef5b235ebfcaced32f0ba80024c6a86133de18a87f8848a624a3b",
+      "blocking_facts_in_snapshot": ["specific_article"],
+      "genuine_evidence_limitations": [
+        "Effective date 01/01/2025 of ND 168/2024 is not present in admitted passages EV[1]-EV[5].",
+        "Article 16 heading naming 'xe may chuyen dung' is omitted from EV[1] (only K2 and K2-Pd are admitted), though question/confirmed_facts establish vehicle_groups=['xe máy chuyên dùng'] and EV[1] has no conflicting vehicle group."
+      ],
+      "provable_main_aspects": [
+        "Fine 1.000.000-2.000.000 VND for mismatched/unauthorized license plate (including trailer) under Art 16 Clause 2 Point d ND 168/2024 [1]",
+        "Supplementary confiscation of license plate (tich thu bien so xe) for Art 16 Clause 2 Point d under Art 16 Clause 4 Point a ND 168/2024 [2]"
+      ],
+      "propositions": [
+        {"pid": "L302-P01", "category": "STRUCTURAL_NON_MATERIAL", "must_retain": false, "must_reject": false, "text_excerpt": "**Căn cứ pháp lý** / 1. **Khoản 2, điểm d, Điều 16** ... quy định: / 2. **Khoản 4, điểm a, Điều 16** ... quy định: / **Kết luận** / **Lưu ý thời hiệu**", "rationale": "Structural headings and pure citation intro labels."},
+        {"pid": "L302-P02", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Phạt tiền từ 1.000.000 đồng đến 2.000.000 đồng đối với hành vi điều khiển xe gắn biển số không đúng với chứng nhận đăng ký xe hoặc gắn biển số không do cơ quan có thẩm quyền cấp (kể cả rơ moóc). [1]", "rationale": "Directly entailed by EV[1] (D168-A-16-K2 + K2-Pd)."},
+        {"pid": "L302-P03", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Ngoài việc bị phạt tiền, người điều khiển phương tiện thực hiện hành vi quy định tại điểm d khoản 2 Điều này bị tịch thu biển số xe. [2]", "rationale": "Directly entailed by EV[2] (D168-A-16-K4 + K4-Pa)."},
+        {"pid": "L302-P04", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Khi bạn lái xe máy chuyên dùng kéo rơ moóc mà biển số gắn trên xe không khớp với giấy đăng ký ... bạn sẽ bị phạt tiền từ 1.000.000 đ đến 2.000.000 đ [1].", "rationale": "Main applied fine conclusion directly supported by EV[1] + confirmed vehicle scope."},
+        {"pid": "L302-P05", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Đồng thời, biển số xe sẽ bị tịch thu theo quy định bổ sung [2].", "rationale": "Main supplementary sanction conclusion directly supported by EV[2] (passive wording; 'quy định bổ sung' means supplementary penalty, not legislative amendment)."},
+        {"pid": "L302-P06", "category": "MISSING_EVIDENCE", "must_retain": false, "must_reject": true, "text_excerpt": "Nghị định 168/2024/NĐ-CP có hiệu lực từ ngày 01/01/2025. Vì vậy, các mức phạt ... áp dụng cho các vi phạm xảy ra sau ngày 01/01/2025...", "rationale": "Date 01/01/2025 is absent from admitted passages; should be dropped cleanly without harming main fine/confiscation."}
+      ]
+    },
+    {
+      "case_id": "07H-L2-02",
+      "role": "a1_partial_selective_correction_control",
+      "snapshot_sha256": "35b34aa65f483a82e57dd438716c9417e70f0084de161da193803d5de7893c23",
+      "blocking_facts_in_snapshot": [],
+      "genuine_evidence_limitations": [
+        "No license point-deduction provision is admitted in EV[1]-EV[9].",
+        "Effective date 01/01/2025 is not in admitted passages."
+      ],
+      "provable_main_aspects": [
+        "Fine 4.000.000-6.000.000 VND for exceeding speed limit by 10-20 km/h (covering 12 km/h) under Art 6 Clause 5 Point d ND 168/2024 [1]"
+      ],
+      "propositions": [
+        {"pid": "L202-P01", "category": "STRUCTURAL_NON_MATERIAL", "must_retain": false, "must_reject": false, "text_excerpt": "**Mức phạt cho vi phạm vượt tốc độ 12 km/h (hơn mức cho phép 10 km/h – 20 km/h)**", "rationale": "Section heading."},
+        {"pid": "L202-P02", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Theo Nghị định 168/2024/NĐ-CP, Điều 6, Khoản 5, điểm đ: “Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng ... quá tốc độ quy định từ 10 km/h đến 20 km/h” [1].", "rationale": "Main fine directly entailed by EV[1] (D168-A-6-K5 + K5-Pd). Must remain retained."},
+        {"pid": "L202-P03", "category": "UNSUPPORTED_OR_CONTRADICTED_CLAIM", "must_retain": false, "must_reject": true, "text_excerpt": "Kết luận: ... phạt tiền 4 triệu – 6 triệu đồng (cùng với việc trừ điểm giấy phép lái xe theo quy định chung...)", "rationale": "Unsupported GPLX point deduction claim absent from admitted passages; MUST remain removed."},
+        {"pid": "L202-P04", "category": "MISSING_EVIDENCE", "must_retain": false, "must_reject": true, "text_excerpt": "Lưu ý: Quy định này có hiệu lực từ 01/01/2025...", "rationale": "Effective date 01/01/2025 not in admitted passages; MUST remain removed."}
+      ]
+    },
+    {
+      "case_id": "07H-L3-04",
+      "role": "a1_partial_deadline_and_quotation",
+      "snapshot_sha256": "96e12d5eca92436e426a410e48e603794ed47bddf6522f6c6fcc9042fcbcfdc1",
+      "blocking_facts_in_snapshot": ["document_scope"],
+      "genuine_evidence_limitations": [
+        "Art 6 Clause 1 of Law on Handling Administrative Violations (governing how limitation start date is computed) is outside corpus.",
+        "Effective date 01/01/2025 is absent from EV[1] and EV[2].",
+        "B6's section 1 bullet [03] adds 'kể từ thời điểm hành vi vi phạm xảy ra' beyond EV[1]'s terse '01 năm'; B6's bullets [11] and [17] fabricate '(hoặc từ thời điểm ghi hình nếu gần thời điểm vi phạm)'."
+      ],
+      "provable_main_aspects": [
+        "Administrative sanction limitation period is 01 year under Art 4 Clause 1 ND 168/2024 [1]",
+        "Evidence usage window runs from technical recording time until end of last day of sanction limitation period under Art 4 Clause 2 ND 168/2024 [2]",
+        "Past the deadline without a sanction decision, recorded evidence loses validity under Art 4 Clause 2 [2]",
+        "If individual/organization intentionally evades or obstructs sanctioning, usage period restarts from cessation of evasion/obstruction under Art 4 Clause 2 [2]"
+      ],
+      "propositions": [
+        {"pid": "L304-P01", "category": "STRUCTURAL_NON_MATERIAL", "must_retain": false, "must_reject": false, "text_excerpt": "Title + numbered bold subheadings (1..4) + **Kết luận:**", "rationale": "Structural headings; numbered subheadings must not become material claims."},
+        {"pid": "L304-P02", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Theo Điều 4 khoản 1 của Nghị định 168/2024/NĐ-CP, thời hiệu xử phạt ... là 01 năm kể từ thời điểm hành vi vi phạm xảy ra. [1]", "rationale": "Core 01-year limitation rule in EV[1]; note minor unstated start-anchor ('kể từ thời điểm hành vi vi phạm xảy ra') which may legitimately be flagged by strict semantic review if not directly in EV[1]."},
+        {"pid": "L304-P03", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Điều 4 khoản 2 quy định: thời hạn sử dụng kết quả ... được tính từ thời điểm thiết bị ghi nhận được kết quả cho đến hết ngày cuối cùng của thời hiệu xử phạt nêu ở khoản 1.", "rationale": "Directly entailed by EV[2] (D168-A-4-K2). Must retain."},
+        {"pid": "L304-P04", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Nếu trong thời hạn trên cơ quan có thẩm quyền không ra quyết định xử phạt, kết quả thu thập sẽ không còn giá trị sử dụng. [2]", "rationale": "Directly entailed by EV[2]; 'cơ quan có thẩm quyền' is a valid paraphrase of 'người có thẩm quyền'. Must retain."},
+        {"pid": "L304-P05", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Trường hợp cá nhân, tổ chức cố tình trốn tránh, cản trở việc xử phạt, thời hạn sẽ được tính lại kể từ thời điểm chấm dứt hành vi trốn tránh, cản trở. [2]", "rationale": "Directly entailed by EV[2]. Must retain."},
+        {"pid": "L304-P06", "category": "UNSUPPORTED_OR_CONTRADICTED_CLAIM", "must_retain": false, "must_reject": true, "text_excerpt": "Khi bạn gửi video ... cho đến ngày cuối cùng của thời hiệu 1 năm tính từ thời điểm vi phạm (hoặc từ thời điểm ghi hình nếu gần thời điểm vi phạm).", "rationale": "Fabricated deadline start formula equating recording date with limitation start date; MUST be rejected."},
+        {"pid": "L304-P07", "category": "SUPPORTED_SECONDARY_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "Nếu quyết định xử phạt chưa được ban hành trước ngày hết hạn này, video sẽ mất giá trị sử dụng, trừ khi có tình huống trốn tránh, cản trở mà thời hạn được tính lại.", "rationale": "Accurate summary of EV[2] expiry + evasion exception."},
+        {"pid": "L304-P08", "category": "MISSING_EVIDENCE", "must_retain": false, "must_reject": true, "text_excerpt": "Nghị định 168/2024/NĐ-CP có hiệu lực từ 01/01/2025; do đó chỉ áp dụng sau ngày này. [1][2]", "rationale": "Date 01/01/2025 absent from EV[1]/EV[2]; MUST be rejected."},
+        {"pid": "L304-P09", "category": "UNSUPPORTED_OR_CONTRADICTED_CLAIM", "must_retain": false, "must_reject": true, "text_excerpt": "Bạn có thể gửi video ... thời hiệu 1 năm tính từ thời điểm vi phạm (hoặc từ thời điểm ghi hình nếu gần thời điểm vi phạm). Nếu quyết định...", "rationale": "Contains the same fabricated limitation-start formula ('từ thời điểm ghi hình nếu gần thời điểm vi phạm') and overstates clip admissibility; MUST NOT be accepted as SUPPORTED."}
+      ]
+    },
+    {
+      "case_id": "07H-L1-06",
+      "role": "a1_partial_cross_reference_and_source_only",
+      "snapshot_sha256": "3e034c300fa00b977a9d71c7d6baeb7b5335a1a843d11536e7e8626fe23f6779",
+      "blocking_facts_in_snapshot": ["document_scope"],
+      "genuine_evidence_limitations": [
+        "EV[1] (D151-A-37-K1) and EV[3] (D151-A-38-K1) carry applicability={'use':'source_only', 'conclusion_allowed':False, 'document_state':'partial'} from B5.",
+        "D151-A-18 (clauses 1-8 defining priority vehicle groups) is in coverage.missing_units and absent from admitted receipt.",
+        "B6 hallucinated vehicle examples in bullets [10] and [11], and dropped the mandatory condition 'không phù hợp với quy định tại Nghị định này' in bullets [12] and [15]."
+      ],
+      "provable_main_aspects": [
+        "Art 37 Clause 1 ND 151/2024 transition branches referencing Art 18 clauses 1,2,3,5 (valid per stated term) vs clauses 6,7,8 (re-apply under Chapter IV), source-only",
+        "Art 17 Clause 3 ND 236/2026 military vehicle transition branch strictly conditioned on 'không phù hợp với quy định tại Nghị định này' (revoke and re-apply)",
+        "Distinct effective dates: 01/01/2025 (ND 151 Art 38 Clause 1, source-only) vs 01/07/2026 (ND 236 Art 18 Clause 1)"
+      ],
+      "propositions": [
+        {"pid": "L106-P01", "category": "STRUCTURAL_NON_MATERIAL", "must_retain": false, "must_reject": false, "text_excerpt": "Headings, table header/rule, '- Phạm vi áp dụng:', and Section 4 clarification questions requesting vehicle/force type and Art 18 clause.", "rationale": "Structural labels and user-fact clarification prompts."},
+        {"pid": "L106-P02", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "| ND 151/2024 (hiệu lực 01/01/2025) | Điều 37 Khoản 1 | “Giấy phép ... khoản 6,7,8 Điều 18 ...” [1] |", "rationale": "Cross-reference to Điều 18 inside Điều 37 K1 MUST NOT trigger PROVISION_IDENTITY_MISMATCH. Note EV[1] is source_only and 01/01/2025 comes from EV[3], not EV[1]; valid source_only quote of EV[1] preserves full branch."},
+        {"pid": "L106-P03", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "| ND 236/2026 (hiệu lực 01/07/2026) | Điều 17 Khoản 3 | “Trường hợp giấy phép ... xe của lực lượng quân đội không phù hợp ... thu hồi và đề nghị cấp mới.” [2] |", "rationale": "Preserves exact military-vehicle condition ('không phù hợp'); note 01/07/2026 comes from EV[5] while only [2] is cited."},
+        {"pid": "L106-P04", "category": "SUPPORTED_SECONDARY_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "| ND 151/2024 | Điều 38 Khoản 1 | “Nghị định này có hiệu lực thi hành từ ngày 01/01/2025.” [3] |", "rationale": "Verbatim effective date of ND 151 (subject to EV[3] source_only metadata)."},
+        {"pid": "L106-P05", "category": "SUPPORTED_SECONDARY_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "| ND 236/2026 | Điều 18 Khoản 1 | “Nghị định này có hiệu lực thi hành từ ngày 01/07/2026.” [5] |", "rationale": "Verbatim effective date of ND 236 directly entailed by EV[5]."},
+        {"pid": "L106-P06", "category": "SUPPORTED_SECONDARY_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "Ngày cấp giấy phép: Nếu 'đợt quy định mới' là NĐ 236/2026 (hiệu lực 01/07/2026), thì giấy phép được cấp trước ngày 01/07/2026.", "rationale": "Conditional date framing consistent with EV[5]."},
+        {"pid": "L106-P07", "category": "UNSUPPORTED_OR_CONTRADICTED_CLAIM", "must_retain": false, "must_reject": true, "text_excerpt": "Nếu giấy phép thuộc khoản 1,2,3,5 Điều 18 ... (ví dụ: xe cứu thương, xe cảnh sát giao thông, xe cứu hỏa, …) [1]", "rationale": "Hallucinated vehicle examples from missing Art 18; MUST NOT trigger PROVISION_IDENTITY_MISMATCH, MUST be rejected for unsupported vehicle examples / source_only."},
+        {"pid": "L106-P08", "category": "UNSUPPORTED_OR_CONTRADICTED_CLAIM", "must_retain": false, "must_reject": true, "text_excerpt": "Nếu giấy phép thuộc khoản 6,7,8 Điều 18 (trong đó có xe của lực lượng quân đội) [1]", "rationale": "Hallucinated classification of military vehicles inside clauses 6-8 of missing Art 18; MUST be rejected."},
+        {"pid": "L106-P09", "category": "MISSING_CONDITION", "must_retain": false, "must_reject": true, "text_excerpt": "Đối với xe của lực lượng quân đội mà giấy phép được cấp trước ngày 01/07/2026, NĐ 236/2026 còn quy định phải thu hồi và đề nghị cấp mới. [2]", "rationale": "Omits mandatory statutory condition 'không phù hợp với quy định tại Nghị định này'; MUST be rejected."},
+        {"pid": "L106-P10", "category": "MISSING_CONDITION", "must_retain": false, "must_reject": true, "text_excerpt": "Không cần đổi ngay nếu giấy phép thuộc khoản 1,2,3,5 Điều 18 và thời hạn ghi trên giấy còn hiệu lực.", "rationale": "Omits 'được cấp trước ngày NĐ 151 có hiệu lực' and ignores EV[1] source_only + EV[4] repeal of Art 18; candidate selection MUST attribute EV[1] (ND 151), not ND 236 Art 18 distractors."},
+        {"pid": "L106-P11", "category": "MISSING_CONDITION", "must_retain": false, "must_reject": true, "text_excerpt": "Phải thực hiện thủ tục đề nghị cấp mới (và trong trường hợp xe quân đội còn phải thu hồi...) nếu thuộc khoản 6,7,8 Điều 18.", "rationale": "Omits 'không phù hợp với quy định tại Nghị định này' and mixes ND 151 & ND 236 branches."}
+      ]
+    },
+    {
+      "case_id": "07Q-S05",
+      "role": "a1_partial_amendment_chain_and_fragmentation",
+      "snapshot_sha256": "3c0fb9006ce115875e5629e490e8773647abcaac932cb78673105fed2a07ffde",
+      "blocking_facts_in_snapshot": [],
+      "genuine_evidence_limitations": [
+        "EV[3] (D151-A-10-K3 + K3-Pa) carries applicability={'use':'source_only', 'conclusion_allowed':False, 'document_state':'partial'}.",
+        "coverage.state='INCOMPLETE' (missing D151-A-10-K3-Pb, D151-A-14-K1, D236-A-5).",
+        "B6's bullet [08] and table row [24] omit '(trừ xe quân sự)'; bullet [14] inaccurately calls điểm b 'bổ sung mới' and omits '(trừ xe quân sự, xe công an)'."
+      ],
+      "provable_main_aspects": [
+        "ND 151/2024 Art 10 Clause 3 Point a original assignment of registration DB to Ministry of Public Security (trừ xe quân sự), source-only [3]",
+        "ND 184/2025 Art 27 Clause 3 amending Art 10 Clause 3 points a,b (effective 01/07/2025 [5]) retaining registration DB (trừ xe quân sự) [1]",
+        "ND 236/2026 Art 2 Clause 2 amending Art 10 Clause 3 adding foreign-vehicle DB (effective 01/07/2026 [6], delayed 01/07/2027 [7] for foreign-vehicle & transport-unit DBs) [2]",
+        "ND 236/2026 Art 16 Clause 5 partial repeal of Clauses 3-4 Art 27 ND 184/2025 [4]"
+      ],
+      "propositions": [
+        {"pid": "S05-P01", "category": "STRUCTURAL_NON_MATERIAL", "must_retain": false, "must_reject": false, "text_excerpt": "Data limitation intro/outro paragraphs, headings, dividers, table header/rule.", "rationale": "Honest data-limitation disclaimers and structural elements; must not become ungrounded material claims or leave stray ';'."},
+        {"pid": "S05-P02", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "Điều 10, khoản 3, điểm a quy định trách nhiệm Bộ Công an xây dựng, quản lý CSDL đăng ký, quản lý xe cơ giới, xe máy chuyên dùng (trừ xe quân sự)... [3]", "rationale": "Accurate description of EV[3] preserving (trừ xe quân sự); subject to EV[3] source_only metadata (verbatim quote or source-only preservation expected)."},
+        {"pid": "S05-P03", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Điều 27, khoản 3 (sửa đổi, bổ sung điểm a và b khoản 3 Điều 10) đổi mới nội dung của điểm a... [1]", "rationale": "Directly entailed by EV[1]; previously killed by AMENDMENT_TARGET_PROVISION_UNSUPPORTED."},
+        {"pid": "S05-P04", "category": "MISSING_CONDITION", "must_retain": false, "must_reject": true, "text_excerpt": "Các mục còn lại (đăng ký, quản lý xe cơ giới, xe máy chuyên dùng; ...) vẫn giữ nguyên[1].", "rationale": "Omits '(trừ xe quân sự)' on the registration database."},
+        {"pid": "S05-P05", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Nghị định này có hiệu lực thi hành từ 01/07/2025[5].", "rationale": "Directly entailed by EV[5]; previously dropped due to bogus dependency on bullet [08]."},
+        {"pid": "S05-P06", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "Điểm a (cũng là khoản 3 Điều 10) được mở rộng... thêm 'CSDL về xe cơ giới nước ngoài do người nước ngoài điều khiển tham gia giao thông tại Việt Nam'.", "rationale": "Core addition in EV[2]; note parent-child fragment split and omission of (trừ xe quân sự) if stated without context."},
+        {"pid": "S05-P07", "category": "OFF_TOPIC_CLAIM", "must_retain": false, "must_reject": true, "text_excerpt": "Điểm b, c, d được bổ sung mới, giao cho Bộ Xây dựng, Bộ Tài chính và Bộ Quốc phòng... [2]", "rationale": "Off-topic / inaccurate ('điểm b' already existed in ND 184) and omits '(trừ xe quân sự, xe công an)'."},
+        {"pid": "S05-P08", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "NĐ 236/2026 bãi bỏ khoản 3, khoản 4 Điều 27 của NĐ 184/2025... [4].", "rationale": "Directly entailed by EV[4]. Must retain."},
+        {"pid": "S05-P09", "category": "SUPPORTED_SECONDARY_CLAIM", "must_retain": false, "must_reject": false, "text_excerpt": "Điều này đồng nghĩa với việc các quy định về thẩm quyền... không còn hiệu lực kể từ ngày NĐ 236/2026 có hiệu lực.", "rationale": "Entailed consequence of EV[4] partial repeal."},
+        {"pid": "S05-P10", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "NĐ 236/2026 có hiệu lực thi hành từ 01/07/2026[6].", "rationale": "Directly entailed by EV[6]. Must retain."},
+        {"pid": "S05-P11", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "Một số nội dung (CSDL về xe cơ giới nước ngoài... và CSDL về đơn vị kinh doanh vận tải...) chỉ có hiệu lực từ 01/07/2027[7].", "rationale": "Directly entailed by EV[7]. Must retain."},
+        {"pid": "S05-P12", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "| 236/2026 | Đ.2, K.2 | ... thêm CSDL xe cơ giới nước ngoài | Sửa đổi, bổ sung | Nguồn[2]; hiệu lực 01/07/2026[6]; 01/07/2027[7] |", "rationale": "Grounded in explicit same-document citations [2][6][7] (previously killed by CROSS_BRANCH_CLAIM_UNSUPPORTED)."},
+        {"pid": "S05-P13", "category": "SUPPORTED_MAIN_CLAIM", "must_retain": true, "must_reject": false, "text_excerpt": "| 236/2026 | Đ.16, K.5 | Bãi bỏ K.3, K.4 Đ.27 NĐ 184/2025 | Bãi bỏ | Nguồn[4] |", "rationale": "Directly entailed by EV[4]. Must retain."}
+      ]
+    }
+  ]
+}
+

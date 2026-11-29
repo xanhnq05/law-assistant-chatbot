@@ -74,10 +74,12 @@ def test_heading_between_article_and_clause_is_not_numbered(run_pipeline, verify
     clause = make_block(2, document="D-CLAUSE", score=0.1)
     for field in ("law_document_number", "law_document_type", "chapter_title"):
         clause.pop(field)
+    article = article_block()
+    answer = f'{article["article_text"]} [1]\n\n{clause["clause_text"]} [2]'
     response, receipt, prompt = run_pipeline(
-        [article_block(), chapter_block(), clause], verify=verify, answer="Căn cứ [1] và [2].",
+        [article, chapter_block(), clause], verify=verify, answer=answer,
     )
-    assert response.answer == "Căn cứ [1] và [2]."
+    assert response.answer == answer
     assert [item["citation_index"] for item in receipt["items"]] == [1, None, 2]
     assert receipt["items"][1]["reason"] == "STRUCTURAL_CONTEXT_ONLY"
     assert not receipt["items"][1]["sent"]

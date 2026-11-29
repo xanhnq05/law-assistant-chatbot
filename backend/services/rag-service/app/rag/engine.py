@@ -74,7 +74,8 @@ class RagEngine:
             raise ValueError("WRITER_READER_EMBEDDING_CONFIG_MISMATCH")
         if not GROQ_API_KEY:
             raise RuntimeError("Missing GROQ_API_KEY in env")
-        log.info("Loading LLM (Groq main=%s, verifier=%s) ...", GROQ_MODEL, GROQ_MODEL_FAST)
+        verifier_model = "openai/gpt-oss-20b"
+        log.info("Loading LLM (Groq main=%s, verifier=%s) ...", GROQ_MODEL, verifier_model)
         # TASK07G4N: wrap each client in a transparent usage recorder so the
         # evaluation can report real input/output token usage per step. The
         # recorder observes the provider response; it never alters a request.
@@ -96,8 +97,12 @@ class RagEngine:
         )
         self.verifier_llm = UsageRecordingChatGroq(
             ChatGroq(
-                model=GROQ_MODEL_FAST,
+                model=verifier_model,
                 temperature=0,
+                reasoning_effort="low",
+                max_tokens=2400,
+                timeout=8.0,
+                max_retries=0,
                 api_key=GROQ_API_KEY,
             )
         )

@@ -1,0 +1,15 @@
+{
+  "schema": "b7-evaluation/2",
+  "status": "FROZEN_FOR_OFFLINE_BENCHMARK_AGENT_AUTHORED_NOT_HUMAN_VERIFIED",
+  "origin": "RECONSTRUCTED_NATURALISTIC",
+  "fixture_count": 18,
+  "development_count": 12,
+  "holdout_count": 6,
+  "deterministic_resolvable_count": 15,
+  "semantic_judge_cases_count": 3,
+  "sha256": {
+    "fixtures.json": "9c3f36b61209a06970bce57e36d0138640bedc4acd62c40c1e60d3ca6be023f3",
+    "expected.json": "6c59e26d2d24626c93db7d46dc82de6db8ef30358a93d2faa6048ebf588b0e0c",
+    "RUBRIC.md": "9122182ebc3a072e223e80b58981d0ca847cd301e7d716ed54c5ee32ce02e530"
+  }
+}

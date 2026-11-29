@@ -1,0 +1,16 @@
+{
+  "schema": "b7-d4r-replay-manifest/1",
+  "frozen_before_code_edits": true,
+  "frozen_before_live_calls": true,
+  "sha256": {
+    "ledger.json": "0f2382892fa6aafe32d57933cdfe7fcc9ef56ff7a228f237074a26b7b51d1758",
+    "RUBRIC.md": "16e3326aa3ee400ffe8c4b6a70224d6ef9e7711e4798b24209c5c55293b21db8"
+  },
+  "source_snapshots_sha256": {
+    "07H-L1-06.snapshot.json": "3e034c300fa00b977a9d71c7d6baeb7b5335a1a843d11536e7e8626fe23f6779",
+    "07H-L2-02.snapshot.json": "35b34aa65f483a82e57dd438716c9417e70f0084de161da193803d5de7893c23",
+    "07H-L3-02.snapshot.json": "f04962b22fcef5b235ebfcaced32f0ba80024c6a86133de18a87f8848a624a3b",
+    "07H-L3-04.snapshot.json": "96e12d5eca92436e426a410e48e603794ed47bddf6522f6c6fcc9042fcbcfdc1",
+    "07Q-S05.snapshot.json": "3c0fb9006ce115875e5629e490e8773647abcaac932cb78673105fed2a07ffde"
+  }
+}

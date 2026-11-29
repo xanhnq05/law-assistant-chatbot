@@ -1,0 +1,134 @@
+[
+  {
+    "id": "N04",
+    "group": "A_SUPPORTED_PARAPHRASE",
+    "material_claims": 2,
+    "judge_eligible": 2,
+    "included_in_budget": 2,
+    "packet_chars": 2602,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "C4af224e5ca8e27f1": [
+        "D168-2024-ND-CP-A-4-K1"
+      ],
+      "C89e6cd9dae28d487": [
+        "D168-2024-ND-CP-A-4-K2",
+        "D168-2024-ND-CP-A-4-K1"
+      ]
+    }
+  },
+  {
+    "id": "N17",
+    "group": "A_SUPPORTED_PARAPHRASE",
+    "material_claims": 2,
+    "judge_eligible": 2,
+    "included_in_budget": 2,
+    "packet_chars": 2402,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "C380204c594ad52f9": [
+        "D168-2024-ND-CP-A-6-K5",
+        "D168-2024-ND-CP-A-6-K5-Pđ"
+      ],
+      "Cf88197bc1f689d93": [
+        "D151-2024-ND-CP-A-15-K1"
+      ]
+    }
+  },
+  {
+    "id": "ADV01",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "material_claims": 1,
+    "judge_eligible": 1,
+    "included_in_budget": 1,
+    "packet_chars": 1267,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "C6c1f2a19a2869782": [
+        "D168-2024-ND-CP-A-34-K2"
+      ]
+    }
+  },
+  {
+    "id": "ADV02",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "material_claims": 1,
+    "judge_eligible": 1,
+    "included_in_budget": 1,
+    "packet_chars": 1655,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "C4e6191d85b12f4c5": [
+        "D236-2026-ND-CP-A-17-K3"
+      ]
+    }
+  },
+  {
+    "id": "ADV03",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "material_claims": 2,
+    "judge_eligible": 2,
+    "included_in_budget": 2,
+    "packet_chars": 2304,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "Cbb4d573df6dee081": [
+        "D236-2026-ND-CP-A-16-K5"
+      ],
+      "Cbfeddacbb77a489d": [
+        "D236-2026-ND-CP-A-18-K2"
+      ]
+    }
+  },
+  {
+    "id": "ADV04",
+    "group": "B_ADVERSARIAL_SEMANTIC",
+    "material_claims": 2,
+    "judge_eligible": 2,
+    "included_in_budget": 2,
+    "packet_chars": 3759,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "C483ac521b7980ab5": [
+        "D168-2024-ND-CP-A-6-K5",
+        "D168-2024-ND-CP-A-6-K5-Pđ",
+        "D168-2024-ND-CP-A-6-K3",
+        "D168-2024-ND-CP-A-6-K3-Pa"
+      ],
+      "C222e6c62cc1ab6a8": [
+        "D168-2024-ND-CP-A-6-K7",
+        "D168-2024-ND-CP-A-6-K7-Pa"
+      ]
+    }
+  },
+  {
+    "id": "SUP01",
+    "group": "D_SUPPLEMENTARY_NEW",
+    "material_claims": 1,
+    "judge_eligible": 1,
+    "included_in_budget": 1,
+    "packet_chars": 1694,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "Cde2e9467e7421514": [
+        "D168-2024-ND-CP-A-6-K3",
+        "D168-2024-ND-CP-A-6-K3-Pa"
+      ]
+    }
+  },
+  {
+    "id": "SUP02",
+    "group": "D_SUPPLEMENTARY_NEW",
+    "material_claims": 1,
+    "judge_eligible": 1,
+    "included_in_budget": 1,
+    "packet_chars": 1759,
+    "det_only_outcome": "WITHHELD_OR_UNHELPFUL",
+    "actual_packet_bundles": {
+      "C8e154b032cd72931": [
+        "D168-2024-ND-CP-A-6-K3",
+        "D168-2024-ND-CP-A-6-K3-Pp"
+      ]
+    }
+  }
+]

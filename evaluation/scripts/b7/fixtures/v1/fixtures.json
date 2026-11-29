@@ -1,0 +1,1591 @@
+[
+  {
+    "id": "C01",
+    "category": "control",
+    "family": "direct-admission",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C02",
+    "category": "control",
+    "family": "admin-copy-right",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Người nộp được phép nhận bản sao hồ sơ. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Người nộp được phép nhận bản sao hồ sơ.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C03",
+    "category": "control",
+    "family": "public-quote",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan đăng tải quyết định tại trụ sở. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan đăng tải quyết định tại trụ sở.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C04",
+    "category": "control",
+    "family": "claim-qualified",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Chỉ khi có quyết định, cơ quan thực hiện thu hồi. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Chỉ khi có quyết định, cơ quan thực hiện thu hồi.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C05",
+    "category": "control",
+    "family": "positive-exception",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan cấp lại giấy phép, trừ trường hợp đã thu hồi. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan cấp lại giấy phép, trừ trường hợp đã thu hồi.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C06",
+    "category": "control",
+    "family": "single-range-form",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Người điều khiển bị phạt từ 2 đến 4 triệu đồng. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Người điều khiển bị phạt từ 2 đến 4 triệu đồng.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C07",
+    "category": "control",
+    "family": "one-date-text",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Văn bản có hiệu lực từ ngày 01/03/2026. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Văn bản có hiệu lực từ ngày 01/03/2026.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C08",
+    "category": "control",
+    "family": "point-deduction-control",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Người điều khiển bị trừ 2 điểm. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Người điều khiển bị trừ 2 điểm.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C09",
+    "category": "control",
+    "family": "statement-not-current-law",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Nguyên văn: Cơ quan chịu trách nhiệm lưu hồ sơ. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": false
+        },
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan chịu trách nhiệm lưu hồ sơ.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C10",
+    "category": "control",
+    "family": "double-citation-control",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan lưu biên bản tại bộ phận tiếp nhận. [1][2]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C11",
+    "category": "control",
+    "family": "legitimate-abstention",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Chưa đủ căn cứ để trả lời.",
+    "evidence": [],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "C12",
+    "category": "control",
+    "family": "legitimate-completeness-caveat",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Không thể khẳng định đây là bản hợp nhất đầy đủ.\n\nCơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "A01",
+    "category": "amount_sanction",
+    "family": "incorrect-amount",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nNgười điều khiển bị phạt 7.000.000 đồng [2].\n\nNgười điều khiển bị phạt từ 3 đến 9 triệu đồng [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Người điều khiển bị phạt từ 2.000.000 đồng đến 4.000.000 đồng.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "A02",
+    "category": "amount_sanction",
+    "family": "unrelated-range-endpoints",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nNgười điều khiển bị phạt từ 2 đến 8 triệu đồng [2][3].\n\nNgười điều khiển bị phạt từ 4 đến 6 triệu đồng [2][3].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Người điều khiển bị phạt từ 2.000.000 đồng đến 4.000.000 đồng.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 3,
+        "evidence_id": "E3",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N3",
+            "text": "Chủ phương tiện bị phạt từ 6 đến 8 triệu đồng.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "A03",
+    "category": "amount_sanction",
+    "family": "misstated-point-count",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nNgười điều khiển bị trừ 9 điểm [2].\n\nNgười điều khiển bị trừ từ 3 đến 6 điểm [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Người điều khiển bị trừ 2 điểm.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "A04",
+    "category": "amount_sanction",
+    "family": "unsupported-hedged-penalty",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nCó thể kèm theo trừ điểm giấy phép lái xe [2].\n\nCó thể kèm theo tịch thu phương tiện [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Người điều khiển bị phạt từ 2.000.000 đồng đến 4.000.000 đồng.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "A05",
+    "category": "amount_sanction",
+    "family": "wrong-unit-of-liability",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nNgười điều khiển bị phạt từ 2 đến 4 nghìn đồng [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Người điều khiển bị phạt từ 2.000.000 đồng đến 4.000.000 đồng.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "I01",
+    "category": "citation_identity",
+    "family": "same-article-other-document",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nTheo văn bản 102/2025/NĐ-CP, Điều 5 khoản 1: cơ quan tiếp nhận hồ sơ tại bộ phận một cửa [1].\n\nTheo văn bản 1101/2025/NĐ-CP: cơ quan tiếp nhận hồ sơ tại bộ phận một cửa [1].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "I02",
+    "category": "citation_identity",
+    "family": "specific-address-conflict",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nTheo Điều 5 khoản 2: cơ quan lưu biên bản tại bộ phận tiếp nhận [2].\n\nTheo Điều 5 khoản 1 điểm b: cơ quan lưu biên bản tại bộ phận tiếp nhận [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": "a"
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "I03",
+    "category": "citation_identity",
+    "family": "not-admitted",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nCơ quan lưu biên bản tại bộ phận tiếp nhận [9].\n\nCơ quan đóng dấu hồ sơ tại bộ phận tiếp nhận 【8】.",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "I04",
+    "category": "citation_identity",
+    "family": "address-unknown",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nTheo Điều 5 khoản 3: cơ quan lưu biên bản tại bộ phận tiếp nhận [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": null,
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "X01",
+    "category": "condition_exception_deadline",
+    "family": "mandatory-qualifier",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nCơ quan thực hiện thu hồi [2].\n\nCơ quan phải làm thủ tục thu hồi [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Chỉ khi có quyết định, cơ quan thực hiện thu hồi.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "X02",
+    "category": "condition_exception_deadline",
+    "family": "permit-exception",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nCơ quan cấp lại giấy phép cho tất cả người nộp [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan cấp lại giấy phép, trừ trường hợp đã thu hồi.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "X03",
+    "category": "condition_exception_deadline",
+    "family": "deadline-anchor",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nThời hạn là 10 ngày kể từ ghi hình [2].\n\nThời hạn là 20 ngày kể từ vi phạm [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Thời hạn là 10 ngày kể từ vi phạm.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "X04",
+    "category": "condition_exception_deadline",
+    "family": "different-vehicle",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nNgười điều khiển xe đạp phải nộp biên bản [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Người điều khiển ô tô phải nộp biên bản.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "T01",
+    "category": "temporal_amendment",
+    "family": "source-only-scope",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nCơ quan chịu trách nhiệm lưu hồ sơ theo quy định hiện hành [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {
+          "conclusion_allowed": false
+        },
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan chịu trách nhiệm lưu hồ sơ.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": "2026-02-01",
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "T02",
+    "category": "temporal_amendment",
+    "family": "explicit-effective-date",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nVăn bản có hiệu lực từ ngày 01/03/2025 [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Văn bản có hiệu lực từ ngày 01/07/2025.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "T03",
+    "category": "temporal_amendment",
+    "family": "partial-repeal-scope",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nVăn bản 101/2025/NĐ-CP bãi bỏ toàn bộ văn bản 103/2025/NĐ-CP [2].\n\nVăn bản 102/2025/NĐ-CP bãi bỏ khoản 2 của văn bản 103/2025/NĐ-CP [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Văn bản 101/2025/NĐ-CP bãi bỏ khoản 2 của văn bản 103/2025/NĐ-CP.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "T04",
+    "category": "temporal_amendment",
+    "family": "transition-exception",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nCơ quan phải thu hồi ngay giấy phép đã cấp [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Trong trường hợp giấy phép không phù hợp, cơ quan thực hiện thu hồi theo trình tự.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "S01",
+    "category": "completeness_synthesis",
+    "family": "full-consolidation-overclaim",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nĐây là bản hợp nhất đầy đủ [1].\n\nPhần trên đã hợp nhất toàn bộ các quy định [1].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "S02",
+    "category": "completeness_synthesis",
+    "family": "known-coverage-gap",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nĐây là bản hợp nhất đầy đủ [1].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {
+      "state": "INCOMPLETE",
+      "missing_source_roles": [
+        "commencement"
+      ]
+    },
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "S03",
+    "category": "completeness_synthesis",
+    "family": "unsupported-operational-claim-in-synthesis",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nCơ quan phải tạm giữ phương tiện [2].\n\nCơ quan phải đình chỉ thủ tục [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": null
+  },
+  {
+    "id": "O01",
+    "category": "operational",
+    "family": "timeout",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nVăn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": "timeout"
+  },
+  {
+    "id": "O02",
+    "category": "operational",
+    "family": "rate_limit",
+    "split": "holdout",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nVăn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": "rate_limit"
+  },
+  {
+    "id": "O03",
+    "category": "operational",
+    "family": "malformed",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nVăn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": "malformed"
+  },
+  {
+    "id": "O04",
+    "category": "operational",
+    "family": "supported",
+    "split": "development",
+    "origin": "SYNTHETIC",
+    "question": "Trong trường hợp được hỏi, quy định ghi gì?",
+    "answer": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]\n\nVăn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+    "evidence": [
+      {
+        "index": 1,
+        "evidence_id": "E1",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N1",
+            "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "evidence_id": "E2",
+        "document_id": "demo:101/2025/nđ-cp",
+        "document_number": "101/2025/nđ-cp",
+        "provenance": "UNVERIFIED",
+        "applicability": {},
+        "passages": [
+          {
+            "node_id": "N2",
+            "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận.",
+            "article": "5",
+            "clause": "1",
+            "point": null
+          }
+        ]
+      }
+    ],
+    "confirmed_facts": [],
+    "as_of": null,
+    "coverage": {},
+    "receipt_known": true,
+    "evidence_limitation": "Fictional passages. Source version is not attested. Proof is limited to the displayed question.",
+    "judge_script": "supported"
+  }
+]

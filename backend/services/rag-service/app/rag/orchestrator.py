@@ -57,7 +57,7 @@ from app.rag.steps.embedding import build_embedding_text, step_embed_cleaned_que
 from app.rag.steps.followup_generator import step_generate_followups
 from app.rag.steps.generator import step_generate_answer
 from app.rag.steps.retrieval import step_retrieve_hybrid
-from app.rag.steps.verification import step_verify_answer
+from app.rag.claim_verification import step_verify_claims as step_verify_answer
 from app.rag.prompts.summary import SUMMARY_SYSTEM_PROMPT
 from app.rag.llm_usage import reset_usage, usage_scope, usage_snapshot
 
@@ -328,24 +328,20 @@ def run_pipeline(
         state.sources = build_sources_from_legal_context(state.legal_context)
     effective_verify = bool(verify and _is_verification_enabled())
     if effective_verify:
-        log.info("[B7] Verifying answer (hybrid rule + LLM-as-Judge) ...")
         with usage_scope("B7"):
-            state.verification = step_verify_answer(
+            decision = step_verify_answer(
                 verifier_llm=engine.get_verifier_llm(),
                 question=question,
                 answer=state.answer,
-                # B5 LegalContext ưu tiên hơn raw retrieved_blocks
-                # (B7 sẽ dùng citation ↔ evidence mapping để verify).
                 legal_context=state.legal_context,
+                cleaned=state.cleaned,
             )
-        from app.rag.grounding_checks import DETERMINISTIC_ISSUES
-
-        blocked_claims = sorted(DETERMINISTIC_ISSUES.intersection(state.verification.issues))
-        if blocked_claims:
-            receipt = state.legal_context.stats.get("b6_admission") or {}
-            receipt["withheld_by_verification"] = blocked_claims
-            state.answer = ("Câu trả lời chưa qua bước kiểm chứng căn cứ pháp lý. "
-                            "Bạn có thể đối chiếu các nguồn đã trích bên dưới.")
+        state.verification = decision.verification
+        state.answer = decision.final_answer
+        if decision.withheld:
+            receipt = state.legal_context.stats.get("b6_admission")
+            if isinstance(receipt, dict):
+                receipt["withheld_by_verification"] = state.verification.issues
     else:
         from app.core.models import VerificationStatus
         log.info(
@@ -481,6 +477,9 @@ def run_pipeline(
         # --- TASK07G4N: real LLM token usage per step (observation only) ---
         "llm_usage": usage_snapshot(),
     }
+
+    if effective_verify:
+        state.debug["b7"] = decision.trace
 
     if pinned is not None:
         state.debug["catalog_generation"] = pinned.generation

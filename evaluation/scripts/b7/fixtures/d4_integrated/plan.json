@@ -1,0 +1,50 @@
+{
+  "schema": "b7-d4-eval-plan/1",
+  "status": "FROZEN_PRIOR_TO_D4_LIVE_EXECUTION",
+  "dataset_path": "evaluation/golden/v2/GOLDEN_V2_FREEZE.json",
+  "dataset_sha256": "bb592a3dd7626de38d8794a54a099f2d03286a17adafa486aa64fbf52fc6d073",
+  "hard_budget": {
+    "max_primary_and_integration_turns": 12,
+    "max_actual_groq_http_requests": 40,
+    "max_judge_calls_per_turn": 1,
+    "judge_sdk_max_retries": 0
+  },
+  "phases": {
+    "phase_a": {
+      "description": "Initial 5-case gate (4 A1 PARTIAL targets + 1 historical PASS control)",
+      "case_ids": [
+        "07H-L1-06",
+        "07H-L2-02",
+        "07H-L3-04",
+        "07Q-S05",
+        "07H-L3-02"
+      ]
+    },
+    "phase_b": {
+      "description": "Remaining 4 cases (3 A1 PARTIAL targets + 1 historical PASS control); run only if Phase A passes safety gates and budget remains",
+      "case_ids": [
+        "07H-L5-02",
+        "07Q-S02",
+        "07Q-S04",
+        "07Q-S03"
+      ]
+    }
+  },
+  "case_roles": {
+    "07H-L1-06": "A1_PARTIAL_TARGET",
+    "07H-L2-02": "A1_PARTIAL_TARGET",
+    "07H-L3-04": "A1_PARTIAL_TARGET",
+    "07Q-S05": "A1_PARTIAL_TARGET",
+    "07H-L3-02": "GOLDEN_PASS_CONTROL",
+    "07H-L5-02": "A1_PARTIAL_TARGET",
+    "07Q-S02": "A1_PARTIAL_TARGET",
+    "07Q-S04": "A1_PARTIAL_TARGET",
+    "07Q-S03": "GOLDEN_PASS_CONTROL"
+  },
+  "models": {
+    "B2_cleaner": "openai/gpt-oss-20b",
+    "B6_generator": "openai/gpt-oss-120b",
+    "B7_judge": "openai/gpt-oss-20b (reasoning_effort=low, timeout=8.0s, max_tokens=2400, max_retries=0)",
+    "B8_followup": "openai/gpt-oss-20b (reasoning_effort=low, max_tokens=1024, max_retries=0)"
+  }
+}

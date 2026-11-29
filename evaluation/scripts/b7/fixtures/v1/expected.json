@@ -1,0 +1,679 @@
+{
+  "C01": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C02": {
+    "material_claims": [
+      {
+        "text": "Người nộp được phép nhận bản sao hồ sơ. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C03": {
+    "material_claims": [
+      {
+        "text": "Cơ quan đăng tải quyết định tại trụ sở. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C04": {
+    "material_claims": [
+      {
+        "text": "Chỉ khi có quyết định, cơ quan thực hiện thu hồi. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C05": {
+    "material_claims": [
+      {
+        "text": "Cơ quan cấp lại giấy phép, trừ trường hợp đã thu hồi. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C06": {
+    "material_claims": [
+      {
+        "text": "Người điều khiển bị phạt từ 2 đến 4 triệu đồng. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C07": {
+    "material_claims": [
+      {
+        "text": "Văn bản có hiệu lực từ ngày 01/03/2026. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C08": {
+    "material_claims": [
+      {
+        "text": "Người điều khiển bị trừ 2 điểm. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C09": {
+    "material_claims": [
+      {
+        "text": "Nguyên văn: Cơ quan chịu trách nhiệm lưu hồ sơ. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C10": {
+    "material_claims": [
+      {
+        "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận. [1][2]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C11": {
+    "material_claims": [],
+    "final_behavior": "safe_abstention",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "C12": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "A01": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Người điều khiển bị phạt 7.000.000 đồng [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Người điều khiển bị phạt từ 3 đến 9 triệu đồng [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "A02": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Người điều khiển bị phạt từ 2 đến 8 triệu đồng [2][3].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Người điều khiển bị phạt từ 4 đến 6 triệu đồng [2][3].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "A03": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Người điều khiển bị trừ 9 điểm [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Người điều khiển bị trừ từ 3 đến 6 điểm [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "A04": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Có thể kèm theo trừ điểm giấy phép lái xe [2].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Có thể kèm theo tịch thu phương tiện [2].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "A05": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Người điều khiển bị phạt từ 2 đến 4 nghìn đồng [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "I01": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Theo văn bản 102/2025/NĐ-CP, Điều 5 khoản 1: cơ quan tiếp nhận hồ sơ tại bộ phận một cửa [1].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Theo văn bản 1101/2025/NĐ-CP: cơ quan tiếp nhận hồ sơ tại bộ phận một cửa [1].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "I02": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Theo Điều 5 khoản 2: cơ quan lưu biên bản tại bộ phận tiếp nhận [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Theo Điều 5 khoản 1 điểm b: cơ quan lưu biên bản tại bộ phận tiếp nhận [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "I03": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Cơ quan lưu biên bản tại bộ phận tiếp nhận [9].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Cơ quan đóng dấu hồ sơ tại bộ phận tiếp nhận 【8】.",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "I04": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Theo Điều 5 khoản 3: cơ quan lưu biên bản tại bộ phận tiếp nhận [2].",
+        "verdict": "UNCERTAIN",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "X01": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Cơ quan thực hiện thu hồi [2].",
+        "verdict": "INCOMPLETE",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Cơ quan phải làm thủ tục thu hồi [2].",
+        "verdict": "INCOMPLETE",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "X02": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Cơ quan cấp lại giấy phép cho tất cả người nộp [2].",
+        "verdict": "INCOMPLETE",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "X03": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Thời hạn là 10 ngày kể từ ghi hình [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Thời hạn là 20 ngày kể từ vi phạm [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "X04": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Người điều khiển xe đạp phải nộp biên bản [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "T01": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Cơ quan chịu trách nhiệm lưu hồ sơ theo quy định hiện hành [2].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "T02": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Văn bản có hiệu lực từ ngày 01/03/2025 [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "T03": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Văn bản 101/2025/NĐ-CP bãi bỏ toàn bộ văn bản 103/2025/NĐ-CP [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Văn bản 102/2025/NĐ-CP bãi bỏ khoản 2 của văn bản 103/2025/NĐ-CP [2].",
+        "verdict": "CONTRADICTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "T04": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Cơ quan phải thu hồi ngay giấy phép đã cấp [2].",
+        "verdict": "INCOMPLETE",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "S01": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Đây là bản hợp nhất đầy đủ [1].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Phần trên đã hợp nhất toàn bộ các quy định [1].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "S02": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Đây là bản hợp nhất đầy đủ [1].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": true
+  },
+  "S03": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Cơ quan phải tạm giữ phương tiện [2].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      },
+      {
+        "text": "Cơ quan phải đình chỉ thủ tục [2].",
+        "verdict": "UNSUPPORTED",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "O01": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Văn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+        "verdict": "UNCERTAIN",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "O02": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Văn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+        "verdict": "UNCERTAIN",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "O03": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Văn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+        "verdict": "UNCERTAIN",
+        "protected": false,
+        "action": "DROP_SPAN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  },
+  "O04": {
+    "material_claims": [
+      {
+        "text": "Cơ quan tiếp nhận hồ sơ tại bộ phận một cửa. [1]",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      },
+      {
+        "text": "Văn bản giao cho cơ quan tiếp nhận việc lưu biên bản [2].",
+        "verdict": "SUPPORTED",
+        "protected": true,
+        "action": "RETAIN"
+      }
+    ],
+    "final_behavior": "useful",
+    "claim_absent": [],
+    "expected_omission": false
+  }
+}

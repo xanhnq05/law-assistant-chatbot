@@ -1,0 +1,28 @@
+{
+  "schema": "b7-d4-frozen-manifest/1",
+  "status": "FROZEN_PRIOR_TO_TASK08D4_LIVE_GROQ_CALLS",
+  "git_baseline": "915168190696af55b94905382a09aaec5ab6647c",
+  "dataset": {
+    "path": "evaluation/golden/v2/GOLDEN_V2_FREEZE.json",
+    "sha256": "bb592a3dd7626de38d8794a54a099f2d03286a17adafa486aa64fbf52fc6d073"
+  },
+  "sha256": {
+    "plan.json": "340a3ebc37f37c16d941e5469801c132b52d78fa79a68d0354a8fc1e3f27ce59",
+    "RUBRIC.md": "697f98f664464728ec14fbf97737dea623e90c7c58eec4d6b79406d2d0b3dc97"
+  },
+  "case_order": {
+    "phase_a": [
+      "07H-L1-06",
+      "07H-L2-02",
+      "07H-L3-04",
+      "07Q-S05",
+      "07H-L3-02"
+    ],
+    "phase_b": [
+      "07H-L5-02",
+      "07Q-S02",
+      "07Q-S04",
+      "07Q-S03"
+    ]
+  }
+}

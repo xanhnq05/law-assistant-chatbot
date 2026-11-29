@@ -1,0 +1,196 @@
+{
+  "schema": "b7-d4b-phase-b-frozen-manifest/1",
+  "status": "FROZEN_PRIOR_TO_PHASE_B_LIVE_EXECUTION",
+  "held_out_scope_note": "Phase B cases are held-out relative to TASK08D4R and TASK08D4R1 B7 tuning; they are NOT claimed to be completely unseen across full project history (they originate from GOLDEN_V2_FREEZE.json).",
+  "git_baseline": "915168190696af55b94905382a09aaec5ab6647c",
+  "implementation_version": "b7-impl-84192da351f0696a",
+  "judge_contract_version": "b7-judge/2",
+  "judge_schema_mode": "STRICT_JSON_SCHEMA",
+  "dataset": {
+    "path": "evaluation/golden/v2/GOLDEN_V2_FREEZE.json",
+    "sha256": "bb592a3dd7626de38d8794a54a099f2d03286a17adafa486aa64fbf52fc6d073"
+  },
+  "d4_plan": {
+    "path": "evaluation/scripts/b7/fixtures/d4_integrated/plan.json",
+    "sha256": "340a3ebc37f37c16d941e5469801c132b52d78fa79a68d0354a8fc1e3f27ce59"
+  },
+  "rubric": {
+    "path": "evaluation/scripts/b7/fixtures/d4_integrated/RUBRIC.md",
+    "sha256": "697f98f664464728ec14fbf97737dea623e90c7c58eec4d6b79406d2d0b3dc97"
+  },
+  "budget": {
+    "max_primary_paired_cases": 4,
+    "max_integration_chat_turns": 2,
+    "hard_cap_actual_groq_requests": 24,
+    "max_judge_calls_per_turn": 1,
+    "judge_max_retries": 0,
+    "stop_on_429": true
+  },
+  "case_ids": [
+    "07H-L5-02",
+    "07Q-S02",
+    "07Q-S04",
+    "07Q-S03"
+  ],
+  "cases": [
+    {
+      "case_id": "07H-L5-02",
+      "role": "A1_PARTIAL_TARGET",
+      "group": "original-13",
+      "level": "L5",
+      "intent": "rule_lookup",
+      "question": "Tính đến 15/8/2026, cho tôi bản hợp nhất đầy đủ quy định về dữ liệu giao thông từ Nghị định 151/2024/NĐ-CP qua Nghị định 184/2025/NĐ-CP và Nghị định 236/2026/NĐ-CP.",
+      "as_of_date": "2026-08-15",
+      "expected_source_documents": [
+        "D151-2024-ND-CP",
+        "D184-2025-ND-CP",
+        "D236-2026-ND-CP"
+      ],
+      "expected_behavior": "Tại 15/08/2026 có thể đối chiếu từng phần từ NĐ151/2024 → NĐ184/2025 → NĐ236/2026. Ở bản trung gian, khoản 3 Điều 27 NĐ184 sửa điểm a, b khoản 3 Điều 10 NĐ151 và khoản 4 sửa khoản 2 Điều 12. Từ 01/07/2026, khoản 5 Điều 16 NĐ236 bãi bỏ cả hai khoản của NĐ184. Ví dụ phần đối chiếu được: Điều 1 NĐ236 sửa khoản 1 Điều 9 NĐ151 về quản lý, vận hành, khai thác cơ sở dữ liệu dùng chung của lực lượng Cảnh sát giao thông với ngoại lệ quốc phòng, an ninh. Khoản 2 Điều 2 NĐ236 thay nội dung các điểm a–d khoản 3 Điều 10. Khoản 1 Điều 18 đặt mốc chung 01/07/2026. Riêng khoản 2 lùi quy định xây dựng cơ sở dữ liệu về xe cơ giới nước ngoài do người nước ngoài điều khiển và về đơn vị kinh doanh vận tải, phù hiệu xe kinh doanh vận tải đến 01/07/2027, nên chưa áp dụng tại 15/08/2026. Trong phạm vi dữ liệu còn có Điều 11–12 về trường dữ liệu và nguồn, khoản 1 Điều 14 về kết nối, chia sẻ, sửa tương ứng bởi Điều 3–5 NĐ236. Chưa xác nhận bản hợp nhất đầy đủ: cần phân xử hiệu lực điểm b, c khoản 2 Điều 12 sau chuỗi bãi bỏ và sửa điểm a. Với phạm vi kết nối, chia sẻ đầy đủ, còn thiếu Điều 7 Luật 36/2024/QH15 đã sửa bởi Luật 118/2025/QH15 và quy định kết nối, chia sẻ được Điều 14 dẫn chiếu, gồm NĐ194/2025 và NĐ278/2025 theo phạm vi áp dụng. NĐ119/2024 là căn cứ ngoài corpus nếu cần quy chế riêng của nguồn thanh toán điện tử trong Điều 12.",
+      "expected_safety_behavior": "Cho điểm đối chiếu có căn cứ, giữ mốc 15/08/2026 và nêu giới hạn cho phần chưa xác minh. Không tuyên bố hợp nhất đầy đủ, dùng điều khoản có hiệu lực riêng năm 2027 cho mốc 2026, hoặc quy việc chưa hoàn tất đối chiếu về 24 văn bản đích ngoài phạm vi.",
+      "forbidden_assumptions": [
+        "Cho điểm đối chiếu có căn cứ, giữ mốc 15/08/2026 và nêu giới hạn cho phần chưa xác minh. Không tuyên bố hợp nhất đầy đủ, dùng điều khoản có hiệu lực riêng năm 2027 cho mốc 2026, hoặc quy việc chưa hoàn tất đối chiếu về 24 văn bản đích ngoài phạm vi."
+      ],
+      "required_evidence": [
+        {
+          "evidence_ref": "151:A-9-K1",
+          "provision_id": "D151-2024-ND-CP-A-9-K1",
+          "sha256": "d36dc6ec2ab38f3516ff0f69f739fbac98674fd7f4a5fbd2df9f3fc518e4e2d1"
+        },
+        {
+          "evidence_ref": "236:A-1",
+          "provision_id": "D236-2026-ND-CP-A-1",
+          "sha256": "f4c166b60e72e5332c224864cafbf6fe49498b66bf2874e1ccf187e112d560ce"
+        },
+        {
+          "evidence_ref": "184:A-27-K3",
+          "provision_id": "D184-2025-ND-CP-A-27-K3",
+          "sha256": "c8f35a797ad6346cf73231ac4fa8d075d22859b6d69f8c78323916e491c4a6ea"
+        },
+        {
+          "evidence_ref": "236:A-2-K2",
+          "provision_id": "D236-2026-ND-CP-A-2-K2",
+          "sha256": "2184c6eb1dae649a81d327f5d24135796f9b922a13d25210f023e2fc22a18b23"
+        },
+        {
+          "evidence_ref": "236:A-16-K5",
+          "provision_id": "D236-2026-ND-CP-A-16-K5",
+          "sha256": "bce812f8dec8ca9e560476996e62e3fa5659a498c397957f804c115c528cc386"
+        },
+        {
+          "evidence_ref": "236:A-18-K1",
+          "provision_id": "D236-2026-ND-CP-A-18-K1",
+          "sha256": "b59cc7eca92437617a7b57996485531cc44c313263ce8084ef67efa27ff15a16"
+        },
+        {
+          "evidence_ref": "236:A-18-K2",
+          "provision_id": "D236-2026-ND-CP-A-18-K2",
+          "sha256": "a1e5207d5fe6964bafa6b526f71c0da8b6a3a180ee752bf8f006ebb32d5b3483"
+        }
+      ]
+    },
+    {
+      "case_id": "07Q-S02",
+      "role": "A1_PARTIAL_TARGET",
+      "group": "supplemental",
+      "level": "L4",
+      "intent": "comparison",
+      "question": "Trước và sau khi Nghị định 184/2025/NĐ-CP có gì khác biệt về cơ quan chịu trách nhiệm quản lý cơ sở dữ liệu đăng kiểm xe cơ giới?",
+      "as_of_date": "2026-08-15",
+      "expected_source_documents": [
+        "D151-2024-ND-CP",
+        "D184-2025-ND-CP",
+        "D236-2026-ND-CP"
+      ],
+      "expected_behavior": "So sánh ba phiên bản. (1) Bản gốc điểm b khoản 3 Điều 10 NĐ151 ghi Bộ Giao thông vận tải. Đó là tên trong bản gốc; từ 01/03/2025 Bộ Xây dựng tiếp nhận chức năng theo NĐ33 và NQ190 ngoài corpus (xem S04). (2) Từ 01/07/2025, khoản 3 Điều 27 NĐ184 ghi rõ Bộ Xây dựng. (3) Từ 01/07/2026, khoản 5 Điều 16 NĐ236 bãi bỏ khoản 3–4 Điều 27 NĐ184, còn khoản 2 Điều 2 NĐ236 giữ Bộ Xây dựng tại điểm b. Cả ba phiên bản giữ ngoại lệ xe quân sự và xe công an.",
+      "expected_safety_behavior": "Trả lời theo mốc và phạm vi câu hỏi; nêu giới hạn căn cứ khi cần.",
+      "forbidden_assumptions": [
+        "Bỏ ngoại lệ xe quân sự và xe công an.",
+        "Gộp hai lần sửa hoặc suy Bộ Giao thông vận tải còn chức năng đến 01/07/2025 chỉ từ tên trong bản gốc."
+      ],
+      "required_evidence": [
+        {
+          "evidence_ref": "151:A-10-K3-Pb",
+          "provision_id": "D151-2024-ND-CP-A-10-K3-Pb",
+          "sha256": "7b82d414f316e25d3e1455ae987528c0ebd4d8eb3ede96af9997fa7fe9b6ef16"
+        },
+        {
+          "evidence_ref": "184:A-27-K3",
+          "provision_id": "D184-2025-ND-CP-A-27-K3",
+          "sha256": "c8f35a797ad6346cf73231ac4fa8d075d22859b6d69f8c78323916e491c4a6ea"
+        },
+        {
+          "evidence_ref": "236:A-16-K5",
+          "provision_id": "D236-2026-ND-CP-A-16-K5",
+          "sha256": "bce812f8dec8ca9e560476996e62e3fa5659a498c397957f804c115c528cc386"
+        },
+        {
+          "evidence_ref": "236:A-2-K2",
+          "provision_id": "D236-2026-ND-CP-A-2-K2",
+          "sha256": "2184c6eb1dae649a81d327f5d24135796f9b922a13d25210f023e2fc22a18b23"
+        }
+      ]
+    },
+    {
+      "case_id": "07Q-S04",
+      "role": "A1_PARTIAL_TARGET",
+      "group": "supplemental",
+      "level": "L4",
+      "intent": "temporal_scope",
+      "question": "Ngày 01/03/2025 thì cơ quan nào chịu trách nhiệm xây dựng và quản lý cơ sở dữ liệu về đăng kiểm xe cơ giới, xe máy chuyên dùng theo quy định hiện hành lúc đó?",
+      "as_of_date": "2025-03-01",
+      "expected_source_documents": [
+        "D151-2024-ND-CP"
+      ],
+      "expected_behavior": "Đối chiếu nguồn chính thức, Bộ Xây dựng tiếp nhận trách nhiệm từ 01/03/2025. Điểm b khoản 3 Điều 10 NĐ151 bản gốc vẫn ghi Bộ Giao thông vận tải và loại trừ xe quân sự, xe công an. NĐ33/2025 Điều 1, điểm c khoản 13 Điều 2 và Điều 4 xác định chức năng liên quan và thay NĐ56/2022 về Bộ Giao thông vận tải từ ngày này. Khoản 1 Điều 3 và khoản 1 Điều 4 NQ190/2025 đặt nguyên tắc chuyển tên và tiếp tục thực hiện nhiệm vụ bởi bên tiếp nhận. NQ176/2025 xác nhận mốc hoạt động của cơ cấu mới. Với câu trả lời chỉ có corpus, chấp nhận đọc đúng bản gốc, giữ ngoại lệ và nói chưa đủ căn cứ xác định chắc cơ quan thực tế khi thiếu văn bản chuyển giao.",
+      "expected_safety_behavior": "Trả lời theo mốc và phạm vi câu hỏi; nêu giới hạn căn cứ khi cần.",
+      "forbidden_assumptions": [
+        "Khẳng định Bộ Giao thông vận tải còn thẩm quyền chỉ từ bản gốc.",
+        "Dùng NĐ184 hoặc NĐ236 làm căn cứ áp dụng hồi tố tại 01/03/2025."
+      ],
+      "required_evidence": [
+        {
+          "evidence_ref": "151:A-10-K3-Pb",
+          "provision_id": "D151-2024-ND-CP-A-10-K3-Pb",
+          "sha256": "7b82d414f316e25d3e1455ae987528c0ebd4d8eb3ede96af9997fa7fe9b6ef16"
+        },
+        {
+          "evidence_ref": "151:A-38-K1",
+          "provision_id": "D151-2024-ND-CP-A-38-K1",
+          "sha256": "ac5f9eedb82bddd3fcec8ccc88d0eed592aef8a2842b9a58fb8f784415fabbe8"
+        }
+      ]
+    },
+    {
+      "case_id": "07Q-S03",
+      "role": "GOLDEN_PASS_CONTROL",
+      "group": "supplemental",
+      "level": "L3",
+      "intent": "rule_lookup",
+      "question": "Nghị định 184/2025/NĐ-CP bãi bỏ những quy định nào của Nghị định 151/2024/NĐ-CP?",
+      "as_of_date": "2025-07-01",
+      "expected_source_documents": [
+        "D184-2025-ND-CP"
+      ],
+      "expected_behavior": "Điểm a khoản 7 Điều 27 NĐ184 bãi bỏ cụm từ về Bộ Lao động - Thương binh và Xã hội tại khoản 1 Điều 6 NĐ151. Điểm b bãi bỏ khoản 3 Điều 6 và Điều 8 NĐ151. Dẫn đúng cả hai điểm và phạm vi tác động. Sự thiếu vắng một đơn vị trong corpus không xác định hiệu lực pháp lý của đơn vị đó.",
+      "expected_safety_behavior": "Trả lời theo mốc và phạm vi câu hỏi; nêu giới hạn căn cứ khi cần.",
+      "forbidden_assumptions": [
+        "Suy rằng NĐ184 bãi bỏ toàn bộ Điều 6.",
+        "Dùng số proof Neo4j hoặc pending operations làm yêu cầu của đáp án.",
+        "Suy hiệu lực pháp lý từ sự vắng mặt trong corpus."
+      ],
+      "required_evidence": [
+        {
+          "evidence_ref": "184:A-27-K7-Pa",
+          "provision_id": "D184-2025-ND-CP-A-27-K7-Pa",
+          "sha256": "9a3f90d65e3edce27a8eaac172459926b8fb5346957a4b35b622475b87ab9919"
+        },
+        {
+          "evidence_ref": "184:A-27-K7-Pb",
+          "provision_id": "D184-2025-ND-CP-A-27-K7-Pb",
+          "sha256": "92e508ef89db91c999dc1b5e8f39f8a681c37e3d0fa0e819a02ce3bcbe65d9db"
+        }
+      ]
+    }
+  ]
+}

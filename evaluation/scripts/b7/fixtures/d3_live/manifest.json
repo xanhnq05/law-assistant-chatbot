@@ -1,0 +1,23 @@
+{
+  "schema": "b7-d3-live-eval/1",
+  "status": "FROZEN_PRIOR_TO_LIVE_GROQ_CALLS_AGENT_AUTHORED_NOT_HUMAN_VERIFIED",
+  "hard_groq_request_budget": 8,
+  "primary_live_cases": [
+    "N04",
+    "N17",
+    "ADV01",
+    "ADV02",
+    "ADV03",
+    "ADV04"
+  ],
+  "a1_partial_replay_cases": [
+    "07H-L2-02",
+    "07H-L3-04"
+  ],
+  "sha256": {
+    "fixtures.json": "dec9387595c2d5112ee5a6d6ac5d0ae59982b7c4dbb42855af66e2c9958901f5",
+    "ledger.json": "f9402bf0ef6c5be23adc884e0d8aa8688ee21197d9fd2bbb89f9a414595dabeb",
+    "RUBRIC.md": "1e91b4cddd3035489c0ee317b4cefe3d6a2695e7b348cb96873abad0570079e6",
+    "preflight.json": "dae3d7684a7781bcd018f644c89d226966d750348c2de74ee626de367274b032"
+  }
+}

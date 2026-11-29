@@ -1,0 +1,11 @@
+{
+  "schema": "b7-evaluation/1",
+  "status": "FROZEN_FOR_OFFLINE_BENCHMARK_AGENT_REVIEWED_NOT_HUMAN_VERIFIED",
+  "fixture_count": 36,
+  "holdout_count": 12,
+  "sha256": {
+    "fixtures.json": "1f5a2871de8f48a6808b27d53b9b6b2e4f5b8777cd98251e13b7e02a12e82a5e",
+    "expected.json": "ca8c2e3489a98f931a4baa4260c9b5e5f5d9766c84925c8c300ebde5812b9128",
+    "RUBRIC.md": "fa57455b9d35cf8c2015ebe458f8d77d428cf123a29d3775cb52298b640f426c"
+  }
+}

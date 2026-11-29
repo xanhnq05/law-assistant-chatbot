@@ -65,7 +65,8 @@ def test_current_turn_messages(case_id, monkeypatch, record_property):
     engine = make_engine()
     engine.get_verifier_llm = Mock(return_value=None)
     llm = engine.get_llm.return_value
-    llm.invoke.return_value = SimpleNamespace(content="Trả lời giả lập [1].")
+    answer = f"{EVIDENCE} [1]" if case.verify else "Trả lời giả lập [1]."
+    llm.invoke.return_value = SimpleNamespace(content=answer)
     response = orchestrator.run_pipeline(engine, case.question, session_id="fixture",
                                          verify=case.verify, generate_followups=False)
     messages = llm.invoke.call_args.args[0] if llm.invoke.called else []

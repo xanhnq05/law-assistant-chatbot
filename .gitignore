@@ -48,6 +48,7 @@ coverage/
 # IDE
 .vscode/
 .idea/
+.cursor/
 *.swp
 *.swo
 
@@ -55,12 +56,22 @@ coverage/
 .DS_Store
 Thumbs.db
 
-# Logs
+# Logs & temporary files
 *.log
 *.err
+*.tmp
+*.bak
+
+# Private keys & certificates (NEVER commit)
+*.pem
+*.key
 
 # Local runtime artifacts (per-service)
 backend/services/*/runtime-logs/
+
+# Local generated evaluation outputs (keep scripts, golden datasets & frozen fixtures tracked)
+/evaluation/runs/
+/evaluation/outputs/
 
 # Local archives, historical task outputs & Codex reports (never push)
 /codex_reports/

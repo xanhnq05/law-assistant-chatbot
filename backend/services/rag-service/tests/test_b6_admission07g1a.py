@@ -55,7 +55,8 @@ def pipeline(tmp_path, monkeypatch):
 def test_mismatch_keeps_original_and_amendment_at_indices_one_and_two(pipeline, verify):
     blocks, llm, run = pipeline
     blocks[1].update(context_block="REJECTED_PASSAGE", clause_text="REJECTED_PASSAGE")
-    answer = "Bản gốc [1]. Nội dung sửa đổi [2]. Đối chiếu lại [1]."
+    # Keep this test about receipt ordering. Both cited assertions now match their passages.
+    answer = f'{blocks[0]["clause_text"]} [1]\n\n{blocks[2]["clause_text"]} [2]'
     response = run(answer, verify=verify)
     system, human = llm.invoke.call_args.args[0]
     assert response.answer == answer

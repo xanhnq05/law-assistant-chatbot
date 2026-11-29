@@ -80,9 +80,11 @@ def test_generation_contract(case_id, monkeypatch, record_property):
     engine.get_verifier_llm = Mock(return_value=None)
     llm = engine.get_llm.return_value
     expected = [b for b in blocks if b.get("law_title") != "HIDDEN_META"]
-    answer = "Kết quả giả lập " + "".join(f"[{i}]" for i in range(1, len(expected) + 1)) + "."
-    llm.invoke.return_value = SimpleNamespace(content=answer)
     verify = case_id == "verify_on"
+    answer = f"{bodies[0]} [1]" if verify else (
+        "Kết quả giả lập " + "".join(f"[{i}]" for i in range(1, len(expected) + 1)) + "."
+    )
+    llm.invoke.return_value = SimpleNamespace(content=answer)
     response = orchestrator.run_pipeline(engine, question, session_id="synthetic",
                                          verify=verify, generate_followups=False)
     system, human = [m.content for m in llm.invoke.call_args.args[0]]

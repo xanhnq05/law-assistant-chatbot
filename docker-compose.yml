@@ -93,9 +93,9 @@ services:
       - ./backend/.env
     environment:
       RAG_READINESS_ALLOW_UNKNOWN_DOCUMENTS: "false"
-      # TASK08A: tạm tắt B7 (Verification) cho localhost demo & E2E.
-      # Đổi thành "true" (hoặc bỏ dòng này) khi bật lại B7 ở TASK08D.
-      VERIFICATION_ENABLED: "false"
+      # TASK08D4: mặc định tắt B7 (Verification); user có thể bật/tắt bằng
+      # $env:VERIFICATION_ENABLED="true"|"false" + docker compose up -d --no-deps --force-recreate rag-service
+      VERIFICATION_ENABLED: "${VERIFICATION_ENABLED:-false}"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/', timeout=3).status==200 else 1)"]
       interval: 30s
