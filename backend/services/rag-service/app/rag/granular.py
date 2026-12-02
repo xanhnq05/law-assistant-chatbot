@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from decimal import Decimal
 import math
 import re
 
 from app.rag.context import build_citation
 from app.rag.evidence_integrity import prepare_block
-from app.rag.steps.lexical import canonical_phrases, query_tokens, vehicle_issue_branches
+from app.rag.steps.lexical import article_vehicle_group, canonical_phrases, query_tokens, vehicle_issue_branches
+from app.rag.steps.vehicle_scope import scope_matches_group
 
 
 def _opening(block, clauses, points):
@@ -112,7 +114,7 @@ def projections(block, rejections, *, require_fingerprint=True):
                     or key in ("vector_id", "chapter_title", "chapter_number", "article_number", "article_title",
                                "score", "applicability", "verification_state", "is_active", "effective_from", "effective_to",
                                "expanded_from", "expansion_kind", "text_source", "pinecone_score", "rerank_score",
-                               "temporal_position")}
+                               "temporal_position", "retrieval_scores")}
             identity = (point or clause)["id"]
             unit.update(type="point" if point else "clause", clause_number=str(clause["number"]),
                         clause_id=clause["id"], clause_text=clause.get("text") or "",
@@ -143,18 +145,74 @@ def _features(text):
     return set(words) | {" ".join(seq) for seq in zip(phrases, phrases[1:]) if all(w in words for w in seq)}
 
 
-_MEASURE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(km/h|kg|mg/l|cm|mm|%)(?!\w)", re.I)
-_RANGE = re.compile(r"\btừ\s+(\d+(?:[.,]\d+)?)\s*(km/h|kg|mg/l|cm|mm|%)?\s+đến\s+(?:dưới\s+)?(\d+(?:[.,]\d+)?)\s*(km/h|kg|mg/l|cm|mm|%)", re.I)
+_QUANTITY = r"\d+(?:[.,]\d+)?"
+_UNIT = r"mg/100\s*ml|km/h|kg|mg/l|cm|mm|%"
+_MEASURE = re.compile(rf"({_QUANTITY})\s*({_UNIT})(?!\w)", re.I)
+_RANGE = re.compile(
+    rf"\b(từ|vượt quá|trên)\s+({_QUANTITY})\s*({_UNIT}|miligam)?"
+    rf"\s+đến\s+(?:(dưới)\s+)?({_QUANTITY})\s*({_UNIT})(?!\w)", re.I,
+)
+_BOUND = re.compile(
+    rf"\b(chưa vượt quá|không vượt quá|vượt quá|không quá|không dưới|dưới|trên|ít nhất|tối đa)"
+    rf"\s+({_QUANTITY})\s*({_UNIT})(?!\w)", re.I,
+)
+_NEGATED_MEASURE = re.compile(r"\b(?:không phải|chứ không phải|không phải là)\s*$", re.I)
+
+
+def _numerical_text(text):
+    text = re.sub(r"\bmiligam\s*/\s*100\s*mililít\b", "mg/100 ml", text, flags=re.I)
+    return re.sub(r"\bmiligam\s*/\s*(?:1\s+)?lít\b", "mg/l", text, flags=re.I)
+
+
+def _quantity(value):
+    return Decimal(value.replace(",", "."))
+
+
+def _unit(value):
+    return re.sub(r"\s+", "", value.casefold())
 
 
 def _inside_band(query, text):
-    # A literal measurement inside a source range is a search feature only.
-    for raw, unit in _MEASURE.findall(query):
-        for low, low_unit, high, high_unit in _RANGE.findall(text):
-            if unit == high_unit and low_unit in ("", unit):
-                values = [float(x.replace(",", ".")) for x in (low, raw, high)]
-                if values[0] < values[1] < values[2]:
-                    return True
+    # Literal comparisons are ranking signals. Units are never converted into
+    # each other, including measurements in blood and breath.
+    query, text = _numerical_text(query), _numerical_text(text)
+    readings = defaultdict(set)
+    for match in _MEASURE.finditer(query):
+        if not _NEGATED_MEASURE.search(query[:match.start()]):
+            raw, unit = match.groups()
+            readings[_unit(unit)].add(_quantity(raw))
+    if len(readings) != 1 or any(len(values) != 1 for values in readings.values()):
+        return False
+    unit, values = next(iter(readings.items()))
+    value = next(iter(values))
+    ranges = list(_RANGE.finditer(text))
+    lower_units = {"", unit}
+    if unit in {"mg/l", "mg/100ml"}:
+        lower_units.add("miligam")
+    for match in ranges:
+        op, low, low_unit, exclusive_high, high, high_unit = match.groups()
+        if _unit(high_unit) != unit or _unit(low_unit or "") not in lower_units:
+            continue
+        if (value >= _quantity(low) if op.casefold() == "từ" else value > _quantity(low)) and (
+            value < _quantity(high) if exclusive_high else value <= _quantity(high)
+        ):
+            return True
+    for match in _BOUND.finditer(text):
+        if any(r.start() <= match.start() < r.end() for r in ranges):
+            continue
+        op, raw, bound_unit = match.groups()
+        if _unit(bound_unit) != unit:
+            continue
+        bound = _quantity(raw)
+        op = op.casefold()
+        if op in {"vượt quá", "trên"} and value > bound:
+            return True
+        if op == "dưới" and value < bound:
+            return True
+        if op in {"không dưới", "ít nhất"} and value >= bound:
+            return True
+        if op in {"chưa vượt quá", "không vượt quá", "không quá", "tối đa"} and value <= bound:
+            return True
     return False
 
 
@@ -270,6 +328,111 @@ def _historical_leaders(blocks, question, diagnostic):
     return [direct, *([dates[direct["law_document_id"]]] if direct["law_document_id"] in dates else [])]
 
 
+_LOCAL_CLAUSE = re.compile(
+    r"(?:(?P<points>điểm\s+[a-zđ]\b(?:\s*(?:,|và|hoặc)\s*(?:điểm\s+)?[a-zđ]\b)*)\s+)?"
+    r"\bkhoản\s+(?P<clause>\d+\w*)\b", re.I,
+)
+
+
+def _dependency_targets(text):
+    """Explicit point/clause references whose owner is the current Article."""
+    article = re.search(r"\bđiều này\b", text, re.I)
+    if not article or re.search(
+        r"\bđiều\s+\d+|\b(?:luật|nghị định|thông tư|nghị quyết)\s+(?:số\s+)?\d", text, re.I,
+    ):
+        return set()
+    targets = set()
+    for match in _LOCAL_CLAUSE.finditer(text, 0, article.start()):
+        labels = re.findall(r"\b[a-zđ]\b", (match["points"] or "").casefold())
+        targets.update((match["clause"], label) for label in labels or [""])
+    return targets
+
+
+def _focused_signals(cleaned, question):
+    from app.rag.steps.retrieval import _operative_phrases
+    from app.rag.steps.scope import normalize_query_scope
+    from app.rag.verification_inputs import question_aspects
+
+    current = normalize_query_scope(question)
+    resolved = cleaned.get("query_understanding") or {}
+    scope = cleaned.get("vehicle_scope") or {}
+    protected = ("comparison_query", "amendment_query", "document_references", "source_provisions")
+    aspects = question_aspects(question)
+    if (scope.get("status") == "multi" or cleaned.get("as_of_date")
+            or any(current[k] or resolved.get(k) for k in protected)
+            or len(current["query_aspects"]) > 1 or aspects - {"sanction_amount"}
+            or re.search(r"\b(?:và|đồng thời|ngoài ra|ngoại lệ|trường hợp nào|điều kiện)\b", question, re.I)):
+        return "", ()
+    query = cleaned.get("resolved_query") or question
+    topic = (cleaned.get("retrieval_topic") or "").casefold()
+    acts = tuple(_operative_phrases(query))
+    return topic, acts
+
+
+def _focused_evidence(candidates, blocks, cleaned, signals, diagnostic, cap, limit):
+    from app.rag.selection import units as source_units
+    from app.rag.steps.retrieval import _direct_conduct_matches
+
+    topic, acts = signals
+    scope = cleaned.get("vehicle_scope") or {}
+    bodies = [(b.get("point_text") or b.get("clause_text") or "").casefold().strip() for b in candidates]
+    direct = []
+    for unit, body in zip(candidates, bodies):
+        group = article_vehicle_group(unit.get("article_title") or "")
+        if scope.get("status") == "single" and (not group or not scope_matches_group(scope, group)):
+            continue
+        if (unit.get("text_source") == "neo4j" and (unit.get("applicability") or {}).get("conclusion_allowed") is not False
+                and (topic and topic in body or any(_direct_conduct_matches(body, act) for act in acts))):
+            direct.append(unit)
+    if not direct:
+        return None
+
+    measurement = cleaned.get("retrieval_measurement") or cleaned.get("resolved_query") or ""
+    matching_range = [
+        unit for unit in direct if _inside_band(measurement, unit.get("point_text") or unit.get("clause_text") or "")
+    ]
+    # Use the narrower set only to choose which explicit links to follow.
+    # Keep all observed direct bands in the evidence set.
+    targets = defaultdict(set)
+    for unit in matching_range or direct:
+        address = _address(unit)[:4]
+        if address[0] and address[2] and address[3]:
+            clause = str(unit.get("clause_number") or "")
+            point = str(unit.get("point_number") or "").casefold().strip(".)")
+            targets[address].update({(clause, point), (clause, "")})
+    direct_ids = {_address(unit) for unit in direct}
+    supporting = [
+        unit for unit, body in zip(candidates, bodies)
+        if _address(unit) not in direct_ids and unit.get("text_source") == "neo4j"
+        and (unit.get("applicability") or {}).get("conclusion_allowed") is not False
+        and _dependency_targets(body).intersection(targets.get(_address(unit)[:4], ()))
+    ]
+    range_ids = {_address(unit) for unit in matching_range}
+    other_direct = [unit for unit in direct if _address(unit) not in range_ids]
+    ordered = matching_range + other_direct
+    for unit in ordered:
+        unit["evidence_role"] = "direct"
+    for unit in supporting:
+        unit["evidence_role"] = "supporting"
+    required = (matching_range or direct) + supporting
+    for unit in required:
+        unit["selection_required"] = True
+    diagnostic["required_units"] = [list(key) for key in sorted(
+        {tuple(row) for row in diagnostic["required_units"]} | set().union(*(source_units(unit) for unit in required))
+    )]
+    diagnostic["focused_direct_ids"] = [_address(unit)[5] or _address(unit)[4] for unit in ordered]
+    diagnostic["linked_support_ids"] = [_address(unit)[5] or _address(unit)[4] for unit in supporting]
+    proven = set(_address(unit) for unit in ordered + supporting)
+    diagnostic.setdefault("granular_omissions", []).extend(
+        _drop(unit, "OUTSIDE_FOCUSED_CONDUCT") for unit in candidates if _address(unit) not in proven
+    )
+    # Keep existing, separately resolved forward references. The focused
+    # selection does not add any source outside the verified B4 pool.
+    forward = [b for b in blocks if b.get("dependency_required")]
+    leaders = matching_range + supporting + other_direct if matching_range else ordered + supporting
+    return _pack(leaders, forward, diagnostic, cap, limit)
+
+
 def select_granular(blocks, cleaned, question, diagnostic, cap, limit):
     """Reserve one direct match per observable query branch, then fill by relevance."""
     requested = [b for b in blocks if b.get("query_reference_match") or b.get("query_title_match")]
@@ -311,9 +474,10 @@ def select_granular(blocks, cleaned, question, diagnostic, cap, limit):
                 block["selection_required"] = True
             diagnostic["required_units"] = [list(k) for k in sorted(set().union(*(source_units(b) for b in historical)))]
             return _pack(historical, blocks, diagnostic, cap, limit)
+    signals = _focused_signals(cleaned, question) if not requested else ("", ())
+    fits = len(blocks) <= cap and sum(len(b["context_block"]) + 11 for b in blocks) <= limit
     if ((requested and all(len(b["context_block"]) + 4 <= limit for b in requested))
-            or diagnostic["unverified_requested"] or diagnostic["unresolved"]
-            or (len(blocks) <= cap and sum(len(b["context_block"]) + 11 for b in blocks) <= limit)):
+            or diagnostic["unverified_requested"] or diagnostic["unresolved"] or (fits and not any(signals))):
         return blocks
     query = (cleaned.get("resolved_query") or question).casefold()
     branches = [part for part in re.split(r"\s+(?:và|đồng thời|ngoài ra)\s+|[?;.!](?:\s|$)", query)
@@ -338,12 +502,18 @@ def select_granular(blocks, cleaned, question, diagnostic, cap, limit):
         for unit in children:
             key = _address(unit)
             units.setdefault(key, unit)
-    if not units:
+    if not units and (not any(signals) or not standalone):
         diagnostic["query_signal"] = "NO_VERIFIED_CHILD_UNITS"
         return blocks
     for block in standalone:
         units.setdefault(_address(block), block)
     candidates = list(units.values())
+    if any(signals):
+        focused = _focused_evidence(candidates, blocks, cleaned, signals, diagnostic, cap, limit)
+        if focused is not None:
+            return focused
+    if fits:
+        return blocks
     direct = [(u.get("point_text") or u.get("clause_text") or u.get("article_text") or "").casefold()
               for u in candidates]
     # Only restrict supportive Points when every named vehicle has a direct source
@@ -369,6 +539,8 @@ def select_granular(blocks, cleaned, question, diagnostic, cap, limit):
     def weight(f):
         return (1 + math.log((1 + len(candidates)) / (1 + frequencies[f]))) * (1 + f.count(" "))
     keywords = [s.casefold() for s in cleaned.get("key_legal_terms") or [] if s.casefold() in query]
+    topic = (cleaned.get("retrieval_topic") or "").casefold()
+    measurement = cleaned.get("retrieval_measurement") or ""
     query_features = _features(query + " " + question)
     title_weights = [sum(weight(f) for f in sorted(_features(u.get("article_title") or "") & query_features))
                      for u in candidates]
@@ -377,6 +549,8 @@ def select_granular(blocks, cleaned, question, diagnostic, cap, limit):
     for branch in branches:
         terms = _features(branch)
         phrases = set(canonical_phrases(branch)) | {s for s in keywords if s in branch and " " in s}
+        if topic:
+            phrases.add(topic)
         ranked = []
         for i, body in enumerate(direct):
             vehicle = branch_vehicles.get(branch)
@@ -385,7 +559,7 @@ def select_granular(blocks, cleaned, question, diagnostic, cap, limit):
             matches = terms & features[i]
             lexical = sum(weight(f) for f in sorted(matches))
             phrase = sum(3 * len(p.split()) for p in sorted(phrases) if p in body)
-            numeric = 12 if _inside_band(branch, body) else 0
+            numeric = 12 if _inside_band(measurement or branch, body) else 0
             if lexical or phrase or numeric:
                 # Scope in the Article title breaks ties between similar child provisions.
                 score = (lexical + phrase + numeric) * (1 + math.log1p(title_weights[i]) / 3)

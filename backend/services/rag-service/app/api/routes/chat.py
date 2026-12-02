@@ -20,11 +20,13 @@ POST /api/chat
 from __future__ import annotations
 
 from fastapi import APIRouter
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from app.core.config import log
 from app.core.models import ChatRequest, ChatResponse
 from app.rag.engine import RagEngine
+from app.rag.groq_rate_limit import LLMRateLimited
 from app.rag.memory import shutdown_memory
 from app.rag.orchestrator import run_pipeline
 
@@ -95,18 +97,22 @@ async def chat(req: ChatRequest):
             content={"detail": "RAG engine not initialized yet"},
         )
     try:
-        response = run_pipeline(
+        response = await run_in_threadpool(
+            run_pipeline,
             engine=engine,
             question=req.question,
             top_k=req.top_k,
             verify=req.verify,
-            history=req.history or None,
+            history=req.history if "history" in req.model_fields_set else None,
             session_id=req.session_id or None,
             generate_followups=req.generate_followups,
+            historical_retry=req.historical_retry,
         )
         return response
+    except LLMRateLimited as exc:
+        return JSONResponse(status_code=503, content={"detail": exc.detail}, headers=exc.headers)
     except Exception as exc:
         log.exception("Chat pipeline failed")
         return JSONResponse(
-            status_code=500, content={"detail": str(exc)}
+            status_code=500, content={"detail": "RAG request failed"}
         )

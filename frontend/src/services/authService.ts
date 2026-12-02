@@ -61,8 +61,11 @@ export const authService = {
   },
 
   /** Lấy thông tin user hiện tại từ JWT */
-  async getMe(): Promise<User> {
-    const { data } = await authApi.get<User>(API.me);
+  async getMe(options?: { skipSessionExpiry?: boolean }): Promise<User> {
+    const config = options?.skipSessionExpiry
+      ? ({ _skipSessionExpiry: true } as Record<string, unknown>)
+      : undefined;
+    const { data } = await authApi.get<User>(API.me, config);
     return data;
   },
 

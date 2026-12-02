@@ -55,6 +55,7 @@ from app.services import demo_import, document_upload_service, revision_service
 from app.services.cloud_storage import slugify_from_metadata
 from app.services.cloud_storage.exceptions import StorageValidationError
 from app.services.cloud_storage.paths import validate_law_id
+from app.services.document_detail_reader import read_document_artifacts
 from app.services.original_download import download_original, download_published_original, original_id
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -309,11 +310,18 @@ def get_document_detail(
     user: dict = Depends(require_admin),
 ):
     """Chi tiết 1 document + processing logs."""
-    doc = document_upload_service.get_document(doc_id)
+    doc = document_upload_service.get_document_for_detail(doc_id)
     raw_logs = document_upload_service.get_processing_logs(doc_id)
     logs = [ProcessingLogEntry(**row) for row in raw_logs]
     file_ids = [original_id(doc.doc_id, doc.law_id, f.supabase_path) for f in doc.files]
-    return DocumentDetailResponse(document=doc, logs=logs, original_download_ids=file_ids)
+    metadata, content, history = read_document_artifacts(doc, user["id"])
+    return DocumentDetailResponse(
+        document=doc.model_copy(update={"metadata": metadata}),
+        logs=logs,
+        original_download_ids=file_ids,
+        content=content,
+        history=history,
+    )
 
 
 @router.get("/documents/{doc_id}/originals/{file_id}", response_class=Response)

@@ -42,7 +42,13 @@ from app.core.config import (
     FOLLOWUP_NUM_MAX,
 )
 from app.core.models import VerificationStatus
+from app.rag.grounding import FACT_LABELS
+from app.rag.groq_rate_limit import LLMRateLimited
 from app.rag.prompts.followup import SYSTEM_FOLLOWUP_GENERATION
+from app.rag.steps.lexical import canonical_phrases
+from app.rag.steps.vehicle_scope import normalise_vehicle_scope
+from app.rag.verification_inputs import addresses
+from app.rag.verification_rules import money
 
 if TYPE_CHECKING:
     from app.core.models import VerificationResult
@@ -140,6 +146,15 @@ class PreparedFollowupContext:
     confirmed_facts: list[str] = field(default_factory=list)
     blocking_facts: list[str] = field(default_factory=list)
     missing_facts: list[str] = field(default_factory=list)
+    unavailable_facts: set[str] = field(default_factory=set)
+    asked_facts: set[str] = field(default_factory=set)
+    vehicle_groups: tuple[str, ...] = ()
+    answer_strategy: str = ""
+    answered_amount: bool = False
+    answered_sanctions: set[str] = field(default_factory=set)
+    cited_legal_text: str = ""
+    admitted_addresses: set[tuple[str, str | None, str | None]] = field(default_factory=set)
+    has_admission: bool = False
     clarification_request: str = ""
     recent_user_questions: list[str] = field(default_factory=list)
     as_of_dates: list[str] = field(default_factory=list)
@@ -282,12 +297,12 @@ def _normalize_confirmed_facts(cleaned: dict[str, Any] | None, legal_context: "L
     if isinstance(cleaned, dict):
         sources.append(cleaned.get("confirmed_facts"))
         vs = cleaned.get("explicit_vehicle_scope") or cleaned.get("vehicle_scope") or {}
-        if isinstance(vs, dict) and vs.get("vehicle"):
-            out.append(f"phương tiện: {vs['vehicle']}")
+        if isinstance(vs, dict) and vs.get("status") == "single" and vs.get("groups"):
+            out.append(f"phương tiện: {vs['groups'][0]}")
     if legal_context and getattr(legal_context, "request", None):
         req = legal_context.request
-        if isinstance(getattr(req, "grounding", None), dict):
-            sources.append(req.grounding.get("confirmed_facts"))
+        sources.append(req.missing_fact_classification.get("confirmed"))
+        sources.append(req.grounding.get("confirmed_facts"))
     for src in sources:
         if isinstance(src, list):
             for item in src:
@@ -359,15 +374,21 @@ def prepare_followup_context(
     corpus_chunks: list[str] = []
     as_of_dates_set: set[str] = set()
     has_source_only = False
+    admitted_addresses = set()
+    cited_passages = []
 
     scored_items: list[tuple[int, int, Any]] = []
-    for idx, ev in enumerate(evidence_items, start=1):
+    for position, ev in enumerate(evidence_items, start=1):
         meta = getattr(ev, "metadata", None) or {}
+        idx = meta.get("citation_index") or position
         block = (getattr(ev, "context_block", None) or "").strip()
         cit = str(meta.get("citation") or "")
         doc_num = str(meta.get("law_document_number") or "")
         art_num = str(meta.get("article_number") or "").strip().lower()
         clause_num = str(meta.get("clause_number") or "").strip().lower()
+        point_num = str(meta.get("point_number") or "").strip().lower().rstrip(".)")
+        if art_num:
+            admitted_addresses.add((art_num, clause_num or None, point_num or None))
 
         item_arts: set[str] = set()
         if art_num:
@@ -400,6 +421,13 @@ def prepare_followup_context(
         corpus_chunks.append(f"{cit}\n{block}")
 
         scope = meta.get("applicability") if isinstance(meta.get("applicability"), dict) else {}
+        if idx in cited_indices and scope.get("conclusion_allowed") is not False:
+            for segment in meta.get("raw_legal_segments") or []:
+                passage = segment.get("text") or ""
+                if passage and passage in block:
+                    cited_passages.append(passage)
+            if not receipt_present and getattr(ev, "content", ""):
+                cited_passages.append(ev.content)
         if scope.get("conclusion_allowed") is False:
             has_source_only = True
         if scope.get("as_of_date"):
@@ -449,6 +477,9 @@ def prepare_followup_context(
     missing_facts: list[str] = []
     clarification_request = ""
     has_corpus_limitation = has_source_only
+    unavailable_facts: set[str] = set()
+    vehicle_groups: tuple[str, ...] = ()
+    answer_strategy = ""
 
     if isinstance(cleaned, dict):
         if cleaned.get("resolved_query"):
@@ -461,6 +492,8 @@ def prepare_followup_context(
             s = str(mf or "").strip()
             if s and s not in missing_facts:
                 missing_facts.append(s)
+        unavailable_facts.update(fact for fact, state in (cleaned.get("fact_availability") or {}).items()
+                                 if state == "unavailable")
 
     if legal_context is not None:
         req = getattr(legal_context, "request", None)
@@ -471,18 +504,21 @@ def prepare_followup_context(
                 intent = str(req.intent).strip()
             grounding = getattr(req, "grounding", None) or {}
             if isinstance(grounding, dict):
+                unavailable_facts.update(grounding.get("unavailable_facts") or ())
                 for bf in grounding.get("blocking_facts") or []:
                     s = str(bf or "").strip()
                     if s and s not in blocking_facts:
                         blocking_facts.append(s)
                 if grounding.get("clarification_request"):
                     clarification_request = str(grounding["clarification_request"]).strip()
+            vehicle_groups = tuple(req.vehicle_scope.get("groups") or ())
             rp = getattr(req, "retrieval_policy", None) or {}
             for mf in rp.get("missing_facts") or []:
                 s = str(mf or "").strip()
                 if s and s not in missing_facts:
                     missing_facts.append(s)
         stats = legal_context.stats or {}
+        answer_strategy = str(stats.get("answer_strategy") or "")
         coverage = (stats.get("b6_admission") or {}).get("required_coverage") or {}
         if stats.get("missing_document_references") or coverage.get("state") == "INCOMPLETE":
             has_corpus_limitation = True
@@ -505,6 +541,16 @@ def prepare_followup_context(
             break
     recent_user_questions.reverse()
 
+    if not vehicle_groups:
+        vehicle_groups = tuple(normalise_vehicle_scope(resolved_query).get("groups") or ())
+    confirmed_ids = _confirmed_fact_ids(confirmed_facts)
+    if len(vehicle_groups) == 1:
+        confirmed_ids.add("vehicle_type")
+    blocked = {_fact_key(label) for label in unavailable_facts} - confirmed_ids
+    if "measured_alcohol_level" in blocked:
+        blocked.update(("alcohol_measurement_unit", "alcohol_measurement_medium"))
+    asked_facts = _facts_requested_in_answer(answer)
+
     return PreparedFollowupContext(
         question=question.strip(),
         resolved_query=resolved_query,
@@ -521,6 +567,15 @@ def prepare_followup_context(
         confirmed_facts=confirmed_facts,
         blocking_facts=blocking_facts,
         missing_facts=missing_facts,
+        unavailable_facts=blocked,
+        asked_facts=asked_facts,
+        vehicle_groups=vehicle_groups,
+        answer_strategy=answer_strategy,
+        answered_amount=bool(money(_normalize_text(answer))),
+        answered_sanctions=_sanctions_answered(answer),
+        cited_legal_text="\n".join(cited_passages),
+        admitted_addresses=admitted_addresses,
+        has_admission=receipt_present,
         clarification_request=clarification_request,
         recent_user_questions=recent_user_questions,
         as_of_dates=sorted(d for d in as_of_dates_set if d),
@@ -546,14 +601,21 @@ def _build_user_prompt(ctx: PreparedFollowupContext, num: int) -> str:
         lines.append("Mốc thời điểm đang xét: " + ", ".join(ctx.as_of_dates))
 
     notes: list[str] = []
-    if ctx.blocking_facts or ctx.clarification_request:
-        bf_str = ", ".join(ctx.blocking_facts[:5]) if ctx.blocking_facts else ctx.clarification_request
+    askable = _askable_facts(ctx)
+    if askable:
+        bf_str = ", ".join(_humanize_fact_label(fact) for fact in sorted(askable)[:5])
         notes.append(
             f"Câu hỏi đang thiếu tình tiết quyết định ({bf_str}): ưu tiên gợi ý mục clarification "
             "với interaction_mode='prefill' và prefill_template có chỗ trống '...' để người dùng tự điền."
         )
-    elif ctx.missing_facts:
-        notes.append("Tình tiết có thể bổ sung thêm nếu cần: " + ", ".join(ctx.missing_facts[:4]))
+    if ctx.unavailable_facts:
+        notes.append("Người dùng xác nhận chưa có các dữ kiện này, không hỏi lại: "
+                     + ", ".join(_humanize_fact_label(fact) for fact in sorted(ctx.unavailable_facts)))
+    if ctx.asked_facts:
+        notes.append("Câu trả lời đã hỏi các dữ kiện này, không lặp lại: "
+                     + ", ".join(_humanize_fact_label(fact) for fact in sorted(ctx.asked_facts)))
+    if ctx.answer_strategy:
+        notes.append(f"Chiến lược của câu trả lời chính: {ctx.answer_strategy}.")
     if ctx.has_corpus_limitation or ctx.has_source_only:
         notes.append(
             "Phạm vi căn cứ hiện có giới hạn/source_only (chưa xác minh hiệu lực toàn văn tại ngày hỏi): "
@@ -649,33 +711,142 @@ def _parse_followup_json(content: str) -> list[dict[str, Any]] | None:
 # ============================================================
 # B8.3 — DETERMINISTIC CANDIDATE VALIDATION
 # ============================================================
-def _reasks_confirmed_fact(question: str, ctx: PreparedFollowupContext) -> bool:
-    """Detect high-precision re-asks of facts the user already confirmed."""
-    q_low = _normalize_text(question)
-    q_ascii = _strip_accents(q_low)
-    confirmed_blob = _strip_accents(
-        " ".join(ctx.confirmed_facts + [ctx.question, ctx.resolved_query] + ctx.recent_user_questions).lower()
+_FACT_TERMS = {
+    "vehicle_type": r"loai (?:xe|phuong tien)|phuong tien (?:gi|nao)|(?:lai|di) xe (?:gi|nao)",
+    "measured_alcohol_level": r"ket qua do|so do|nong do con|muc do con|nong do do duoc",
+    "alcohol_measurement_unit": r"don vi",
+    "alcohol_measurement_medium": r"mau hay (?:khi |hoi )?tho|khi tho hay mau|phuong phap do",
+    "speed_excess": r"muc vuot|vuot bao nhieu|(?:vuot|qua) toc do bao nhieu",
+    "time_period": r"(?:ngay|thoi diem).{0,22}(?:vi pham|xay ra)|(?:vi pham|xay ra).{0,22}(?:ngay nao|khi nao)",
+    "as_of_date": r"(?:moc|thoi diem|ngay) ap dung",
+    "permit_issue_date": r"ngay cap|cap ngay nao",
+    "location_context": r"dia diem|noi xay ra|vi pham o dau",
+}
+_ASK_USER = re.compile(r"\b(?:ban (?:co the |vui long )?(?:cho biet|cung cap|xac nhan)|"
+                       r"vui long|xin cho biet|cung cap them|bo sung (?:thong tin|du kien))\b")
+_SANCTION_TERMS = {
+    "points": r"tru(?:\s+\d+|\s+bao nhieu)?\s+diem|diem tru|so diem.{0,18}bi tru",
+    "revocation": r"tuoc (?:quyen su dung |quyen lai )?(?:giay phep|gplx|bang lai|xe)",
+    "confiscation": r"tich thu (?:xe|phuong tien)\b",
+}
+_AMOUNT_QUERY = re.compile(r"\b(?:muc (?:tien )?phat|phat tien|phat bao nhieu|che tai nao)\b")
+_NEW_SCENARIO = re.compile(r"\b(?:ngoai le|giam nhe|tang nang|tai nan|tai pham|"
+                           r"khieu nai|nop phat|nop tien phat|thanh toan|thu tuc|bien ban)\b")
+
+
+def _fact_key(label: str) -> str:
+    label = _strip_accents(label.casefold()).strip()
+    return next((fact for fact, terms in _FACT_TERMS.items() if re.fullmatch(terms, label)),
+                label.replace(" ", "_"))
+
+
+def _fact_ids(text: str) -> set[str]:
+    plain = _strip_accents(_normalize_text(text))
+    facts = {key for key, terms in _FACT_TERMS.items() if re.search(rf"\b(?:{terms})\b", plain)}
+    return facts | {key for key, label in FACT_LABELS.items() if _strip_accents(label) in plain}
+
+
+def _confirmed_fact_ids(labels: list[str]) -> set[str]:
+    return {_fact_key(label.split(":", 1)[0]) for label in labels}
+
+
+def _askable_facts(ctx: PreparedFollowupContext) -> set[str]:
+    confirmed = _confirmed_fact_ids(ctx.confirmed_facts)
+    if len(ctx.vehicle_groups) == 1:
+        confirmed.add("vehicle_type")
+    return ({_fact_key(fact) for fact in ctx.blocking_facts}
+            - confirmed - ctx.unavailable_facts - ctx.asked_facts)
+
+
+def _is_fact_request(text: str, facts: set[str]) -> bool:
+    low = _normalize_text(text)
+    plain = _strip_accents(low)
+    return bool(_ASK_USER.search(plain) or _FACT_GATHERING_RE.search(low)
+                or any(low.startswith(p) for p in _FACT_GATHERING_PREFIXES)
+                or facts and re.search(r"\b(?:bao nhieu|khi nao|ngay nao|loai nao|xe gi|xe nao|o dau)\b", plain)
+                and not re.search(r"\b(?:phat|duoc phep|quy dinh|thu tuc)\b", plain))
+
+
+def _facts_requested_in_answer(answer: str) -> set[str]:
+    facts: set[str] = set()
+    for sentence in re.split(r"(?<=[?!])\s+|(?<!\.)\.(?!\.)\s+|\n", answer or ""):
+        requested = _fact_ids(sentence)
+        if sentence.rstrip().endswith("?") and _is_fact_request(sentence, requested):
+            facts.update(requested)
+    return facts
+
+
+def _sanctions_answered(answer: str) -> set[str]:
+    plain = _strip_accents(_normalize_text(answer))
+    numerics = {"points": r"\d+\s+diem\b", "revocation": r"\d+\s+(?:thang|nam)\b",
+                "confiscation": r"\b(?:bi|se)\s+tich thu\b"}
+    return {key for key, terms in _SANCTION_TERMS.items() if re.search(terms, plain)
+            and re.search(numerics[key], plain)}
+
+
+def _context_issue(question: str, kind: str, template: str, ctx: PreparedFollowupContext) -> str | None:
+    plain = _strip_accents(_normalize_text(question))
+    facts = _fact_ids(question + "\n" + template)
+    if kind == "clarification" or _is_fact_request(question, facts):
+        confirmed = _confirmed_fact_ids(ctx.confirmed_facts)
+        if len(ctx.vehicle_groups) == 1:
+            confirmed.add("vehicle_type")
+        resolved = _strip_accents(_normalize_text(ctx.resolved_query))
+        # Keep compatibility for senders with no structured fact handoff.
+        if re.search(r"\b\d{1,2}/\d{1,2}/\d{4}\b", resolved):
+            confirmed.add("time_period")
+        if re.search(r"\b\d+(?:[.,]\d+)?\s*km/h\b", resolved):
+            confirmed.add("speed_excess")
+        if facts & confirmed:
+            return "reasks_confirmed_fact"
+        if facts & ctx.unavailable_facts:
+            return "reasks_unavailable_fact"
+        if facts & ctx.asked_facts:
+            return "duplicates_answer_clarification"
+        askable = _askable_facts(ctx)
+        if "measured_alcohol_level" in askable:
+            askable |= {"alcohol_measurement_unit", "alcohol_measurement_medium"}
+        if not facts or not facts <= askable:
+            return "clarification_not_needed"
+        return None
+
+    groups = set(normalise_vehicle_scope(question)["groups"])
+    if len(ctx.vehicle_groups) == 1 and groups - set(ctx.vehicle_groups):
+        return "different_vehicle"
+    current_acts = set(canonical_phrases(ctx.resolved_query, require_action=True))
+    asked_acts = set(canonical_phrases(question, require_action=True))
+    if current_acts and asked_acts - current_acts:
+        return "different_conduct"
+
+    sanctions = {key for key, terms in _SANCTION_TERMS.items() if re.search(terms, plain)}
+    new_condition = _NEW_SCENARIO.search(plain) and not _NEW_SCENARIO.search(
+        _strip_accents(_normalize_text(ctx.resolved_query))
     )
-
-    # 1. Vehicle already explicitly stated (single-vehicle query) -> don't re-ask "loại xe nào"
-    vehicle_already_known = any(
-        v in confirmed_blob for v in ("o to", "xe may chuyen dung", "xe may", "mo to", "xe dap")
-    )
-    if vehicle_already_known and not any(k in _strip_accents(ctx.question.lower()) for k in ("xe uu tien", "giay phep")):
-        if re.search(r"(dang lai loai xe nao|di phuong tien gi|la loai xe nao|ban lai xe gi)", q_ascii):
-            return True
-
-    # 2. Exact date DD/MM/YYYY already confirmed -> don't re-ask violation date
-    if re.search(r"\b\d{1,2}/\d{1,2}/\d{4}\b", confirmed_blob):
-        if re.search(r"(xay ra vao ngay nao|vi pham vao ngay nao|ngay nao xay ra)", q_ascii):
-            return True
-
-    # 3. Exact speed excess already confirmed -> don't re-ask speed excess
-    if re.search(r"\b\d+\s*km/h\b", confirmed_blob):
-        if re.search(r"(vuot qua toc do bao nhieu|chay qua toc do bao nhieu|vuot bao nhieu km)", q_ascii):
-            return True
-
-    return False
+    if not new_condition and (sanctions & ctx.answered_sanctions
+                              or ctx.answered_amount and not sanctions and _AMOUNT_QUERY.search(plain)):
+        return "already_answered"
+    neutral = bool(re.search(r"\b(?:co|lieu)\b.+\bkhong\s*\??$", plain)
+                   or re.search(r"\b(?:co the|co hay khong|co quy dinh nao)\b", plain))
+    if ctx.has_admission and new_condition and not neutral and re.search(
+        r"\b(?:se|chac chan)\s+(?:tang nang|giam nhe|bi (?:phat|tru|tuoc|tich thu))\b", plain,
+    ):
+        return "unverified_change_in_penalty"
+    if ctx.has_admission and sanctions and not neutral:
+        proof = _strip_accents(_normalize_text(ctx.cited_legal_text))
+        if (new_condition or ctx.answer_strategy in {"conditional", "partial", "insufficient"}
+                or any(not re.search(_SANCTION_TERMS[key], proof) for key in sanctions)):
+            return "unverified_sanction_premise"
+    if ctx.answer_strategy in {"partial", "insufficient"} and re.search(
+        r"\b(?:gioi han|nguong|muc) (?:duoc phep|cho phep|nay)\b", plain,
+    ) and not neutral:
+        return "unverified_rule_premise"
+    if ctx.has_admission and ctx.intent == "penalty_lookup" and not new_condition:
+        overlap = _content_tokens(question) & _content_tokens(ctx.resolved_query)
+        if len(overlap) < 2 and not re.search(
+            r"\b(?:vi pham|truong hop|hanh vi|quyet dinh|loi) (?:nay|do|tren)\b", plain,
+        ) and not (sanctions and neutral):
+            return "insufficient_topic_overlap"
+    return None
 
 
 def _has_unsafe_premise(question: str, ctx: PreparedFollowupContext) -> str | None:
@@ -705,10 +876,10 @@ def _has_unsafe_premise(question: str, ctx: PreparedFollowupContext) -> str | No
             return "unsupported_point_deduction_premise"
 
     # 2. Presupposing vehicle confiscation when evidence only mentions plate confiscation
-    if "tich thu bien so" in ev_ascii and not any(
-        p in ev_ascii for p in ("tich thu phuong tien", "tich thu xe")
-    ):
-        if re.search(r"(xe bi tich thu|tich thu phuong tien|tich thu xe|lay lai xe bi tich thu)", q_ascii):
+    if not re.search(_SANCTION_TERMS["confiscation"], ev_ascii):
+        if re.search(r"(xe bi tich thu|tich thu phuong tien|tich thu xe|lay lai xe bi tich thu)", q_ascii) and not re.search(
+            r"\b(?:co|lieu)\b.+\bkhong\s*\??$", q_ascii,
+        ):
             return "unsupported_vehicle_confiscation_premise"
 
     # 3. Presupposing license revocation duration when not in delivered evidence
@@ -762,6 +933,7 @@ _PROCEDURAL_TOPICS: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
     (re.compile(r"\b(khieu nai|khang cao|khang nghi|khoi kien)\b"), ("khieu nai", "khang cao", "khang nghi", "khoi kien")),
     (re.compile(r"\b(nop tien phat|nop phat|thanh toan).{0,25}(ngan hang|truc tuyen|thoi han)\b"), ("ngan hang", "truc tuyen", "thoi han nop", "kho bac")),
     (re.compile(r"\bthoi han\s+(?:thanh toan|nop(?:\s+tien)?\s+phat)\b"), ("thoi han nop", "thoi han thanh toan", "ngay ke tu")),
+    (re.compile(r"\b(?:nop (?:tien )?phat|thanh toan tien phat|bien ban)\b"), ("nop phat", "nop tien phat", "bien ban")),
 )
 
 
@@ -789,6 +961,16 @@ def _sanitize_or_reject_references(
             clean_ref = ""
         if clean_ref and ref_pairs and ctx.allowed_article_clauses and not ref_pairs.issubset(ctx.allowed_article_clauses):
             clean_ref = ""
+        if clean_ref and ctx.has_admission:
+            stated = addresses(clean_ref)
+            if not re.fullmatch(
+                r"điều\s+\d+[a-zđ]?(?:\s*,?\s*khoản\s+\d+)?(?:\s*,?\s*điểm\s+[a-zđ])?",
+                clean_ref, re.I,
+            ) or not stated or any(not any(
+                all(wanted is None or wanted == actual for wanted, actual in zip(ref, source))
+                for source in ctx.admitted_addresses
+            ) for ref in stated):
+                clean_ref = ""
         # Do not attach a fine/substantive article to procedural questions (appeal/payment/deadline)
         # unless that cited article's delivered text actually mentions the procedure.
         if clean_ref and ref_arts and ctx.article_corpus_ascii:
@@ -837,9 +1019,7 @@ def _normalize_interaction_mode(
     clean_q = _strip_bot_offer_wrapper(question)
     q_low = _normalize_text(clean_q)
 
-    asks_user_facts = any(q_low.startswith(p) for p in _FACT_GATHERING_PREFIXES) or bool(
-        _FACT_GATHERING_RE.search(q_low)
-    )
+    asks_user_facts = _is_fact_request(q_low, _fact_ids(q_low))
     has_blocking = bool(ctx and (ctx.blocking_facts or ctx.clarification_request))
     has_real_prefill_slot = "..." in tpl and not tpl.startswith("Bổ sung thông tin (")
 
@@ -918,9 +1098,9 @@ def validate_followup_candidates(
             _reject(q, "duplicate_candidate")
             continue
 
-        # Re-asking confirmed facts
-        if _reasks_confirmed_fact(q, ctx):
-            _reject(q, "reasks_confirmed_fact")
+        context_issue = _context_issue(q, kind, tpl, ctx)
+        if context_issue:
+            _reject(q, context_issue)
             continue
 
         # Unsafe premise / ungrounded sanction / temporal conflict
@@ -936,6 +1116,8 @@ def validate_followup_candidates(
         if not ref_ok:
             _reject(q, "invalid_article_reference")
             continue
+        if kind == "clarification" or (ctx.has_admission and _NEW_SCENARIO.search(_strip_accents(norm))):
+            clean_ref = ""
 
         seen_norms.add(norm)
         seen_tokens.append(q_toks)
@@ -994,9 +1176,6 @@ def _compute_heuristic_score(candidate: dict[str, Any], ctx: PreparedFollowupCon
 
     if candidate.get("related_article"):
         score += 0.20
-    elif candidate.get("rationale") and re.search(r"[Đđ]iều\s+\d+|[Kk]hoản\s+\d+", candidate["rationale"]):
-        score += 0.12
-
     q_toks = _content_tokens(q)
     ev_toks = _content_tokens(" ".join(ctx.evidence_meta)) | _content_tokens(ctx.resolved_query)
     if q_toks and ev_toks and len(q_toks & ev_toks) >= 2:
@@ -1098,6 +1277,8 @@ def _humanize_fact_label(raw: str) -> str:
     key = (raw or "").strip()
     if key.lower() in _BLOCKING_FACT_LABELS:
         return _BLOCKING_FACT_LABELS[key.lower()]
+    if key.lower() in FACT_LABELS:
+        return FACT_LABELS[key.lower()]
     if "_" in key and re.fullmatch(r"[a-z0-9_]+", key):
         return key.replace("_", " ")
     return key
@@ -1109,32 +1290,19 @@ def _deterministic_clarification_fallback(
     num: int,
 ) -> list[dict[str, Any]]:
     """Only emit grounded prefill clarification when structured blocking_facts exist; never generic filler."""
-    if not (ctx.blocking_facts or ctx.clarification_request):
+    askable = sorted(_askable_facts(ctx))
+    if not askable:
         return []
-    out: list[dict[str, Any]] = []
-    if ctx.blocking_facts:
-        facts_str = ", ".join(_humanize_fact_label(f) for f in ctx.blocking_facts[:3])
-        out.append({
-            "question": f"Bổ sung dữ kiện còn thiếu ({facts_str})",
-            "rationale": "Cần thêm tình tiết quyết định để áp dụng đúng quy định",
-            "related_article": "",
-            "kind": "clarification",
-            "interaction_mode": "prefill",
-            "prefill_template": f"Tôi bổ sung thông tin ({facts_str}): ...",
-            "confidence": 0.65,
-        })
-    elif ctx.clarification_request:
-        req_text = ctx.clarification_request[:120].rstrip("?. ")
-        out.append({
-            "question": f"Bổ sung thông tin: {req_text}",
-            "rationale": "Cần làm rõ tình tiết quyết định trước khi kết luận",
-            "related_article": "",
-            "kind": "clarification",
-            "interaction_mode": "prefill",
-            "prefill_template": f"Thông tin bổ sung ({req_text}): ...",
-            "confidence": 0.65,
-        })
-    return out[:num]
+    facts_str = ", ".join(_humanize_fact_label(fact) for fact in askable[:3])
+    return [{
+        "question": f"Bổ sung dữ kiện còn thiếu ({facts_str})",
+        "rationale": "Cần thêm tình tiết quyết định để áp dụng đúng quy định",
+        "related_article": "",
+        "kind": "clarification",
+        "interaction_mode": "prefill",
+        "prefill_template": f"Tôi bổ sung thông tin ({facts_str}): ...",
+        "confidence": 0.65,
+    }][:num]
 
 
 def _classify_error_code(exc: Exception) -> str:
@@ -1227,6 +1395,9 @@ def step_generate_followups(
     if not (question or "").strip() or not (answer or "").strip():
         log.info("[B8] Skipped: empty question or answer")
         return _finish([], "skipped", "empty_question_or_answer")
+    if (legal_context is not None and legal_context.stats.get("answer_strategy") == "clarification_only"
+            or (cleaned or {}).get("request_scope") == "out_of_scope"):
+        return _finish([], "skipped", "no_followups_for_answer_strategy")
 
     # ── B8.1 Context Preparation ──────────────────────────────────────
     ctx = prepare_followup_context(
@@ -1307,6 +1478,8 @@ def step_generate_followups(
         )
         return _finish(selected, "ok", "generated")
 
+    except LLMRateLimited:
+        return _finish([], "error", "rate_limited")
     except Exception as exc:
         elapsed = time.monotonic() - start
         err_code = _classify_error_code(exc)

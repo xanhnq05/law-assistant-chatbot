@@ -1,30 +1,39 @@
 import { Fragment, useMemo, type ReactNode } from "react";
+import { CITATION_MARKER_REGEX, buildCitationIndexMap } from "../../lib/citation";
 import { useCitation, type CitationSource } from "./CitationContext";
 
 interface AnswerRendererProps {
   text: string;
   sources: CitationSource[];
+  messageId?: string;
 }
 
 type RenderCitation = (index: number, label: string) => ReactNode;
 
 function appendCitations(nodes: ReactNode[], text: string, renderCitation: RenderCitation) {
   let start = 0;
-  for (const match of text.matchAll(/\[(\d+)\]/g)) {
-    nodes.push(text.slice(start, match.index));
+  for (const match of text.matchAll(CITATION_MARKER_REGEX)) {
+    const digits = match[1] ?? match[2];
+    const index = digits ? Number.parseInt(digits, 10) : NaN;
+    // Ignore non-positive markers like [0]; keep them as plain text.
+    if (!Number.isSafeInteger(index) || index < 1) {
+      continue;
+    }
+    const matchIndex = match.index ?? 0;
+    nodes.push(text.slice(start, matchIndex));
     nodes.push(
       <Fragment key={nodes.length}>
-        {renderCitation(parseInt(match[1], 10), match[0])}
+        {renderCitation(index, match[0])}
       </Fragment>
     );
-    start = match.index + match[0].length;
+    start = matchIndex + match[0].length;
   }
   if (start < text.length) nodes.push(text.slice(start));
 }
 
 function renderInline(text: string, renderCitation: RenderCitation): ReactNode[] {
   // Recognize escaped markers and code spans before looking for emphasis.
-  const tokens = /\\[\\`*]|(?<!`)(`+)(?!`)([\s\S]+?)(?<!`)\1(?!`)|\*+/g;
+  const tokens = /\\[\\`*<]|(?<!`)(`+)(?!`)([\s\S]+?)(?<!`)\1(?!`)|<br[ \t]*\/?>|\*+/gi;
   const frames: { width: number; nodes: ReactNode[] }[] = [{ width: 0, nodes: [] }];
   let frame = frames[0];
   let start = 0;
@@ -45,6 +54,11 @@ function renderInline(text: string, renderCitation: RenderCitation): ReactNode[]
       const code: ReactNode[] = [];
       appendCitations(code, codeText, renderCitation);
       frame.nodes.push(<code key={frame.nodes.length}>{code}</code>);
+      continue;
+    }
+    if (match[0].startsWith("<")) {
+      // Only bare line breaks become elements. All other HTML stays React text.
+      frame.nodes.push(<br key={frame.nodes.length} />);
       continue;
     }
 
@@ -88,9 +102,32 @@ function renderInline(text: string, renderCitation: RenderCitation): ReactNode[]
 
 const headingPattern = /^ {0,3}(#{1,6})[ \t]+(.+)$/;
 const headingTags = ["h2", "h3", "h4", "h5", "h6", "h6"] as const;
-const boldTitlePattern = /^ {0,3}\*\*(?!\*)(?:(?!\*\*).)+\*\*(?:[ \t]*\[\d+\])*[ \t]*$/;
+const boldTitlePattern =
+  /^ {0,3}\*\*(?!\*)(?:(?!\*\*).)+\*\*(?:[ \t]*(?:\[\s*\d+\s*\]|【\s*\d+\s*】))*[ \t]*$/;
 const quotePattern = /^ {0,3}>[ \t]?/;
 const listPattern = /^( {0,3})([-*]|\d{1,9}\.)([ \t]+)(\S.*)$/;
+
+function splitTableRow(line: string): string[] | null {
+  const cells: string[] = [];
+  let cell = "";
+  let start = 0;
+  for (const token of line.matchAll(/\\[\\|]|\|/g)) {
+    cell += line.slice(start, token.index);
+    start = token.index + token[0].length;
+    if (token[0] === "|") {
+      cells.push(cell.trim());
+      cell = "";
+    } else {
+      cell += token[0] === "\\|" ? "|" : token[0];
+    }
+  }
+  if (!cells.length) return null;
+
+  cells.push((cell + line.slice(start)).trim());
+  if (cells[0] === "") cells.shift();
+  if (cells.at(-1) === "") cells.pop();
+  return cells;
+}
 
 function renderBlocks(lines: string[], renderCitation: RenderCitation, depth = 0): ReactNode[] {
   // Pathological nesting can still be read as text, with working citations.
@@ -163,6 +200,46 @@ function renderBlocks(lines: string[], renderCitation: RenderCitation, depth = 0
       continue;
     }
 
+    const header = splitTableRow(line);
+    const divider = header?.length ? splitTableRow(lines[cursor + 1] ?? "") : null;
+    if (header && divider?.length === header.length && divider.every((cell) => /^:?-+:?$/.test(cell))) {
+      const alignments = divider.map((cell) => {
+        if (cell.endsWith(":")) return cell.startsWith(":") ? "center" : "right";
+        return cell.startsWith(":") ? "left" : undefined;
+      });
+      const rows: ReactNode[] = [];
+      cursor += 2;
+      while (cursor < lines.length) {
+        const row = splitTableRow(lines[cursor]);
+        if (!row || row.length !== header.length) break;
+        rows.push(
+          <tr key={cursor}>
+            {row.map((cell, column) => (
+              <td key={column} style={{ textAlign: alignments[column] }}>{renderInline(cell, renderCitation)}</td>
+            ))}
+          </tr>
+        );
+        cursor++;
+      }
+      blocks.push(
+        <div className="answer-table-scroll" key={start} role="region" aria-label="Bảng trong câu trả lời" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                {header.map((cell, column) => (
+                  <th key={column} scope="col" style={{ textAlign: alignments[column] }}>
+                    {renderInline(cell, renderCitation)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>{rows}</tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
+
     cursor++;
     while (cursor < lines.length) {
       const next = lines[cursor];
@@ -175,26 +252,50 @@ function renderBlocks(lines: string[], renderCitation: RenderCitation, depth = 0
   return blocks;
 }
 
-function CitationChip({ index, label, source }: {
+function CitationChip({
+  index,
+  label,
+  source,
+  messageId,
+}: {
   index: number;
   label: string;
   source: CitationSource | undefined;
+  messageId?: string;
 }) {
   const { open, setHovered, hovered, active } = useCitation();
-  const isHovered = hovered === index;
-  const isActive = active?.index === index;
+  const matchesScope = (targetMessageId?: string) =>
+    messageId ? targetMessageId === messageId : !targetMessageId;
+
+  const isHovered =
+    hovered !== null && hovered.index === index && matchesScope(hovered.messageId);
+  const isActive =
+    active !== null && active.index === index && matchesScope(active.messageId);
+
+  const isMismatch =
+    source?.source_verification?.status?.toUpperCase() === "MISMATCH";
 
   return (
     <button
       type="button"
-      className={`citation-chip ${isHovered ? "hovered" : ""} ${isActive ? "active" : ""} ${!source ? "missing" : ""}`}
+      className={`citation-chip ${isHovered ? "hovered" : ""} ${isActive ? "active" : ""} ${!source ? "missing" : ""} ${isMismatch ? "mismatch" : ""}`}
       title={
         source
           ? `Nguồn [${index}]: ${source.law_title || source.citation || "Xem chi tiết"}`
-          : `Nguồn [${index}] không khả dụng`
+          : `Nguồn [${index}]: Chưa có thông tin nguồn`
       }
-      onClick={() => { if (source) open(source); }}
-      onMouseEnter={() => setHovered(index)}
+      aria-label={
+        source
+          ? `Mở nguồn trích dẫn [${index}]: ${source.law_title || source.citation || "Xem chi tiết"}`
+          : `Nguồn [${index}] — Chưa có thông tin nguồn`
+      }
+      aria-disabled={!source || undefined}
+      onClick={(e) => {
+        if (source) open(source, e.currentTarget);
+      }}
+      onMouseEnter={() => {
+        if (source) setHovered({ messageId, index });
+      }}
       onMouseLeave={() => setHovered(null)}
     >
       {label}
@@ -202,13 +303,18 @@ function CitationChip({ index, label, source }: {
   );
 }
 
-export function AnswerRenderer({ text, sources }: AnswerRendererProps) {
+export function AnswerRenderer({ text, sources, messageId }: AnswerRendererProps) {
   const content = useMemo(() => {
-    const sourcesByIndex = new Map(sources.map((source) => [source.index, source]));
+    const sourcesByIndex = buildCitationIndexMap(sources);
     return renderBlocks((text || "").split(/\r\n?|\n/), (index, label) => (
-      <CitationChip index={index} label={label} source={sourcesByIndex.get(index)} />
+      <CitationChip
+        index={index}
+        label={label}
+        source={sourcesByIndex.get(index)}
+        messageId={messageId}
+      />
     ));
-  }, [sources, text]);
+  }, [messageId, sources, text]);
 
   return <div className="answer-content">{content}</div>;
 }

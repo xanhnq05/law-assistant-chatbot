@@ -26,7 +26,7 @@ Schema MongoDB:
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
@@ -247,3 +247,76 @@ def add_message(
         return None
     messages = session.get("messages", [])
     return messages[-1] if messages else message
+
+
+def _append_turn_message(user_id, session_id, message, *guards):
+    now = datetime.now(timezone.utc)
+    return chat_history_collection.update_one(
+        {"user_id": _to_oid(user_id), "chats": {"$elemMatch": {
+            "session_id": session_id, "$and": list(guards),
+        }}},
+        {
+            "$push": {"chats.$[chat].messages": message},
+            "$inc": {"chats.$[chat].metadata.message_count": 1},
+            "$set": {"chats.$[chat].updated_at": now, "updated_at": now},
+        },
+        array_filters=[{"chat.session_id": session_id}],
+    ).modified_count == 1
+
+
+def _no_message(**fields):
+    return {"messages": {"$not": {"$elemMatch": fields}}}
+
+
+def ensure_user_turn(user_id, session_id, message_id, content, sources):
+    return _append_turn_message(
+        user_id, session_id,
+        {"message_id": message_id, "role": "user", "content": content, "sources": sources or [],
+         "created_at": datetime.now(timezone.utc), "answer_state": "pending"},
+        _no_message(message_id=message_id),
+    )
+
+
+def claim_user_turn(user_id, session_id, message_id, *, lease_seconds):
+    now = datetime.now(timezone.utc)
+    lease = str(uuid4())
+    target = {
+        "message_id": message_id, "role": "user",
+        "$or": [{"answer_state": "pending"}, {"answer_state": "running", "lease_until": {"$lte": now}}],
+    }
+    result = chat_history_collection.update_one(
+        {"user_id": _to_oid(user_id), "chats": {"$elemMatch": {
+            "session_id": session_id,
+            "$and": [{"messages": {"$elemMatch": target}}, _no_message(reply_to=message_id)],
+        }}},
+        {"$set": {
+            "chats.$[chat].messages.$[turn].answer_state": "running",
+            "chats.$[chat].messages.$[turn].answer_lease": lease,
+            "chats.$[chat].messages.$[turn].lease_until": now + timedelta(seconds=lease_seconds),
+        }},
+        array_filters=[{"chat.session_id": session_id}, {"turn.message_id": message_id, "turn.role": "user"}],
+    )
+    return lease if result.modified_count == 1 else None
+
+
+def release_user_turn(user_id, session_id, message_id, lease):
+    row = "chats.$[chat].messages.$[turn]"
+    chat_history_collection.update_one(
+        {"user_id": _to_oid(user_id), "chats.session_id": session_id},
+        {"$set": {f"{row}.answer_state": "pending"},
+         "$unset": {f"{row}.answer_lease": "", f"{row}.lease_until": ""}},
+        array_filters=[{"chat.session_id": session_id},
+                       {"turn.message_id": message_id, "turn.answer_lease": lease}],
+    )
+
+
+def complete_user_turn(user_id, session_id, message_id, lease, answer):
+    return _append_turn_message(
+        user_id, session_id,
+        {"message_id": str(uuid4()), "role": "assistant", "reply_to": message_id,
+         "content": answer["answer"], "sources": answer.get("sources", []),
+         "followups": answer.get("followups", []), "verification": answer.get("verification"),
+         "created_at": datetime.now(timezone.utc)},
+        {"messages": {"$elemMatch": {"message_id": message_id, "answer_lease": lease}}},
+        _no_message(reply_to=message_id),
+    )

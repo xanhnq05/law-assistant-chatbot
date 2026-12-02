@@ -9,7 +9,7 @@
  * auth-service, which verifies them server-side and returns a normal JWT.
  * Nothing about the credential is checked in the browser.
  */
-import { authApi } from "@/lib/services";
+import { authApi, type AdminRequestConfig } from "@/lib/services";
 
 export interface AdminUser {
   id: string;
@@ -43,24 +43,41 @@ export const authService = {
    * rejects.
    */
   async demoLogin(username: string, password: string): Promise<DemoLoginResponse> {
-    const { data } = await authApi.post<DemoLoginResponse>(API.demoLogin, {
-      username,
-      password,
-    });
+    const config: AdminRequestConfig = {
+      _skipSessionExpiryHandling: true,
+    };
+    const { data } = await authApi.post<DemoLoginResponse>(
+      API.demoLogin,
+      { username, password },
+      config
+    );
     return data;
   },
 
-  async getMe(): Promise<AdminUser> {
-    const { data } = await authApi.get<AdminUser>(API.me);
+  async getMe(options?: { skipSessionExpiryHandling?: boolean }): Promise<AdminUser> {
+    const config: AdminRequestConfig = options?.skipSessionExpiryHandling
+      ? { _skipSessionExpiryHandling: true }
+      : {};
+    const { data } = await authApi.get<AdminUser>(API.me, config);
     return data;
   },
 
   async refreshToken(): Promise<{ accessToken: string }> {
-    const { data } = await authApi.post<{ access_token: string }>(API.refresh);
+    const config: AdminRequestConfig = {
+      _skipSessionExpiryHandling: true,
+    };
+    const { data } = await authApi.post<{ access_token: string }>(
+      API.refresh,
+      undefined,
+      config
+    );
     return { accessToken: data.access_token };
   },
 
   async signOut(): Promise<void> {
-    await authApi.post(API.logout);
+    const config: AdminRequestConfig = {
+      _skipSessionExpiryHandling: true,
+    };
+    await authApi.post(API.logout, undefined, config);
   },
 };

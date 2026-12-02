@@ -34,6 +34,7 @@ SESSION_IDLE_TTL_SECONDS = 2 * 3600 # 2 giờ
 # truth) để tránh drift giữa config và runtime.
 from app.core.config import SUMMARY_TRIGGER_MESSAGES  # noqa: E402
 from app.core.redaction import redact  # noqa: E402
+from app.rag.groq_rate_limit import LLMRateLimited  # noqa: E402
 MAX_SESSIONS_IN_MEMORY = 500       # LRU cap
 
 SUMMARY_PROMPT_TEMPLATE = """Bạn là trợ lý pháp lý. Tóm tắt ngắn gọn (≤ 200 từ) cuộc hội thoại sau
@@ -312,7 +313,7 @@ class _BackgroundSummarizer:
     def __init__(self, memory: "ConversationMemory", llm_provider=None) -> None:
         self._memory = memory
         self._llm_provider = llm_provider
-        self._queue: dict[str, Session] = {}  # session_id → session (dedupe)
+        self._queue: dict[str, tuple[Session, float]] = {}
         self._lock = threading.Lock()
         self._cv = threading.Condition(self._lock)
         self._stop = threading.Event()
@@ -342,30 +343,37 @@ class _BackgroundSummarizer:
             self._thread = None
         log.info("[Memory] Background summarizer stopped")
 
-    def enqueue(self, session: Session) -> None:
+    def enqueue(self, session: Session, *, ready_at: float = 0) -> None:
         if not self.enabled:
             return
         with self._cv:
-            self._queue[session.session_id] = session
+            previous = self._queue.get(session.session_id)
+            self._queue[session.session_id] = (session, max(ready_at, previous[1] if previous else 0))
             self._cv.notify()
 
     def _worker(self) -> None:
         """Pull sessions từ queue và summarize."""
         while not self._stop.is_set():
             with self._cv:
-                while not self._queue and not self._stop.is_set():
-                    self._cv.wait(timeout=1.0)
-                if self._stop.is_set():
+                while not self._stop.is_set():
+                    now = time.monotonic()
+                    ready = next((sid for sid, (_, at) in reversed(self._queue.items()) if at <= now), None)
+                    if ready is not None:
+                        session, _ = self._queue.pop(ready)
+                        break
+                    next_ready = min((at for _, at in self._queue.values()), default=now + 1)
+                    self._cv.wait(timeout=max(next_ready - now, 0))
+                else:
                     return
-                # Pop one session
-                session_id, session = next(reversed(self._queue.items()))
-                self._queue.pop(session_id, None)
 
             # Summarize ngoài lock
             try:
                 self._do_summarize(session)
+            except LLMRateLimited as exc:
+                delay = exc.retry_after_seconds if exc.retry_after_seconds is not None else 30
+                self.enqueue(session, ready_at=time.monotonic() + max(1, delay))
             except Exception as exc:
-                log.warning("[Memory] Summarization failed for %s: %s", session_id, exc)
+                log.warning("[Memory] Summarization failed for %s: %s", session.session_id, exc)
 
     def _do_summarize(self, session: Session) -> None:
         """Gọi LLM (hoặc fallback heuristic) để summarize."""
@@ -375,6 +383,8 @@ class _BackgroundSummarizer:
         if self._llm_provider is not None:
             try:
                 summary = str(self._llm_provider(transcript)).strip()[:1000]
+            except LLMRateLimited:
+                raise
             except Exception as exc:
                 log.warning("[Memory] LLM summarize failed, using heuristic: %s", exc)
 
@@ -528,15 +538,17 @@ class ConversationMemory:
         content: str,
         metadata: dict[str, Any] | None = None,
     ) -> Message:
-        sess = self.get_or_create(session_id)
-        msg = Message(
-            role=str(role),
-            content=str(content),
-            metadata=dict(metadata or {}),
-        )
+        return self._append_messages(session_id, [(str(role), str(content))], metadata)[0]
+
+    def _append_messages(
+        self, session_id: str, entries: list[tuple[str, str]], metadata: dict[str, Any] | None,
+    ) -> list[Message]:
         with self._lock:
-            sess.messages.append(msg)
-            sess.messages_since_summary += 1
+            sess = self.get_or_create(session_id)
+            messages = [Message(role=role, content=content, metadata=dict(metadata or {}))
+                        for role, content in entries]
+            sess.messages.extend(messages)
+            sess.messages_since_summary += len(messages)
             # Chỉ chuyển False→True mới enqueue. Nếu dùng len(messages) >=
             # threshold thì sau FIFO trim (giữ 20 msg > threshold 8) cờ luôn
             # True → summarize lặp vô hạn mỗi lượt.
@@ -554,7 +566,7 @@ class ConversationMemory:
         # Enqueue summarization CHỈ khi vừa chuyển False→True (1 lần/lượt).
         if should_summarize:
             self._summarizer.enqueue(sess)
-        return msg
+        return messages
 
     def add_exchange(
         self,
@@ -564,9 +576,9 @@ class ConversationMemory:
         **metadata: Any,
     ) -> None:
         """Convenience: add cả user + assistant message cùng lúc."""
-        meta = dict(metadata) if metadata else None
-        self.add_message(session_id, "user", user_message, meta)
-        self.add_message(session_id, "assistant", assistant_message, meta)
+        self._append_messages(
+            session_id, [("user", str(user_message)), ("assistant", str(assistant_message))], metadata,
+        )
 
     # ── Retrieve cho query ─────────────────────────────────────────────
     def get_history_for_query(
@@ -592,7 +604,7 @@ class ConversationMemory:
         return sess.summary
 
     def _load_from_mongo(self, session_id: str) -> Session | None:
-        """Load session từ MongoDB (không ghi vào cache in-process).
+        """Load a session from MongoDB when it is missing from the process cache.
 
         Dùng khi session chưa có trong LRU cache — ví dụ sau khi service restart
         hoặc khi request đến session do người dùng khác tạo trước đó.
@@ -606,10 +618,11 @@ class ConversationMemory:
             return None
         if loaded is None:
             return None
-        # Đưa vào cache in-process để các lượt sau không phải query Mongo lại.
         with self._lock:
-            self._sessions[session_id] = loaded
+            # A completing exchange can populate the cache while this read is in flight.
+            loaded = self._sessions.setdefault(session_id, loaded)
             self._sessions.move_to_end(session_id)
+            self._evict_if_needed()
         log.info("[Memory] Loaded session=%s from MongoDB", session_id)
         return loaded
 

@@ -1,0 +1,572 @@
+{
+  "A1": {
+    "question": "Tôi uống hai lon bia rồi chạy xe thì sao?",
+    "answer": "Lượng bia hoặc rượu đã uống không cho biết kết quả đo nồng độ cồn. Để xác định trường hợp áp dụng, bạn có thể cho biết loại phương tiện (ô tô, mô tô, xe máy chuyên dùng, ...) và kết quả đo nồng độ cồn, gồm giá trị, đơn vị và đo trong máu hay khí thở không?",
+    "followups": [],
+    "sources": []
+  },
+  "A2": {
+    "question": "Tôi đi xe máy.",
+    "answer": "Chưa thể xác định mức phạt cụ thể. Các trường hợp đối chiếu được từ nguồn hiện có:\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở. **Phạt tiền từ 8.000.000 đồng đến 10.000.000 đồng** [1]. Tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng [5].\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở. **Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng** [3]. Trừ điểm giấy phép lái xe 10 điểm [7].\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở. **Phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng** [4]. Trừ điểm giấy phép lái xe 04 điểm [6].\n\nLượng bia hoặc rượu đã uống không cho biết kết quả đo nồng độ cồn. Để xác định trường hợp áp dụng, bạn có thể cho biết kết quả đo nồng độ cồn, gồm giá trị, đơn vị và đo trong máu hay khí thở không?",
+    "followups": [
+      {
+        "question": "Bạn có thể cung cấp kết quả đo nồng độ cồn (giá trị, đơn vị và phương pháp đo: máu hay hơi thở) để xác định mức phạt cụ thể?",
+        "rationale": "Xác định nồng độ cồn",
+        "related_article": "",
+        "kind": "clarification",
+        "interaction_mode": "prefill",
+        "prefill_template": "Kết quả đo nồng độ cồn: ... (đơn vị: ...; phương pháp: ...)",
+        "confidence": 0.85
+      },
+      {
+        "question": "Các biện pháp xử phạt khác (trừ điểm, tước giấy phép, tịch thu xe) khi nồng độ cồn vượt mức quy định?",
+        "rationale": "Mở rộng biện pháp xử phạt",
+        "related_article": "Điều 7, Khoản 9",
+        "kind": "exploration",
+        "interaction_mode": "send",
+        "confidence": 0.75
+      }
+    ],
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 9, điểm d",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 9, điểm d\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 9: Phạt tiền từ 8.000.000 đồng đến 10.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nd) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở;",
+        "citation_index": 1,
+        "article_number": "7",
+        "clause_number": "9",
+        "point_number": "d",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 8, điểm b",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 8, điểm b\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 8: Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nb) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở.",
+        "citation_index": 3,
+        "article_number": "7",
+        "clause_number": "8",
+        "point_number": "b",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 6, điểm a",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 6, điểm a\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 6: Phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\na) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở;",
+        "citation_index": 4,
+        "article_number": "7",
+        "clause_number": "6",
+        "point_number": "a",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 12, điểm c",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 12, điểm c\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 12: Ngoài việc bị áp dụng hình thức xử phạt chính, người điều khiển xe thực hiện hành vi vi phạm còn bị áp dụng các hình thức xử phạt bổ sung sau đây:\nc) Thực hiện hành vi quy định tại điểm d, điểm đ, điểm e, điểm g khoản 9; khoản 11 Điều này bị tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng.",
+        "citation_index": 5,
+        "article_number": "7",
+        "clause_number": "12",
+        "point_number": "c",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm b",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm b\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 13: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nb) Thực hiện hành vi quy định tại điểm đ khoản 4; điểm a khoản 6; điểm c, điểm d, điểm đ khoản 7; điểm a khoản 8 Điều này bị trừ điểm giấy phép lái xe 04 điểm;",
+        "citation_index": 6,
+        "article_number": "7",
+        "clause_number": "13",
+        "point_number": "b",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm d",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm d\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 13: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nd) Thực hiện hành vi quy định tại điểm b khoản 8, khoản 10 Điều này bị trừ điểm giấy phép lái xe 10 điểm.",
+        "citation_index": 7,
+        "article_number": "7",
+        "clause_number": "13",
+        "point_number": "d",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      }
+    ]
+  },
+  "A3": {
+    "question": "Tôi chưa có kết quả đo.",
+    "answer": "Chưa thể xác định mức phạt cụ thể. Các trường hợp đối chiếu được từ nguồn hiện có:\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở. **Phạt tiền từ 8.000.000 đồng đến 10.000.000 đồng** [1]. Tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng [5].\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở. **Phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng** [3]. Trừ điểm giấy phép lái xe 04 điểm [6].\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở. **Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng** [4]. Trừ điểm giấy phép lái xe 10 điểm [7].",
+    "followups": [
+      {
+        "question": "Bạn có thể cung cấp mức nồng độ cồn trong máu hoặc hơi thở của mình?",
+        "rationale": "Xác định mức phạt",
+        "related_article": "",
+        "kind": "clarification",
+        "interaction_mode": "prefill",
+        "prefill_template": "Mức nồng độ cồn trong máu hoặc hơi thở của tôi là ...",
+        "confidence": 0.78
+      }
+    ],
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 9, điểm d",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 9, điểm d\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 9: Phạt tiền từ 8.000.000 đồng đến 10.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nd) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở;",
+        "citation_index": 1,
+        "article_number": "7",
+        "clause_number": "9",
+        "point_number": "d",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 6, điểm a",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 6, điểm a\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 6: Phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\na) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở;",
+        "citation_index": 3,
+        "article_number": "7",
+        "clause_number": "6",
+        "point_number": "a",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 8, điểm b",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 8, điểm b\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 8: Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nb) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở.",
+        "citation_index": 4,
+        "article_number": "7",
+        "clause_number": "8",
+        "point_number": "b",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 12, điểm c",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 12, điểm c\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 12: Ngoài việc bị áp dụng hình thức xử phạt chính, người điều khiển xe thực hiện hành vi vi phạm còn bị áp dụng các hình thức xử phạt bổ sung sau đây:\nc) Thực hiện hành vi quy định tại điểm d, điểm đ, điểm e, điểm g khoản 9; khoản 11 Điều này bị tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng.",
+        "citation_index": 5,
+        "article_number": "7",
+        "clause_number": "12",
+        "point_number": "c",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm b",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm b\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 13: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nb) Thực hiện hành vi quy định tại điểm đ khoản 4; điểm a khoản 6; điểm c, điểm d, điểm đ khoản 7; điểm a khoản 8 Điều này bị trừ điểm giấy phép lái xe 04 điểm;",
+        "citation_index": 6,
+        "article_number": "7",
+        "clause_number": "13",
+        "point_number": "b",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm d",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm d\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 13: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nd) Thực hiện hành vi quy định tại điểm b khoản 8, khoản 10 Điều này bị trừ điểm giấy phép lái xe 10 điểm.",
+        "citation_index": 7,
+        "article_number": "7",
+        "clause_number": "13",
+        "point_number": "d",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      }
+    ]
+  },
+  "A4": {
+    "question": "À tôi nhầm, tôi đi ô tô.",
+    "answer": "Chưa thể xác định mức phạt cụ thể. Các trường hợp đối chiếu được từ nguồn hiện có:\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở. **Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng** [1]. Trừ điểm giấy phép lái xe 04 điểm [6].\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở. **Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng** [2]. Trừ điểm giấy phép lái xe 10 điểm [7].\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở. **Phạt tiền từ 30.000.000 đồng đến 40.000.000 đồng** [3]. Tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng [5].",
+    "followups": [
+      {
+        "question": "Bạn có thể cung cấp mức độ cồn trong máu hoặc hơi thở của mình?",
+        "rationale": "Xác định mức phạt",
+        "related_article": "Điều 6, Khoản 6, 9, 11, 15, 16",
+        "kind": "clarification",
+        "interaction_mode": "prefill",
+        "prefill_template": "Mức độ cồn trong máu/hơi thở là ...",
+        "confidence": 0.98
+      }
+    ],
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 6, điểm c",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 6, điểm c\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 6: Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nc) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở;",
+        "citation_index": 1,
+        "article_number": "6",
+        "clause_number": "6",
+        "point_number": "c",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 9, điểm a",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 9, điểm a\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 9: Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\na) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở;",
+        "citation_index": 2,
+        "article_number": "6",
+        "clause_number": "9",
+        "point_number": "a",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 11, điểm a",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 11, điểm a\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 11: Phạt tiền từ 30.000.000 đồng đến 40.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\na) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở;",
+        "citation_index": 3,
+        "article_number": "6",
+        "clause_number": "11",
+        "point_number": "a",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 15, điểm c",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 15, điểm c\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 15: Ngoài việc bị phạt tiền, người điều khiển xe thực hiện hành vi vi phạm còn bị áp dụng các hình thức xử phạt bổ sung sau đây:\nc) Thực hiện hành vi quy định tại điểm a, điểm b, điểm c, điểm d khoản 11; khoản 13; khoản 14 Điều này bị tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng.",
+        "citation_index": 5,
+        "article_number": "6",
+        "clause_number": "15",
+        "point_number": "c",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 16, điểm b",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 16, điểm b\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 16: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nb) Thực hiện hành vi quy định tại điểm h khoản 5; khoản 6; điểm b khoản 7; điểm b, điểm c, điểm d khoản 9 Điều này bị trừ điểm giấy phép lái xe 04 điểm;",
+        "citation_index": 6,
+        "article_number": "6",
+        "clause_number": "16",
+        "point_number": "b",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 16, điểm d",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 16, điểm d\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 16: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nd) Thực hiện hành vi quy định tại điểm a khoản 9, khoản 10, điểm đ khoản 11 Điều này bị trừ điểm giấy phép lái xe 10 điểm.",
+        "citation_index": 7,
+        "article_number": "6",
+        "clause_number": "16",
+        "point_number": "d",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      }
+    ],
+    "b2": {
+      "resolved_query": "Tôi uống hai lon bia rồi chạy xe thì sao? Tôi chưa có kết quả đo. À tôi nhầm, tôi đi ô tô.",
+      "vehicle_scope": {
+        "status": "single",
+        "groups": [
+          "ô tô"
+        ],
+        "branches": [
+          {
+            "text": "tôi đi ô tô",
+            "groups": [
+              "ô tô"
+            ]
+          }
+        ],
+        "penalty_groups": [
+          "ô tô"
+        ],
+        "mentions": [
+          {
+            "surface": "ô tô",
+            "group": "ô tô",
+            "start": 85,
+            "end": 89
+          }
+        ],
+        "canonical_forms": [
+          "ô tô"
+        ]
+      },
+      "confirmed_facts": [
+        "vehicle_type"
+      ],
+      "missing_facts": [
+        "measured_alcohol_level"
+      ],
+      "missing_fact_classification": {
+        "blocking": [
+          "measured_alcohol_level"
+        ],
+        "advisory": [],
+        "confirmed": [
+          "vehicle_type"
+        ],
+        "all": [
+          "measured_alcohol_level"
+        ]
+      },
+      "intent": "penalty_lookup"
+    },
+    "strategy": "conditional"
+  },
+  "A5": {
+    "question": "Kết quả đo là 0,3 mg/l khí thở, không phải 0,5 mg/l.",
+    "answer": "Với kết quả **0,3 mg/l**, trường hợp đối chiếu được từ nguồn hiện có:\n- Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở. **Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng** [1]. Trừ điểm giấy phép lái xe 10 điểm [2].",
+    "followups": [
+      {
+        "question": "Có ngoại lệ hoặc tăng nặng phạt nếu vi phạm cùng lúc với các hành vi khác?",
+        "rationale": "Tăng nặng phạt",
+        "related_article": "Điều 6",
+        "kind": "conditional",
+        "interaction_mode": "send",
+        "confidence": 0.87
+      },
+      {
+        "question": "Thời hạn thanh toán phạt tiền và cách nộp?",
+        "rationale": "Thời hạn và thủ tục thanh toán",
+        "related_article": "",
+        "kind": "exploration",
+        "interaction_mode": "send",
+        "confidence": 0.55
+      },
+      {
+        "question": "Quy trình khiếu nại quyết định phạt tiền và trừ điểm?",
+        "rationale": "Quy trình khiếu nại",
+        "related_article": "",
+        "kind": "exploration",
+        "interaction_mode": "send",
+        "confidence": 0.55
+      }
+    ],
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 9, điểm a",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 9, điểm a\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 9: Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\na) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở;",
+        "citation_index": 1,
+        "article_number": "6",
+        "clause_number": "9",
+        "point_number": "a",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 16, điểm d",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 16, điểm d\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 16: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nd) Thực hiện hành vi quy định tại điểm a khoản 9, khoản 10, điểm đ khoản 11 Điều này bị trừ điểm giấy phép lái xe 10 điểm.",
+        "citation_index": 2,
+        "article_number": "6",
+        "clause_number": "16",
+        "point_number": "d",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      }
+    ]
+  },
+  "C1": {
+    "question": "Nồng độ cồn cho phép khi điều khiển ô tô là bao nhiêu?",
+    "answer": "Chưa có căn cứ trực tiếp để xác định mức hoặc trường hợp được phép. Nguồn hiện có quy định xử phạt hành vi sau: Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở [1]. Căn cứ xử phạt này chỉ chứng minh trường hợp được nêu.",
+    "followups": [
+      {
+        "question": "Mức phạt và trừ điểm khi nồng độ cồn vượt quá 50 mg/100 ml máu hoặc 0,25 mg/l hơi thở?",
+        "rationale": "Xác định mức tăng nặng",
+        "related_article": "Điều 6, Khoản 6, điểm c",
+        "kind": "conditional",
+        "interaction_mode": "send",
+        "confidence": 0.87
+      },
+      {
+        "question": "Thủ tục xác minh nồng độ cồn tại cơ quan giao thông?",
+        "rationale": "Thủ tục xác minh",
+        "related_article": "",
+        "kind": "exploration",
+        "interaction_mode": "send",
+        "confidence": 0.55
+      },
+      {
+        "question": "Quy định về tịch thu xe khi vi phạm nồng độ cồn?",
+        "rationale": "Tịch thu xe",
+        "related_article": "",
+        "kind": "exploration",
+        "interaction_mode": "send",
+        "confidence": 0.55
+      }
+    ],
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 6, điểm c",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 6, điểm c\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 6: Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nc) Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở;",
+        "citation_index": 1,
+        "article_number": "6",
+        "clause_number": "6",
+        "point_number": "c",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      }
+    ],
+    "b2": {
+      "resolved_query": "nồng độ cồn cho phép khi điều khiển ô tô là bao nhiêu?",
+      "vehicle_scope": {
+        "status": "single",
+        "groups": [
+          "ô tô"
+        ],
+        "branches": [
+          {
+            "text": "nồng độ cồn cho phép khi điều khiển ô tô là bao nhiêu",
+            "groups": [
+              "ô tô"
+            ]
+          }
+        ],
+        "penalty_groups": [
+          "ô tô"
+        ],
+        "mentions": [
+          {
+            "surface": "ô tô",
+            "group": "ô tô",
+            "start": 36,
+            "end": 40
+          }
+        ],
+        "canonical_forms": [
+          "ô tô"
+        ]
+      },
+      "confirmed_facts": [
+        "vehicle_type"
+      ],
+      "missing_facts": [],
+      "missing_fact_classification": {
+        "blocking": [],
+        "advisory": [],
+        "confirmed": [
+          "vehicle_type"
+        ],
+        "all": []
+      },
+      "intent": "rule_lookup"
+    },
+    "strategy": "partial"
+  },
+  "E1": {
+    "question": "Tôi chạy quá tốc độ nhưng không biết vượt bao nhiêu thì bị phạt thế nào?",
+    "answer": "Để xác định trường hợp áp dụng, bạn có thể cho biết loại phương tiện (ô tô, mô tô, xe máy chuyên dùng, ...) không?",
+    "followups": [],
+    "sources": []
+  },
+  "B1": {
+    "question": "Đi xe máy vượt đèn đỏ bị phạt bao nhiêu?",
+    "answer": "Việc đi xe máy vượt đèn đỏ (không chấp hành hiệu lệnh của đèn tín hiệu giao thông) bị xử phạt tiền **từ 4.000.000 đồng đến 6.000.000 đồng** theo Nghị định 168/2024/NĐ‑CP, Điều 7, Khoản 7, điểm c [1]. (Áp dụng từ ngày 01/01/2025).",
+    "followups": [
+      {
+        "question": "Mức trừ điểm giấy phép lái xe khi vi phạm?",
+        "rationale": "Trừ điểm",
+        "related_article": "Điều 7, Khoản 13",
+        "kind": "exploration",
+        "interaction_mode": "send",
+        "confidence": 0.75
+      },
+      {
+        "question": "Cách nộp tiền phạt và thời hạn thanh toán?",
+        "rationale": "Hướng dẫn thủ tục thanh toán",
+        "related_article": "",
+        "kind": "next_action",
+        "interaction_mode": "send",
+        "confidence": 0.55
+      },
+      {
+        "question": "Quy trình khiếu nại quyết định phạt tiền?",
+        "rationale": "Quy trình khiếu nại",
+        "related_article": "",
+        "kind": "next_action",
+        "interaction_mode": "send",
+        "confidence": 0.48
+      }
+    ],
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 7, điểm c",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 7, điểm c\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 7: Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nc) Không chấp hành hiệu lệnh của đèn tín hiệu giao thông;",
+        "citation_index": 1,
+        "article_number": "7",
+        "clause_number": "7",
+        "point_number": "c",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 1, điểm a",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 1, điểm a\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 1: Phạt tiền từ 200.000 đồng đến 400.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\na) Không chấp hành hiệu lệnh, chỉ dẫn của biển báo hiệu, vạch kẻ đường, trừ các hành vi vi phạm quy định tại điểm b, điểm d, điểm e khoản 2; điểm a, điểm c, điểm d, điểm h khoản 3; điểm a, điểm b, điểm c, điểm d khoản 4; điểm b, điểm d khoản 6; điểm a, điểm b, điểm c khoản 7; điểm a khoản 8; điểm b khoản 9; điểm a khoản 10 Điều này;",
+        "citation_index": 2,
+        "article_number": "7",
+        "clause_number": "1",
+        "point_number": "a",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      },
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm b",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 7, Khoản 13, điểm b\nXử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ\nKhoản 13: Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:\nb) Thực hiện hành vi quy định tại điểm đ khoản 4; điểm a khoản 6; điểm c, điểm d, điểm đ khoản 7; điểm a khoản 8 Điều này bị trừ điểm giấy phép lái xe 04 điểm;",
+        "citation_index": 3,
+        "article_number": "7",
+        "clause_number": "13",
+        "point_number": "b",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái của người điều khiển xe mô tô, xe gắn máy, các loại xe tương tự xe mô tô và các loại xe tương tự xe gắn máy vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "supporting"
+      }
+    ]
+  },
+  "B2": {
+    "question": "Còn ô tô thì sao?",
+    "answer": "Việc không chấp hành hiệu lệnh của đèn tín hiệu giao thông (vượt đèn đỏ) đối với ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự được xử phạt **tiền từ 18.000.000 đồng đến 20.000.000 đồng** và bị trừ **04 điểm** trên giấy phép lái xe, có hiệu lực áp dụng từ ngày 01/01/2025 theo Nghị định 168/2024/NĐ‑CP, Điều 6, Khoản 9, điểm b [1].",
+    "followups": [
+      {
+        "question": "Mức phạt tiền và trừ điểm sẽ tăng nặng nếu vi phạm gây tai nạn giao thông?",
+        "rationale": "Tăng nặng khi tai nạn",
+        "related_article": "Điều 6, Khoản 9",
+        "kind": "conditional",
+        "interaction_mode": "send",
+        "confidence": 0.87
+      },
+      {
+        "question": "Thời hạn thanh toán phạt tiền và cách nộp khi vi phạm ô tô?",
+        "rationale": "Thời hạn thanh toán",
+        "related_article": "",
+        "kind": "temporal",
+        "interaction_mode": "send",
+        "confidence": 0.67
+      },
+      {
+        "question": "Quy trình khiếu nại quyết định phạt tiền và trừ điểm đối với ô tô?",
+        "rationale": "Quy trình khiếu nại",
+        "related_article": "",
+        "kind": "exploration",
+        "interaction_mode": "send",
+        "confidence": 0.55
+      }
+    ],
+    "sources": [
+      {
+        "citation": "Nghị định 168/2024/NĐ-CP - Điều 6, Khoản 9, điểm b",
+        "context_block": "[Chưa xác minh phiên bản của nguồn trích dẫn.]\nNghị định 168/2024/NĐ-CP - Điều 6, Khoản 9, điểm b\nXử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ\nKhoản 9: Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:\nb) Không chấp hành hiệu lệnh của đèn tín hiệu giao thông;",
+        "citation_index": 1,
+        "article_number": "6",
+        "clause_number": "9",
+        "point_number": "b",
+        "law_document_number": "168/2024/NĐ-CP",
+        "article_title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô, xe chở người bốn bánh có gắn động cơ, xe chở hàng bốn bánh có gắn động cơ và các loại xe tương tự xe ô tô vi phạm quy tắc giao thông đường bộ",
+        "evidence_role": "direct"
+      }
+    ]
+  }
+}

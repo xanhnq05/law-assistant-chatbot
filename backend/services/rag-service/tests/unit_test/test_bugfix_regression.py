@@ -425,8 +425,8 @@ class TestB8RunsAfterB7Pass:
             verification=ver,
             num=3,
         )
-        assert len(out) == 2
-        assert all("confidence" in f for f in out)
+        assert [item["question"] for item in out] == ["Giấy phép lái xe có bị trừ điểm không?"]
+        assert "confidence" in out[0]
 
     def test_followups_skipped_when_verification_fails(self, grounded_block):
         from app.rag.schemas.legal_context import (
@@ -528,21 +528,23 @@ class TestInlineCitationIndexing:
 
     def test_sources_from_legal_context_match_evidence_order(self):
         """sources[] phải cùng thứ tự và cùng số lượng với evidence."""
+        from app.rag.schemas.legal_context import EvidenceItem, LegalContext, RequestInfo, Scores
         from app.rag.steps.context_builder import build_sources_from_legal_context
 
-        lc = SimpleNamespace(
+        lc = LegalContext(
+            request=RequestInfo(original_query="q", normalized_query="q", retrieval_query="q"),
             evidence=[
-                SimpleNamespace(
+                EvidenceItem(
+                    evidence_id="EV-001",
                     metadata={"citation": "C1", "law_title": "V1"},
-                    scores=SimpleNamespace(final_score=0.9),
+                    scores=Scores(final_score=0.9),
                     context_block="b1",
-                    amendments=[],
                 ),
-                SimpleNamespace(
+                EvidenceItem(
+                    evidence_id="EV-002",
                     metadata={"citation": "C2", "law_title": "V2"},
-                    scores=SimpleNamespace(final_score=0.8),
+                    scores=Scores(final_score=0.8),
                     context_block="b2",
-                    amendments=[],
                 ),
             ]
         )

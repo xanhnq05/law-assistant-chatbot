@@ -33,6 +33,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
+from app.core.verification_settings import VerificationSettings
 from app.core.models import VerificationResult, VerificationStatus
 from app.rag import orchestrator as orch
 from app.rag.schemas.legal_context import EvidenceItem, LegalContext, RequestInfo
@@ -165,9 +166,9 @@ def _make_mock_engine():
     return engine
 
 
-def test_b7_disabled_via_env_flag_skips_llm_and_deterministic_checks(monkeypatch):
-    """VERIFICATION_ENABLED=false disables B7 even when request passes verify=True."""
-    monkeypatch.setenv("VERIFICATION_ENABLED", "false")
+def test_b7_disabled_via_runtime_setting_skips_llm_and_deterministic_checks(monkeypatch):
+    """An OFF runtime setting disables B7 even when request passes verify=True."""
+    monkeypatch.setattr("app.core.verification_settings.settings", VerificationSettings(False))
     mock_engine = _make_mock_engine()
     verify_spy = Mock(side_effect=AssertionError("B7 step_verify_answer must not be called"))
     followup_llm_resp = SimpleNamespace(
@@ -209,9 +210,9 @@ def test_b7_disabled_via_env_flag_skips_llm_and_deterministic_checks(monkeypatch
     assert len(resp.followups) >= 1
 
 
-def test_b7_can_be_reenabled_via_env_flag(monkeypatch):
-    """VERIFICATION_ENABLED=true + verify=True restores B7 for TASK08D."""
-    monkeypatch.setenv("VERIFICATION_ENABLED", "true")
+def test_b7_can_be_reenabled_via_runtime_setting(monkeypatch):
+    """An ON runtime setting and verify=True restore B7 for TASK08D."""
+    monkeypatch.setattr("app.core.verification_settings.settings", VerificationSettings(True))
     mock_engine = _make_mock_engine()
     called = {"count": 0}
     real_verify = orch.step_verify_answer
@@ -435,6 +436,7 @@ def test_b8_runs_when_b7_disabled_or_skipped_and_does_not_claim_verified(status)
             ensure_ascii=False,
         )
     )
+    debug = {}
     out = followup_generator.step_generate_followups(
         llm=llm,
         question=lc.request.original_query,
@@ -442,8 +444,11 @@ def test_b8_runs_when_b7_disabled_or_skipped_and_does_not_claim_verified(status)
         legal_context=lc,
         verification=ver,
         num=3,
+        debug_out=debug,
     )
-    assert len(out) == 1
+    llm.invoke.assert_called_once()
+    assert out == []
+    assert debug["candidates_parsed"] == debug["candidates_rejected"] == 1
     sent_prompt = llm.invoke.call_args.args[0][-1].content
     assert "chưa qua bước kiểm chứng" in sent_prompt
     assert "đã được xác minh" not in sent_prompt

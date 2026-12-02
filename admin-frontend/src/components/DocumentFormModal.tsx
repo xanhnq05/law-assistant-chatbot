@@ -429,18 +429,9 @@ export default function DocumentFormModal({
           </div>
         </div>
 
-        {/* TASK07G4P2 - thông báo ngắn về luồng nhập mặc định.
-            Không còn checkbox chọn chế độ: Admin chỉ cần đăng nhập và upload. */}
         {!isEdit && (
-          <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-4">
-            <p className="text-sm font-semibold text-teal-900">
-              Nhập tự động
-            </p>
-            <p className="text-xs text-teal-800 mt-1">
-              Xử lý trọn vẹn ngay: parse → JSON → Neo4j → Pinecone → Supabase →
-              MongoDB, rồi kiểm tra đọc lại. Văn bản được đánh dấu
-              <b> Sẵn sàng demo</b> và RAG sẽ truy xuất được.
-            </p>
+          <div className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
+            Hệ thống sẽ tự động phân tích và đồng bộ văn bản sau khi tải lên.
           </div>
         )}
 

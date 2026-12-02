@@ -160,8 +160,10 @@ class UsageRecordingChatGroq:
     `invoke` additionally records the usage metadata the provider returned.
     """
 
-    def __init__(self, client: Any) -> None:
+    def __init__(self, client: Any, *, cooldown=None, model=None) -> None:
         self._client = client
+        self._cooldown = cooldown
+        self._model = model
 
     # -- forwarding helpers -------------------------------------------------
     def __getattr__(self, name: str) -> Any:
@@ -172,7 +174,17 @@ class UsageRecordingChatGroq:
         return self._client
 
     def invoke(self, *args: Any, **kwargs: Any) -> Any:
-        response = self._client.invoke(*args, **kwargs)
+        if self._cooldown is not None:
+            self._cooldown.check(self._model)
+        try:
+            response = self._client.invoke(*args, **kwargs)
+        except Exception as exc:
+            if self._cooldown is not None:
+                limited = self._cooldown.observe(self._model, exc)
+                if limited is not None:
+                    log.info("Groq cooldown recorded (model=%s quota=%s)", self._model, limited.quota)
+                    raise limited from None
+            raise
         try:
             usage, model = extract_usage(response)
             record_usage(_current_step.get() or "unattributed", usage, model)
@@ -181,7 +193,17 @@ class UsageRecordingChatGroq:
         return response
 
     async def ainvoke(self, *args: Any, **kwargs: Any) -> Any:
-        response = await self._client.ainvoke(*args, **kwargs)
+        if self._cooldown is not None:
+            self._cooldown.check(self._model)
+        try:
+            response = await self._client.ainvoke(*args, **kwargs)
+        except Exception as exc:
+            if self._cooldown is not None:
+                limited = self._cooldown.observe(self._model, exc)
+                if limited is not None:
+                    log.info("Groq cooldown recorded (model=%s quota=%s)", self._model, limited.quota)
+                    raise limited from None
+            raise
         try:
             usage, model = extract_usage(response)
             record_usage(_current_step.get() or "unattributed", usage, model)

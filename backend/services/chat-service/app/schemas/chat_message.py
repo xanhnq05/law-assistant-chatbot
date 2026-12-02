@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import List, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 
 class ChatMessage(BaseModel):
     message_id: Optional[str] = None
+    reply_to: Optional[str] = None
     role: str = Field(..., pattern="^(user|assistant|system)$")
     content: str
     sources: List[dict] = Field(default_factory=list)
@@ -26,3 +28,5 @@ class AddMessageRequest(BaseModel):
     role: str = Field(..., pattern="^(user|assistant|system)$")
     content: str
     sources: List[dict] = Field(default_factory=list)
+    # Stable per logical user turn. A 503 also returns a server-issued ID for legacy sends.
+    message_id: UUID | None = None

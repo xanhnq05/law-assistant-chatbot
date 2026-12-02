@@ -657,7 +657,7 @@ def run_demo_import(
         supplied = {
             "number": metadata.document_number,
             "title": metadata.title,
-            "type": processing._detect_document_type(metadata),
+            "type": processing._detect_document_type(metadata, parsed_type=doc_dict["document"].get("type")),
             "status": metadata.status,
             "date_enacted": metadata.date_enacted,
             "date_effective": metadata.date_effective,

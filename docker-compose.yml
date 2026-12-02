@@ -93,9 +93,12 @@ services:
       - ./backend/.env
     environment:
       RAG_READINESS_ALLOW_UNKNOWN_DOCUMENTS: "false"
-      # TASK08D4: mặc định tắt B7 (Verification); user có thể bật/tắt bằng
-      # $env:VERIFICATION_ENABLED="true"|"false" + docker compose up -d --no-deps --force-recreate rag-service
+      DOCUMENT_SERVICE_URL: "http://document-service:8004"
+      # Startup default; Admin Portal can override it for this process.
       VERIFICATION_ENABLED: "${VERIFICATION_ENABLED:-false}"
+      RAG_SOURCE_ARTIFACT_MANIFEST: "${RAG_SOURCE_ARTIFACT_MANIFEST:-/srv/rag-source-artifacts/manifest.json}"
+    volumes:
+      - ./backend/services/rag-service/runtime-data/source-artifacts:/srv/rag-source-artifacts:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/', timeout=3).status==200 else 1)"]
       interval: 30s
@@ -120,6 +123,7 @@ services:
       - ./backend/.env
     environment:
       DOCUMENT_SERVICE_PORT: "8004"
+      RAG_SERVICE_URL: "http://rag-service:8003"
       # TASK07G4P1: demo import profile (localhost demo only).
       # The G3Q revision-staging pipeline needs a dedicated staging Neo4j
       # database + Pinecone index (paid tiers). The demo profile writes

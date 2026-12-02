@@ -163,6 +163,63 @@ class TestBasicGeneration:
         assert "Lịch sử hội thoại" in human_msg.content
 
 
+@pytest.mark.parametrize(
+    ("question", "format_instruction", "mock_answer"),
+    [
+        pytest.param(
+            "Bạn có thông tin về các nghị định nào?",
+            "Câu hỏi liệt kê: ưu tiên danh sách đánh số",
+            "1. Nghị định A – Chủ đề A. [1]\n2. Nghị định B – Chủ đề B. [2]",
+            id="inventory-first-wording",
+        ),
+        pytest.param(
+            "Các nghị định bạn có được bao gồm những nghị định nào?",
+            "mỗi văn bản trên một dòng, chỉ gồm số hiệu, tên hoặc chủ đề ngắn và trích dẫn nguồn",
+            "1. Nghị định B – Chủ đề B. [2]",
+            id="inventory-second-wording",
+        ),
+        pytest.param(
+            "Hành vi này bị phạt bao nhiêu?",
+            "Câu hỏi đơn giản: ưu tiên một đoạn văn ngắn",
+            "Khoản 1 Điều 2 Nghị định A quy định mức phạt từ 1 đến 2 triệu đồng. [1]",
+            id="penalty",
+        ),
+        pytest.param(
+            "Tôi cần đáp ứng điều kiện và làm thủ tục gì?",
+            "Câu hỏi về điều kiện hoặc thủ tục: ưu tiên danh sách gạch đầu dòng",
+            "- Có giấy phép còn hạn và nộp hồ sơ, trừ trường hợp được miễn. [1]\n"
+            "- Nộp hồ sơ tại cơ quan tiếp nhận theo quy định. [2]",
+            id="conditions-and-procedure",
+        ),
+        pytest.param(
+            "Hai quy định khác nhau thế nào về thời hạn?",
+            "Câu hỏi so sánh: chỉ dùng bảng gọn, ít cột",
+            "| Quy định | Thời hạn |\n| --- | --- |\n| A | 5 ngày [1] |\n| B | 10 ngày [2] |",
+            id="comparison",
+        ),
+    ],
+)
+def test_answer_formatting_prompt_and_mock_output(
+    mock_llm_factory, question, format_instruction, mock_answer
+):
+    # A mocked provider checks the prompt and the transport of each Markdown shape.
+    llm = mock_llm_factory(mock_answer)
+    context = "[1] Nguồn thử A. Trạng thái nội bộ: active.\n[2] Nguồn thử B. Trạng thái nội bộ: partial."
+
+    assert step_generate_answer(llm, question, context) == mock_answer
+
+    llm.invoke.assert_called_once()
+    system, human = llm.invoke.call_args.args[0]
+    assert format_instruction in system.content
+    assert "Không dùng thẻ HTML trong Markdown" in system.content
+    assert "Không đưa mã trạng thái nội bộ như active, partial" in system.content
+    assert "không suy ra hiệu lực pháp lý chỉ từ các mã đó" in system.content
+    assert "Giữ các điều kiện, ngoại lệ và giới hạn nguồn quan trọng" in system.content
+    assert '"[1]" hoặc "[1][2]"' in system.content
+    assert question in human.content
+    assert context in human.content
+
+
 # ============================================================
 # P0: HISTORY REORDERING FIX
 # ============================================================
@@ -416,6 +473,35 @@ class TestLegalContextIntegration:
         assert "CONTEXT_TEXT_SHOULD_BE_IGNORED" not in human_msg.content
         # Evidence phải xuất hiện
         assert "Nghị định 168" in human_msg.content
+
+    def test_prompt_omits_status_codes_but_keeps_source_limits(self, mock_llm_factory):
+        from app.rag.evidence_integrity import status_warning
+        from app.rag.schemas.legal_context import EvidenceItem
+
+        active = {"verification_state": "active", "law_title": "Chủ đề A"}
+        partial = {
+            "verification_state": "partial",
+            "law_title": "Chủ đề B",
+            "applicability": {"conclusion_allowed": False, "as_of_date": "2025-03-01"},
+        }
+        warning = status_warning(partial)
+        provision = "Chỉ áp dụng khi giấy phép còn hạn và đúng loại xe, trừ xe được miễn."
+        context = self._build_legal_context([
+            EvidenceItem(evidence_id="EV-001", context_block="Nghị định A có quy tắc lưu thông.", metadata=active),
+            EvidenceItem(evidence_id="EV-002", context_block=f"{warning}\n{provision}", metadata=partial),
+        ])
+        expected = "Đối chiếu hai nguồn [1][2]."
+        llm = mock_llm_factory(expected)
+
+        assert step_generate_answer(llm, "Hai quy định khác nhau thế nào?", "", legal_context=context) == expected
+
+        _, human = llm.invoke.call_args.args[0]
+        assert "active" not in human.content and "partial" not in human.content
+        assert "source_only" not in human.content
+        assert "Nguồn 1 — tên: Chủ đề A" in human.content
+        assert "Nguồn 2 — tên: Chủ đề B" in human.content
+        assert "chưa thể kết luận áp dụng" in human.content
+        assert warning in human.content and provision in human.content
 
     def test_without_legal_context_uses_context_text(self, mock_llm_factory):
         """Không có legal_context → dùng context_text như cũ."""

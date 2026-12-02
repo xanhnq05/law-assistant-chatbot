@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from app.core.verification_settings import VerificationSettings
 from app.core.models import VerificationStatus
 from app.rag.claim_verification import verify_claims
 from app.rag.schemas.legal_context import EvidenceItem, StableId
@@ -280,7 +281,7 @@ def test_orchestrator_shares_only_final_answer_with_memory_b8_and_json(monkeypat
     context = SimpleNamespace(evidence=[], citations=[], hierarchy=SimpleNamespace(documents=[]),
                               formatted_context='', stats={})
     engine = MagicMock()
-    monkeypatch.setenv('VERIFICATION_ENABLED', str(enabled).lower())
+    monkeypatch.setattr("app.core.verification_settings.settings", VerificationSettings(enabled))
     monkeypatch.setattr(orch, 'get_memory', lambda:memory)
     monkeypatch.setattr(orch, 'step_embed_cleaned_query', lambda *a,**k:[0.0])
     monkeypatch.setattr(orch, 'step_retrieve_hybrid', lambda *a,**k:[])

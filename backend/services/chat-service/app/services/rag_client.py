@@ -20,6 +20,7 @@ QUAN TRỌNG (integration fix):
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -28,6 +29,40 @@ from app.core.config import RAG_SERVICE_URL, RAG_TIMEOUT_SECONDS, log
 
 # Số cặp user/assistant cuối gửi cho RAG (tối đa 6 msg).
 MAX_HISTORY_MSGS = 6
+RATE_LIMIT_MESSAGE = "Trợ lý đang chạm giới hạn xử lý. Vui lòng thử lại sau."
+
+
+class RagRateLimited(Exception):
+    def __init__(self, detail):
+        super().__init__(RATE_LIMIT_MESSAGE)
+        self.detail = detail
+        seconds = detail["retry_after_seconds"]
+        self.headers = {} if seconds is None else {"Retry-After": str(seconds)}
+
+
+def _check_status(response: httpx.Response) -> None:
+    if response.status_code == 503:
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        detail = body.get("detail") if isinstance(body, dict) else None
+        if isinstance(detail, dict) and detail.get("code") == "LLM_RATE_LIMITED":
+            seconds, retry_at = detail.get("retry_after_seconds"), detail.get("retry_at")
+            if type(seconds) is int and 0 <= seconds <= 365 * 86400 and isinstance(retry_at, str):
+                try:
+                    at = datetime.fromisoformat(retry_at)
+                    retry_at = at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if at.tzinfo else None
+                except (ValueError, OverflowError):
+                    retry_at = None
+            else:
+                retry_at = None
+            raise RagRateLimited({
+                "code": "LLM_RATE_LIMITED", "message": RATE_LIMIT_MESSAGE, "retryable": True,
+                "retry_after_seconds": seconds if retry_at is not None else None,
+                "retry_at": retry_at,
+            })
+    response.raise_for_status()
 
 
 class RagClient:
@@ -48,6 +83,7 @@ class RagClient:
         session_id: Optional[str] = None,
         verify: bool = True,
         generate_followups: bool = True,
+        historical_retry: bool = False,
     ) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
             "question": question,
@@ -59,9 +95,11 @@ class RagClient:
         }
         if session_id:
             payload["session_id"] = session_id
-        if history:
+        if history is not None:
             # Giới hạn 3 cặp cuối (6 msg) — tránh hết context LLM
             payload["history"] = history[-MAX_HISTORY_MSGS:]
+        if historical_retry:
+            payload["historical_retry"] = True
         return payload
 
     @staticmethod
@@ -92,6 +130,7 @@ class RagClient:
         session_id: Optional[str] = None,
         verify: bool = True,
         generate_followups: bool = True,
+        historical_retry: bool = False,
     ) -> Dict[str, Any]:
         url = f"{self.base_url}/api/chat"
         payload = self._build_payload(
@@ -101,11 +140,12 @@ class RagClient:
             session_id=session_id,
             verify=verify,
             generate_followups=generate_followups,
+            historical_retry=historical_retry,
         )
         try:
             with httpx.Client(timeout=self.timeout) as client:
                 resp = client.post(url, json=payload)
-                resp.raise_for_status()
+                _check_status(resp)
                 data = resp.json()
         except httpx.HTTPError as exc:
             log.warning("rag-service không khả dụng (%s) — trả fallback.", exc)
@@ -122,6 +162,7 @@ class RagClient:
         session_id: Optional[str] = None,
         verify: bool = True,
         generate_followups: bool = True,
+        historical_retry: bool = False,
     ) -> Dict[str, Any]:
         return self.ask_sync(
             question,
@@ -130,6 +171,7 @@ class RagClient:
             session_id=session_id,
             verify=verify,
             generate_followups=generate_followups,
+            historical_retry=historical_retry,
         )
 
     # ------------------------------------------------------------
@@ -143,6 +185,7 @@ class RagClient:
         session_id: Optional[str] = None,
         verify: bool = True,
         generate_followups: bool = True,
+        historical_retry: bool = False,
     ) -> Dict[str, Any]:
         url = f"{self.base_url}/api/chat"
         payload = self._build_payload(
@@ -152,11 +195,12 @@ class RagClient:
             session_id=session_id,
             verify=verify,
             generate_followups=generate_followups,
+            historical_retry=historical_retry,
         )
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 resp = await client.post(url, json=payload)
-                resp.raise_for_status()
+                _check_status(resp)
                 data = resp.json()
         except httpx.HTTPError as exc:
             log.warning("rag-service không khả dụng (%s) — trả fallback.", exc)

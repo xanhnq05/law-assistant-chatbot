@@ -285,6 +285,8 @@ def _locations(item):
 
 
 def from_context(question, answer, context, cleaned=None):
+    from app.rag.admission import grounded_receipt_items
+
     cleaned = cleaned or {}
     request = getattr(context, 'request', None)
     stats = getattr(context, 'stats', {}) or {}
@@ -292,8 +294,7 @@ def from_context(question, answer, context, cleaned=None):
     known = isinstance(receipt, dict)
     receipt = receipt if known else {}
     actual = {ev.evidence_id: ev for ev in (getattr(context, 'evidence', ()) or ())}
-    sent = [item for item in receipt.get('items', ()) if receipt.get('invoked')
-            and item.get('state') == 'full' and item.get('sent') is True]
+    sent = grounded_receipt_items(receipt)
     duplicate_indices = {i['citation_index'] for i in sent if isinstance(i.get('citation_index'), int)
                          and sum(other.get('citation_index') == i['citation_index'] for other in sent) > 1}
     result = []

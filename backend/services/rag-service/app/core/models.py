@@ -6,7 +6,7 @@ verification từ B7.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -39,11 +39,22 @@ class ChatRequest(BaseModel):
         default=True,
         description="Bật/tắt B8 follow-up generation. Mặc định bật.",
     )
+    historical_retry: bool = False
 
 
 # ============================================================
 # RESPONSE
 # ============================================================
+class SourceScoreDetails(BaseModel):
+    """Optional retrieval signals. These values are not probabilities."""
+
+    origin: Literal["retrieval_hit", "parent_projection", "graph_expansion", "unavailable"]
+    pinecone_similarity: float | None = None
+    lexical_normalized_hits: float | None = None
+    fusion_score: float | None = None
+    rerank_score: float | None = None
+
+
 class SourceItem(BaseModel):
     """Một citation block được retrieve."""
 
@@ -62,6 +73,11 @@ class SourceItem(BaseModel):
     article_number: str = ""
     article_title: str = ""
     clause_number: str = ""
+    point_number: str | None = None
+    citation_index: int | None = Field(default=None, ge=1)
+    cited_in_answer: bool | None = None
+    evidence_role: Literal["direct", "supporting"] | None = None
+    score_details: SourceScoreDetails | None = None
     source_provenance: dict[str, str | None] | None = None
     source_verification: dict[str, str] | None = None
     # Quan hệ AMEND/REPLACE/REPEAL được phát hiện (nếu có).

@@ -1,4 +1,6 @@
-import { Scale, ShieldAlert } from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
+import { AlertTriangle, Scale, ShieldAlert } from "lucide-react";
+import ThemeSelector from "@/components/ui/ThemeSelector";
 import { useAuth } from "@/hooks/useAuth";
 import { authService } from "@/services/authService";
 
@@ -7,22 +9,68 @@ import { authService } from "@/services/authService";
  * Theme dark navy + vàng đồng, font Noto Serif + Be Vietnam Pro.
  */
 export default function SignInPage() {
-  const { error } = useAuth();
+  const {
+    error,
+    sessionExpiredNotice,
+    isAuthenticated,
+    sessionValidated,
+    clearError,
+    clearSessionExpiredNotice,
+  } = useAuth();
+
+  if (isAuthenticated && sessionValidated) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleGoogleLogin = () => {
+    clearError();
+    clearSessionExpiredNotice();
     window.location.href = authService.getGoogleOAuthUrl();
   };
 
   return (
     <div className="login-screen">
+      <div className="login-theme-bar">
+        <ThemeSelector compact />
+      </div>
       <div className="login-card">
         <div className="login-brand">
           <div className="icon-ring">
             <Scale width={28} height={28} />
           </div>
-          <h1>Trợ Lý Pháp Luật</h1>
+          <h1>Trợ lý pháp luật giao thông</h1>
           <p>Tra cứu &amp; giải đáp pháp lý Việt Nam bằng AI</p>
         </div>
+
+        {sessionExpiredNotice && (
+          <div
+            role="alert"
+            data-testid="session-expired-notice"
+            className="setup-notice"
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              gap: "10px",
+              fontSize: "13px",
+              lineHeight: 1.5,
+              color: "var(--text)",
+              background: "rgba(245, 196, 94, 0.14)",
+              border: "1px solid rgba(245, 196, 94, 0.45)",
+              borderRadius: "8px",
+              padding: "11px 13px",
+              marginBottom: 14,
+              textAlign: "left",
+            }}
+          >
+            <AlertTriangle
+              width={16}
+              height={16}
+              style={{ flexShrink: 0, marginTop: 2, color: "var(--gold, #f5c45e)" }}
+              aria-hidden="true"
+            />
+            <span>{sessionExpiredNotice}</span>
+          </div>
+        )}
 
         <button
           className="google-btn"
@@ -53,6 +101,8 @@ export default function SignInPage() {
 
         {error && (
           <div
+            role="alert"
+            data-testid="oauth-login-error"
             className="setup-notice"
             style={{
               fontSize: "12.5px",
@@ -77,6 +127,25 @@ export default function SignInPage() {
           <br />
           Sau khi đăng nhập bạn sẽ được đưa về trang này.
         </p>
+
+        <div style={{ textAlign: "center", marginTop: 10 }}>
+          <Link
+            to="/"
+            onClick={() => {
+              clearError();
+              clearSessionExpiredNotice();
+            }}
+            data-testid="continue-as-guest-link"
+            style={{
+              fontSize: "13px",
+              color: "var(--text-muted)",
+              textDecoration: "underline",
+              textUnderlineOffset: "3px",
+            }}
+          >
+            Tiếp tục dùng thử với tư cách khách
+          </Link>
+        </div>
 
         <div className="login-disclaimer">
           <ShieldAlert width={14} height={14} />

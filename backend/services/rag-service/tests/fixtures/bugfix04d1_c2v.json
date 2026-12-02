@@ -1,0 +1,103 @@
+{
+  "artifact": "D168-2024-ND-CP/structured/law.json",
+  "source_version": "07G2-canonical-v1",
+  "canonical_sha256": "c3fff5e6790a835c91dcf04e6d2c125ad0d6233dc61fe9b466e099633f510a9d",
+  "passages": [
+    {
+      "address": "6/6/c",
+      "source_id": "D168-2024-ND-CP-A-6-K6-Pc",
+      "clause_text": "Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở;"
+    },
+    {
+      "address": "6/9/a",
+      "source_id": "D168-2024-ND-CP-A-6-K9-Pa",
+      "clause_text": "Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở;"
+    },
+    {
+      "address": "6/9/b",
+      "source_id": "D168-2024-ND-CP-A-6-K9-Pb",
+      "clause_text": "Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Không chấp hành hiệu lệnh của đèn tín hiệu giao thông;"
+    },
+    {
+      "address": "6/11/a",
+      "source_id": "D168-2024-ND-CP-A-6-K11-Pa",
+      "clause_text": "Phạt tiền từ 30.000.000 đồng đến 40.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở;"
+    },
+    {
+      "address": "6/11/b",
+      "source_id": "D168-2024-ND-CP-A-6-K11-Pb",
+      "clause_text": "Phạt tiền từ 30.000.000 đồng đến 40.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Không chấp hành yêu cầu kiểm tra về nồng độ cồn của người thi hành công vụ;"
+    },
+    {
+      "address": "6/15/c",
+      "source_id": "D168-2024-ND-CP-A-6-K15-Pc",
+      "clause_text": "Ngoài việc bị phạt tiền, người điều khiển xe thực hiện hành vi vi phạm còn bị áp dụng các hình thức xử phạt bổ sung sau đây:",
+      "point_text": "Thực hiện hành vi quy định tại điểm a, điểm b, điểm c, điểm d khoản 11; khoản 13; khoản 14 Điều này bị tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng."
+    },
+    {
+      "address": "6/16/b",
+      "source_id": "D168-2024-ND-CP-A-6-K16-Pb",
+      "clause_text": "Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:",
+      "point_text": "Thực hiện hành vi quy định tại điểm h khoản 5; khoản 6; điểm b khoản 7; điểm b, điểm c, điểm d khoản 9 Điều này bị trừ điểm giấy phép lái xe 04 điểm;"
+    },
+    {
+      "address": "6/16/d",
+      "source_id": "D168-2024-ND-CP-A-6-K16-Pd",
+      "clause_text": "Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:",
+      "point_text": "Thực hiện hành vi quy định tại điểm a khoản 9, khoản 10, điểm đ khoản 11 Điều này bị trừ điểm giấy phép lái xe 10 điểm."
+    },
+    {
+      "address": "7/6/a",
+      "source_id": "D168-2024-ND-CP-A-7-K6-Pa",
+      "clause_text": "Phạt tiền từ 2.000.000 đồng đến 3.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở;"
+    },
+    {
+      "address": "7/7/c",
+      "source_id": "D168-2024-ND-CP-A-7-K7-Pc",
+      "clause_text": "Phạt tiền từ 4.000.000 đồng đến 6.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Không chấp hành hiệu lệnh của đèn tín hiệu giao thông;"
+    },
+    {
+      "address": "7/8/b",
+      "source_id": "D168-2024-ND-CP-A-7-K8-Pb",
+      "clause_text": "Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 50 miligam đến 80 miligam/100 mililít máu hoặc vượt quá 0,25 miligam đến 0,4 miligam/1 lít khí thở."
+    },
+    {
+      "address": "7/9/d",
+      "source_id": "D168-2024-ND-CP-A-7-K9-Pd",
+      "clause_text": "Phạt tiền từ 8.000.000 đồng đến 10.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Điều khiển xe trên đường mà trong máu hoặc hơi thở có nồng độ cồn vượt quá 80 miligam/100 mililít máu hoặc vượt quá 0,4 miligam/1 lít khí thở;"
+    },
+    {
+      "address": "7/9/đ",
+      "source_id": "D168-2024-ND-CP-A-7-K9-Pđ",
+      "clause_text": "Phạt tiền từ 8.000.000 đồng đến 10.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+      "point_text": "Không chấp hành yêu cầu kiểm tra về nồng độ cồn của người thi hành công vụ;"
+    },
+    {
+      "address": "7/12/c",
+      "source_id": "D168-2024-ND-CP-A-7-K12-Pc",
+      "clause_text": "Ngoài việc bị áp dụng hình thức xử phạt chính, người điều khiển xe thực hiện hành vi vi phạm còn bị áp dụng các hình thức xử phạt bổ sung sau đây:",
+      "point_text": "Thực hiện hành vi quy định tại điểm d, điểm đ, điểm e, điểm g khoản 9; khoản 11 Điều này bị tước quyền sử dụng giấy phép lái xe từ 22 tháng đến 24 tháng."
+    },
+    {
+      "address": "7/13/b",
+      "source_id": "D168-2024-ND-CP-A-7-K13-Pb",
+      "clause_text": "Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:",
+      "point_text": "Thực hiện hành vi quy định tại điểm đ khoản 4; điểm a khoản 6; điểm c, điểm d, điểm đ khoản 7; điểm a khoản 8 Điều này bị trừ điểm giấy phép lái xe 04 điểm;"
+    },
+    {
+      "address": "7/13/d",
+      "source_id": "D168-2024-ND-CP-A-7-K13-Pd",
+      "clause_text": "Ngoài việc bị áp dụng hình thức xử phạt, người điều khiển xe thực hiện hành vi vi phạm còn bị trừ điểm giấy phép lái xe như sau:",
+      "point_text": "Thực hiện hành vi quy định tại điểm b khoản 8, khoản 10 Điều này bị trừ điểm giấy phép lái xe 10 điểm."
+    }
+  ]
+}

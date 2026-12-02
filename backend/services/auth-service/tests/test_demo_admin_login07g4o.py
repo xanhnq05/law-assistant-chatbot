@@ -241,6 +241,11 @@ class TestDemoLoginEndpoint:
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
 
+        from app import db
+
+        # The current auth router imports the user repository eagerly.
+        collection = _FakeCollection()
+        monkeypatch.setattr(db, "get_mongo_client", lambda: SimpleNamespace(get_collection=lambda name: collection))
         import app.api.routes.auth as auth_routes
         import app.services.demo_auth as demo_auth
 

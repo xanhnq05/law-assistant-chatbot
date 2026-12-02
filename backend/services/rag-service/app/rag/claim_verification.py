@@ -7,6 +7,12 @@ import re
 
 from app.core.config import VERIFIER_LLM_ENABLED
 from app.core.models import VerificationResult, VerificationStatus
+from app.rag.grounding import (
+    CLARIFICATION_SOURCE_LIMIT,
+    OFF_TOPIC_SOURCE_LIMIT,
+    RESTRICTED_SOURCE_LIMIT,
+    clarification_request,
+)
 
 from .verification_inputs import (
     CONDITION,
@@ -781,8 +787,20 @@ def verify_claims(request, client=None, *, max_user_chars=MAX_USER_CHARS):
             action = Action.SOURCE_ONLY
             outcome_class = OutcomeClass.RELEVANT_SOURCE_ONLY
     elif request.blocking_facts:
+        targeted = clarification_request(
+            {"blocking": list(request.blocking_facts)}, question=request.resolved_query or request.question,
+        )
+        limitation = ""
+        if not request.evidence:
+            limitation = (
+                OFF_TOPIC_SOURCE_LIMIT if request.answer.startswith(OFF_TOPIC_SOURCE_LIMIT)
+                else CLARIFICATION_SOURCE_LIMIT
+            )
+        elif all(_source_restricted(evidence) for evidence in request.evidence):
+            limitation = RESTRICTED_SOURCE_LIMIT
         final, status, action, outcome_class = (
-            CLARIFICATION, VerificationStatus.WARN, Action.CLARIFY, OutcomeClass.CLARIFICATION
+            " ".join(filter(None, (limitation, targeted or CLARIFICATION))),
+            VerificationStatus.WARN, Action.CLARIFY, OutcomeClass.CLARIFICATION
         )
     elif not material and request.answer.strip() and any(
         content_text(c.text).startswith(('chưa đủ ', 'không đủ ', 'không thể ', 'chưa xác minh')) for c in claims

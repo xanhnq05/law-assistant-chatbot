@@ -1,4 +1,10 @@
 import { RAG_SERVICE_URL } from "@/lib/services";
+import type {
+  EvidenceRole,
+  ScoreDetails,
+  SourceProvenance,
+  SourceVerification,
+} from "@/lib/citation";
 
 /**
  * RAG service — gọi trực tiếp rag-service:8003 (không qua Vite proxy).
@@ -25,6 +31,13 @@ export interface RagSource {
   article_number?: string;
   article_title?: string;
   clause_number?: string;
+  point_number?: string | null;
+  citation_index?: number | null;
+  cited_in_answer?: boolean | null;
+  evidence_role?: EvidenceRole | string | null;
+  score_details?: ScoreDetails | null;
+  source_provenance?: SourceProvenance | null;
+  source_verification?: SourceVerification | null;
   related_amendments?: Array<Record<string, string>>;
   [key: string]: unknown;
 }
@@ -69,6 +82,30 @@ export interface HistoryMessage {
   content: string;
 }
 
+/** Structured error thrown by guest `POST /api/chat` preserving HTTP status and detail payload. */
+export class RagApiError extends Error {
+  status: number;
+  detail: unknown;
+  retryAfterHeader: string | null;
+
+  constructor(status: number, detail: unknown, retryAfterHeader: string | null = null) {
+    const msg =
+      typeof detail === "string"
+        ? detail
+        : detail &&
+            typeof detail === "object" &&
+            "message" in detail &&
+            typeof (detail as { message?: unknown }).message === "string"
+          ? ((detail as { message: string }).message)
+          : `RAG request failed (${status})`;
+    super(msg);
+    this.name = "RagApiError";
+    this.status = status;
+    this.detail = detail;
+    this.retryAfterHeader = retryAfterHeader;
+  }
+}
+
 /**
  * Gửi câu hỏi → rag-service → trả answer + sources + verification + followups.
  *
@@ -98,8 +135,14 @@ export async function ragAsk(
     }),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error((err as { detail?: string }).detail || "RAG request failed");
+    const parsed = await res
+      .json()
+      .catch(() => ({ detail: res.statusText || "RAG request failed" }));
+    const detail =
+      parsed && typeof parsed === "object" && "detail" in parsed
+        ? (parsed as { detail: unknown }).detail
+        : parsed;
+    throw new RagApiError(res.status, detail, res.headers.get("Retry-After"));
   }
   return res.json() as Promise<RagResponse>;
 }

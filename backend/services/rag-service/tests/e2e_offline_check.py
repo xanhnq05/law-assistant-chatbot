@@ -20,6 +20,7 @@ from app.rag.steps.cleaner import step_clean_query
 from app.rag.steps.verification import step_verify_answer
 from app.rag.steps.followup_generator import step_generate_followups
 from app.core.models import VerificationStatus
+from app.rag.schemas.legal_context import EvidenceItem, LegalContext, RequestInfo
 
 
 class FakeLLM:
@@ -98,7 +99,8 @@ def main() -> None:
     resolved = cleaned["resolved_query"]
     hist_dep = cleaned["history_dependent"]
     print(f"[B2] resolved_query={resolved!r} history_dependent={hist_dep}")
-    if not hist_dep or "ô tô" in resolved.lower():
+    if (not hist_dep or "ô tô" not in resolved.lower() or "vượt đèn đỏ" not in resolved.lower()
+            or "xe máy" in resolved.lower()):
         ok = False
         print("  ✗ FAIL: follow-up chưa được resolve")
     else:
@@ -154,9 +156,9 @@ def main() -> None:
                 "related_article": "Điều 6",
             },
             {
-                "question": "Giấy phép lái xe có bị trừ điểm khi vượt đèn đỏ không?",
-                "rationale": "Xem hậu quả với giấy phép lái xe.",
-                "related_article": "Điều 6",
+                "question": "Tôi có thể khiếu nại quyết định phạt tiền ở đâu?",
+                "rationale": "Tra cứu thủ tục khiếu nại.",
+                "related_article": "",
             },
         ], ensure_ascii=False),
     ])
@@ -165,8 +167,12 @@ def main() -> None:
         llm=fu_llm,
         question="Mức phạt vượt đèn đỏ xe máy?",
         answer=answer,
-        legal_context=SimpleNamespace(
-            evidence=[SimpleNamespace(context_block=BLOCK["context_block"], hierarchy_path=["Điều 6"])],
+        legal_context=LegalContext(
+            request=RequestInfo(original_query="Mức phạt vượt đèn đỏ xe máy?",
+                                normalized_query="Mức phạt vượt đèn đỏ xe máy?",
+                                retrieval_query="vượt đèn đỏ"),
+            evidence=[EvidenceItem(evidence_id="EV-001", context_block=BLOCK["context_block"],
+                                   hierarchy_path=["Điều 6"])],
         ),
         verification=ver,
         num=3,

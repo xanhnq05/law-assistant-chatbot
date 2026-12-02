@@ -1,5 +1,7 @@
 /**
  * CitationContext — Global state cho citation preview panel.
+ * Scoped theo `messageId` để tránh va chạm highlight/open giữa các câu trả lời,
+ * đồng thời hỗ trợ khôi phục focus khi đóng panel.
  */
 
 import {
@@ -8,79 +10,106 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import type { CitationSource } from "../../lib/citation";
 
-export interface CitationSource {
+export type { CitationSource };
+
+export interface HoveredCitation {
+  messageId?: string;
   index: number;
-  citation: string;
-  context_block: string;
-  law_title?: string;
-  law_document_type?: string;
-  law_document_number?: string;
-  law_date_enacted?: string;
-  law_date_effective?: string;
-  law_issuing_authority?: string;
-  chapter_number?: string;
-  chapter_title?: string;
-  article_number?: string;
-  article_title?: string;
-  clause_number?: string;
-  score?: number;
-  related_amendments?: Array<Record<string, string>>;
-  [key: string]: unknown;
 }
 
 interface CitationContextValue {
   active: CitationSource | null;
-  hovered: number | null;
-  open: (citation: CitationSource) => void;
-  close: () => void;
-  setHovered: (index: number | null) => void;
+  hovered: HoveredCitation | null;
+  open: (citation: CitationSource, triggerEl?: HTMLElement | null) => void;
+  close: (options?: { restoreFocus?: boolean }) => void;
+  setHovered: (target: HoveredCitation | null) => void;
 }
 
 const CitationContext = createContext<CitationContextValue | null>(null);
 
-export function CitationProvider({ children }: { children: ReactNode }) {
-  const [active, setActive] = useState<CitationSource | null>(null);
-  const [hovered, setHovered] = useState<number | null>(null);
+export function CitationProvider({
+  children,
+  initialActive = null,
+}: {
+  children: ReactNode;
+  initialActive?: CitationSource | null;
+}) {
+  const [active, setActive] = useState<CitationSource | null>(initialActive);
+  const [hovered, setHovered] = useState<HoveredCitation | null>(null);
+  const triggerElRef = useRef<HTMLElement | null>(null);
 
-  const open = useCallback((citation: CitationSource) => {
-    setActive(citation);
-  }, []);
+  const open = useCallback(
+    (citation: CitationSource, triggerEl?: HTMLElement | null) => {
+      if (triggerEl && triggerEl instanceof HTMLElement) {
+        triggerElRef.current = triggerEl;
+      } else if (
+        typeof document !== "undefined" &&
+        document.activeElement instanceof HTMLElement
+      ) {
+        const insidePanel = document.activeElement.closest(".citation-preview-panel");
+        if (!insidePanel) {
+          triggerElRef.current = document.activeElement;
+        }
+      }
+      setActive(citation);
+    },
+    []
+  );
 
-  const close = useCallback(() => {
+  const close = useCallback((options?: { restoreFocus?: boolean }) => {
+    const shouldRestore = options?.restoreFocus !== false;
+    const prevTrigger = triggerElRef.current;
+    triggerElRef.current = null;
     setActive(null);
+    if (shouldRestore && prevTrigger && prevTrigger.isConnected) {
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => {
+          if (prevTrigger.isConnected) {
+            prevTrigger.focus();
+          }
+        });
+      } else {
+        prevTrigger.focus();
+      }
+    }
   }, []);
 
-  // Lắng nghe global event từ ChatPage (source-pill click + ESC fallback)
+  // Lắng nghe global event (legacy fallback + đóng khi đổi hội thoại)
   useEffect(() => {
     const onOpen = (e: Event) => {
       const detail = (e as CustomEvent<CitationSource>).detail;
-      if (detail) setActive(detail);
+      if (detail) open(detail);
     };
-    const onClose = () => setActive(null);
+    const onClose = (e: Event) => {
+      const detail = (e as CustomEvent<{ restoreFocus?: boolean } | undefined>).detail;
+      close({ restoreFocus: detail?.restoreFocus ?? false });
+    };
     window.addEventListener("open-citation", onOpen as EventListener);
-    window.addEventListener("close-citation", onClose);
+    window.addEventListener("close-citation", onClose as EventListener);
     return () => {
       window.removeEventListener("open-citation", onOpen as EventListener);
-      window.removeEventListener("close-citation", onClose);
+      window.removeEventListener("close-citation", onClose as EventListener);
     };
-  }, []);
+  }, [open, close]);
 
-  // ESC để đóng panel
+  // ESC để đóng panel và khôi phục focus
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        setActive(null);
+        close({ restoreFocus: true });
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [active]);
+  }, [active, close]);
 
   const value = useMemo(
     () => ({ active, hovered, open, close, setHovered }),

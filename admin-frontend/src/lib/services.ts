@@ -1,16 +1,25 @@
 /**
- * Admin SPA — multi-service axios.
+ * Admin SPA — multi-service axios with centralized FE09 401 session-expiry handling.
  *
- * - AUTH_SERVICE_URL: gọi /auth/google/login, /auth/me, /auth/refresh, /auth/logout
- *   (tận dụng lại auth-service hiện có - KHÔNG tạo auth mới)
- * - DOCUMENT_SERVICE_URL: gọi /admin/* (yêu cầu JWT + role=admin)
+ * - AUTH_SERVICE_URL: /auth/demo/login, /auth/me, /auth/logout
+ * - DOCUMENT_SERVICE_URL: /admin/* (yêu cầu JWT + role=admin)
  *
  * Token lưu riêng trong localStorage("adminToken") để không lẫn với user SPA.
+ * Mọi request có Bearer token đều gắn `_sessionGeneration` tại thời điểm gửi đi
+ * để phản hồi 401 đến muộn từ phiên cũ không thể đăng xuất phiên mới.
  */
 import axios, {
   AxiosError,
+  type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from "axios";
+
+import {
+  getAdminSessionGeneration,
+  isNonSessionAuthEndpoint,
+  notifyAdminUnauthorized,
+  readStoredAdminToken,
+} from "@/lib/adminSession";
 
 export const USE_GATEWAY = import.meta.env.VITE_USE_GATEWAY === "true";
 
@@ -43,103 +52,74 @@ const DOCUMENT_GATEWAY_URL =
 
 export { AUTH_SERVICE_URL, DOCUMENT_SERVICE_URL, DOCUMENT_GATEWAY_URL };
 
-// ----------------------------------------------------------------
-// Helper
-// ----------------------------------------------------------------
+export interface AdminRequestConfig extends AxiosRequestConfig {
+  _sessionGeneration?: number;
+  _hadAuthToken?: boolean;
+  _skipSessionExpiryHandling?: boolean;
+}
+
+type InternalAdminRequestConfig = InternalAxiosRequestConfig & {
+  _sessionGeneration?: number;
+  _hadAuthToken?: boolean;
+  _skipSessionExpiryHandling?: boolean;
+};
+
 function createInstance(baseURL: string) {
   return axios.create({
     baseURL,
-    withCredentials: true, // refresh cookie
+    withCredentials: true,
     headers: { "Content-Type": "application/json" },
     timeout: 60000, // upload PDF/DOCX cần timeout dài hơn
   });
 }
 
-// ----------------------------------------------------------------
-// AUTH (verify JWT, không tạo token)
-// ----------------------------------------------------------------
-const authInstance = createInstance(AUTH_SERVICE_URL);
-
-authInstance.interceptors.request.use((config) => {
-  const token = localStorage.getItem("adminToken");
+function attachAdminAuthHeader(config: InternalAdminRequestConfig) {
+  const token = readStoredAdminToken();
+  config._sessionGeneration = getAdminSessionGeneration();
+  config._hadAuthToken = Boolean(token);
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
-});
+}
 
-// Refresh logic giống user SPA
-let authIsRefreshing = false;
-authInstance.interceptors.response.use(
-  (r) => r,
-  async (error: AxiosError) => {
-    const original = error.config as InternalAxiosRequestConfig & {
-      _retry?: boolean;
-    };
-    const isAuthMe =
-      original?.url?.includes("/auth/me") ||
-      original?.url?.includes("/auth/logout");
-    if (
-      original &&
-      isAuthMe &&
-      (error.response?.status === 401 || error.response?.status === 403) &&
-      !original._retry
-    ) {
-      if (authIsRefreshing) {
-        await new Promise((res) => setTimeout(res, 200));
-        return authInstance(original);
-      }
-      original._retry = true;
-      authIsRefreshing = true;
-      try {
-        const refreshRes = await axios.post(
-          `${AUTH_SERVICE_URL}/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
-        const newToken: string | undefined =
-          refreshRes.data?.accessToken || refreshRes.data?.access_token;
-        if (!newToken) throw new Error("No access token from refresh");
-        localStorage.setItem("adminToken", newToken);
-        if (original.headers) original.headers.Authorization = `Bearer ${newToken}`;
-        return authInstance(original);
-      } catch (e) {
-        localStorage.removeItem("adminToken");
-        localStorage.removeItem("adminUser");
-        throw e;
-      } finally {
-        authIsRefreshing = false;
-      }
-    }
-    throw error;
+function handleAdminResponseError(error: AxiosError) {
+  const status = error.response?.status;
+  const cfg = error.config as InternalAdminRequestConfig | undefined;
+
+  if (
+    status === 401 &&
+    cfg &&
+    !cfg._skipSessionExpiryHandling &&
+    cfg._hadAuthToken &&
+    !isNonSessionAuthEndpoint(cfg.url)
+  ) {
+    const requestGeneration =
+      typeof cfg._sessionGeneration === "number"
+        ? cfg._sessionGeneration
+        : getAdminSessionGeneration();
+    notifyAdminUnauthorized({
+      requestGeneration,
+      url: cfg.url,
+    });
   }
-);
+
+  return Promise.reject(error);
+}
+
+// ----------------------------------------------------------------
+// AUTH (verify JWT & demo login)
+// ----------------------------------------------------------------
+const authInstance = createInstance(AUTH_SERVICE_URL);
+authInstance.interceptors.request.use(attachAdminAuthHeader);
+authInstance.interceptors.response.use((r) => r, handleAdminResponseError);
 
 // ----------------------------------------------------------------
 // DOCUMENT-SERVICE (admin-only)
 // ----------------------------------------------------------------
 const docInstance = createInstance(DOCUMENT_SERVICE_URL);
-
-// multipart cần Content-Type do browser set (với boundary)
-// Nên override trên từng request: `headers: { "Content-Type": "multipart/form-data" }`
-docInstance.interceptors.request.use((config) => {
-  const token = localStorage.getItem("adminToken");
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-docInstance.interceptors.response.use(
-  (r) => r,
-  async (error: AxiosError) => {
-    if (error.response?.status === 401 || error.response?.status === 403) {
-      // eslint-disable-next-line no-console
-      console.warn("[docApi] Auth error:", error.response.status);
-    }
-    throw error;
-  }
-);
+docInstance.interceptors.request.use(attachAdminAuthHeader);
+docInstance.interceptors.response.use((r) => r, handleAdminResponseError);
 
 export const authApi = authInstance;
 export const docApi = docInstance;

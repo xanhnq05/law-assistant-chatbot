@@ -1,12 +1,12 @@
 """Document administration and revision-scoped intake."""
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict, List, TypeVar
 
 from fastapi import HTTPException, status
 
 from app.core.config import SUPABASE_BUCKET_DOCUMENTS, log
 from app.db import get_documents_collection, get_processing_logs_collection
-from app.schemas.document import DocumentRecord, DocumentType
+from app.schemas.document import DocumentDetailRecord, DocumentRecord, DocumentType
 from app.services.cloud_storage import CloudStorage, DocumentRepository
 from app.services.revision_service import handle_upload, stage_legacy_reparse as trigger_reparse
 
@@ -33,8 +33,10 @@ def list_documents(user_id: str | None = None, limit: int = 50) -> List[Document
     return out
 
 
-def get_document(doc_id: str) -> DocumentRecord:
-    """Lấy 1 document theo doc_id. Raise 404 nếu không có."""
+_Record = TypeVar("_Record", bound=DocumentRecord)
+
+
+def _get_document(doc_id: str, model: type[_Record]) -> _Record:
     coll = get_documents_collection()
     raw = coll.find_one({"doc_id": doc_id})
     if not raw:
@@ -44,13 +46,22 @@ def get_document(doc_id: str) -> DocumentRecord:
         )
     raw.pop("_id", None)
     try:
-        return DocumentRecord.model_validate(raw)
+        return model.model_validate(raw)
     except Exception as exc:
         log.error("Invalid document record for %s: %s", doc_id, exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Document record bị lỗi schema: {exc}",
         )
+
+
+def get_document(doc_id: str) -> DocumentRecord:
+    """Lấy 1 document theo doc_id. Raise 404 nếu không có."""
+    return _get_document(doc_id, DocumentRecord)
+
+
+def get_document_for_detail(doc_id: str) -> DocumentDetailRecord:
+    return _get_document(doc_id, DocumentDetailRecord)
 
 
 def get_processing_logs(doc_id: str) -> List[Dict[str, Any]]:

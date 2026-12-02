@@ -6,12 +6,13 @@ Phase 2+ sẽ bổ sung RelationshipChange, ValidationResult, ProcessingLog đ�
 from __future__ import annotations
 
 from datetime import date, datetime
+from datetime import date as EventDate
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 from typing import List, Optional
 from typing_extensions import Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class DocumentType(str, Enum):
@@ -212,15 +213,55 @@ class ProcessingLogEntry(BaseModel):
     traceback: Optional[str] = None
 
 
+class DocumentDetailMetadata(DocumentMetadata):
+    legal_type: str | None = None
+    signer: str | None = None
+    field: str | None = None
+    effective_date_notes: str | None = None
+    source_json_sha256: Any = Field(default=None, exclude=True)
+
+    @field_validator("legal_type", "signer", "field", "effective_date_notes", mode="before")
+    @classmethod
+    def optional_legal_text(cls, value: Any) -> str | None:
+        return value if isinstance(value, str) and value.strip() else None
+
+
+class DocumentDetailRecord(DocumentRecord):
+    metadata: DocumentDetailMetadata
+
+
+# The storage reader validates the closed canonical schema before returning the
+# mapping. Keeping it as JSON preserves optional keys, exact text and list order.
+StructuredLawContent = dict[str, Any]
+
+
+class LegalHistoryEvent(BaseModel):
+    id: str
+    event_type: Literal[
+        "ENACTED", "EFFECTIVE", "AMENDED", "SUPPLEMENTED", "REPLACED",
+        "PARTIAL_EXPIRED", "EXPIRED", "REPEALED", "AMENDS", "ADDS", "REPLACES", "REPEALS",
+    ]
+    date: EventDate | None = None
+    title: str
+    description: str
+    related_doc_id: str | None = None
+    related_doc_number: str | None = None
+    related_doc_title: str | None = None
+    source_ref: str | None = None
+    target_ref: str | None = None
+
+
 class DocumentDetailResponse(BaseModel):
     """Response từ GET /admin/documents/{doc_id}.
 
     Trả về record đầy đủ + danh sách processing logs (nếu có).
     """
 
-    document: DocumentRecord
+    document: DocumentDetailRecord
     logs: List[ProcessingLogEntry] = []
     original_download_ids: list[str | None] = Field(default_factory=list)
+    content: StructuredLawContent | None = None
+    history: list[LegalHistoryEvent] | None = None
 
 
 class MetadataUpdateRequest(BaseModel):

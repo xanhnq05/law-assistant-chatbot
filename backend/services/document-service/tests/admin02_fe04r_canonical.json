@@ -1,0 +1,130 @@
+{
+  "schema_version": "1.1.0",
+  "document": {
+    "id": "D168-2024-ND-CP",
+    "number": "168/2024/NĐ-CP",
+    "title": "Nghị định quy định xử phạt vi phạm hành chính về trật tự, an toàn giao thông trong lĩnh vực giao thông đường bộ; trừ điểm, phục hồi điểm giấy phép lái xe",
+    "type": "Nghị định",
+    "source_file": "168-2024-ND-CP.pdf",
+    "status": "active",
+    "date_enacted": "2024-12-26",
+    "date_effective": "2025-01-01",
+    "issuing_authority": "Chính phủ",
+    "part_note": "Nội dung được trích xuất từ cấu trúc văn bản đã phân tích theo schema 1.1.0; vui lòng đối chiếu tệp gốc tại tab Tải về khi cần xác minh nguyên bản.",
+    "effective_date_notes": "Một số quy định có hiệu lực từ ngày 01/01/2026.",
+    "source_version": "1.0"
+  },
+  "chapters": [
+    {
+      "id": "D168-2024:ch.1",
+      "document_id": "D168-2024-ND-CP",
+      "number": "I",
+      "title": "QUY ĐỊNH CHUNG",
+      "sections": [],
+      "articles": [
+        {
+          "id": "D168-2024:art.1",
+          "document_id": "D168-2024-ND-CP",
+          "chapter_id": "D168-2024:ch.1",
+          "section_id": null,
+          "number": "1",
+          "title": "Phạm vi điều chỉnh",
+          "text": "Nghị định này quy định về hành vi vi phạm hành chính, hình thức, mức xử phạt, biện pháp khắc phục hậu quả đối với từng hành vi vi phạm hành chính về trật tự, an toàn giao thông trong lĩnh vực giao thông đường bộ.",
+          "clauses": []
+        },
+        {
+          "id": "D168-2024/art_1",
+          "document_id": "D168-2024-ND-CP",
+          "chapter_id": "D168-2024:ch.1",
+          "section_id": null,
+          "number": "2",
+          "title": "Đối tượng áp dụng",
+          "text": "Tổ chức, cá nhân Việt Nam và tổ chức, cá nhân nước ngoài có hành vi vi phạm hành chính về trật tự, an toàn giao thông trong lĩnh vực giao thông đường bộ trên lãnh thổ nước Cộng hòa xã hội chủ nghĩa Việt Nam.",
+          "clauses": []
+        }
+      ]
+    },
+    {
+      "id": "D168-2024:ch.2",
+      "document_id": "D168-2024-ND-CP",
+      "number": "II",
+      "title": "HÀNH VI VI PHẠM, HÌNH THỨC, MỨC XỬ PHẠT VÀ TRỪ ĐIỂM GIẤY PHÉP LÁI XE",
+      "sections": [
+        {
+          "id": "D168-2024:ch.2:sec.1",
+          "document_id": "D168-2024-ND-CP",
+          "chapter_id": "D168-2024:ch.2",
+          "number": "1",
+          "title": "Vi phạm quy tắc giao thông đường bộ",
+          "articles": [
+            {
+              "id": "D168-2024:art.6",
+              "document_id": "D168-2024-ND-CP",
+              "chapter_id": "D168-2024:ch.2",
+              "section_id": "D168-2024:ch.2:sec.1",
+              "number": "6",
+              "title": "Xử phạt, trừ điểm giấy phép lái xe của người điều khiển xe ô tô",
+              "text": "",
+              "clauses": [
+                {
+                  "id": "D168-2024:art.6:cl.1",
+                  "document_id": "D168-2024-ND-CP",
+                  "article_id": "D168-2024:art.6",
+                  "number": "1",
+                  "text": "Phạt tiền từ 400.000 đồng đến 600.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+                  "points": [
+                    {
+                      "id": "D168-2024:art.6:cl.1:pt.a",
+                      "document_id": "D168-2024-ND-CP",
+                      "clause_id": "D168-2024:art.6:cl.1",
+                      "number": "a",
+                      "text": "Không chấp hành hiệu lệnh, chỉ dẫn của biển báo hiệu, vạch kẻ đường, trừ các hành vi vi phạm quy định tại điểm a, điểm c, điểm d, điểm đ khoản 2 Điều này;"
+                    }
+                  ]
+                },
+                {
+                  "id": "D168-2024:art.6:cl.9",
+                  "document_id": "D168-2024-ND-CP",
+                  "article_id": "D168-2024:art.6",
+                  "number": "9",
+                  "text": "Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng đối với người điều khiển xe thực hiện một trong các hành vi vi phạm sau đây:",
+                  "points": [
+                    {
+                      "id": "D168-2024:art.6:cl.9:pt.b",
+                      "document_id": "D168-2024-ND-CP",
+                      "clause_id": "D168-2024:art.6:cl.9",
+                      "number": "b",
+                      "text": "Không chấp hành hiệu lệnh của đèn tín hiệu giao thông;"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "articles": [
+        {
+          "id": "D168-2024:art.5",
+          "document_id": "D168-2024-ND-CP",
+          "chapter_id": "D168-2024:ch.2",
+          "section_id": null,
+          "number": "5",
+          "title": "Nguyên tắc xác định mức xử phạt chung trong Chương II",
+          "text": "Điều 5 trực thuộc Chương II và phải xuất hiện trước Mục 1 (Điều 6) khi hiển thị.",
+          "clauses": []
+        },
+        {
+          "id": "D168-2024:art.10",
+          "document_id": "D168-2024-ND-CP",
+          "chapter_id": "D168-2024:ch.2",
+          "section_id": null,
+          "number": "10",
+          "title": "Quy định chung cuối Chương II",
+          "text": "Điều 10 trực thuộc Chương II và phải xuất hiện sau Mục 1 (Điều 6) khi hiển thị.",
+          "clauses": []
+        }
+      ]
+    }
+  ]
+}

@@ -8,18 +8,17 @@
  * - CHAT_SERVICE_URL: gọi /chats/* (yêu cầu JWT)
  * - RAG_SERVICE_URL:  gọi /api/chat trực tiếp (guest mode, không JWT)
  *
- * Mỗi instance có retry/refresh riêng và KHÔNG ảnh hưởng lẫn nhau:
- *  - auth fail → caller xử lý (vd: xóa token, set isAuthenticated=false)
- *  - chat fail → caller xử lý (vd: ẩn sidebar history, vẫn dùng guest)
- *  - rag fail → caller xử lý (vd: show "hệ thống bận")
- *
- * Auth-service có retry/refresh logic:
- * - accessToken hết hạn (401/403) → tự gọi /auth/refresh → retry
- * - Refresh fail → caller xử lý (thường là xóa token)
- *
- * Chat-service KHÔNG có refresh (vì cùng JWT_SECRET_KEY với auth-service
- * nên cùng verify được — khi auth refresh xong, chat sẽ pass).
- * Nhưng nếu chat trả 401, ta clear token + chuyển về guest.
+ * FE11 — Centralized HTTP 401 & Single-Flight Refresh Recovery:
+ * - Chỉ HTTP 401 mới kích hoạt luồng refresh/recovery (403/429/5xx/network
+ *   KHÔNG bao giờ trigger refresh hay logout).
+ * - Single-flight refresh với generation fencing: mọi request đồng thời dùng
+ *   chung 1 POST /auth/refresh (tránh rotation race làm thu hồi cookie).
+ * - Chỉ auto-retry sau refresh khi an toàn theo Backend contract (GET/PATCH/
+ *   DELETE hoặc POST /chats/{id}/messages có `message_id` idempotency key) và
+ *   cùng session generation + cùng user `sub`.
+ * - Refresh thất bại do 401 (refresh token hết hạn/thu hồi) → kết thúc phiên
+ *   tập trung duy nhất 1 lần (xóa auth + private cache + toast + redirect).
+ * - Refresh thất bại do lỗi mạng hoặc 500/502/503 → giữ phiên, báo lỗi tạm thời.
  */
 
 import axios, {
@@ -27,6 +26,16 @@ import axios, {
   type AxiosInstance,
   type InternalAxiosRequestConfig,
 } from "axios";
+import {
+  canSafelyRetryAfterRefresh,
+  coordinateTokenRefresh,
+  extractTokenSubject,
+  getUserSessionGeneration,
+  isNonSessionAuthEndpoint,
+  notifyUserSessionExpired,
+  readStoredUserAccessToken,
+  type RefreshOutcome,
+} from "@/lib/userSession";
 
 export const USE_GATEWAY = import.meta.env.VITE_USE_GATEWAY === "true";
 
@@ -57,142 +66,207 @@ export const RAG_SERVICE_URL =
         import.meta.env.DEV ? "http://localhost:8003" : ""
       );
 
+export interface UserAxiosRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+  _sessionGeneration?: number;
+  _requestSub?: string | null;
+  _skipSessionExpiry?: boolean;
+}
+
+export interface SessionRefreshedNoRetryError extends AxiosError {
+  _sessionRefreshedNoRetry?: boolean;
+}
+
+export function isSessionRefreshedNoRetryError(err: unknown): boolean {
+  return Boolean(
+    err &&
+      typeof err === "object" &&
+      (err as { _sessionRefreshedNoRetry?: boolean })._sessionRefreshedNoRetry ===
+        true
+  );
+}
+
 // =====================================================================
 // Helper: tạo axios instance cơ bản
 // =====================================================================
 function createInstance(baseURL: string) {
   return axios.create({
     baseURL,
-    withCredentials: true, // refreshToken cookie từ auth-service
+    withCredentials: true, // refreshToken HttpOnly cookie từ auth-service
     headers: { "Content-Type": "application/json" },
     timeout: 30000,
   });
 }
 
 // =====================================================================
-// AUTH INSTANCE — chỉ dùng cho auth endpoints, có refresh
+// Single-flight refresh helper dùng chung cho authApi, chatApi & useAuthStore
 // =====================================================================
-const authInstance = createInstance(AUTH_SERVICE_URL);
-
-authInstance.interceptors.request.use((config) => {
-  const accessToken = localStorage.getItem("accessToken");
-  if (accessToken && config.headers) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return config;
-});
-
-// =====================================================================
-// Refresh token — dùng chung cho authInstance VÀ chatInstance
-// =====================================================================
-
-/** Khoá tránh nhiều request refresh chạy song song (rotation là 1-shot). */
-let refreshPromise: Promise<string> | null = null;
 
 /**
- * Đổi refresh token lấy access token mới.
+ * Đổi refresh token (HttpOnly cookie) lấy access token mới.
  *
  * LƯU Ý: KHÔNG gửi body `{}` — backend khai báo `refresh_token` optional nên
- * nhận được cả 2 trường hợp, nhưng gửi `{}` khiến Pydantic validate body rỗng
- * và trả 422 (thay vì 401 "Refresh token is missing") khiến luồng refresh
- * luôn thất bại. Gửi `null` ⇒ không có body ⇒ server đọc cookie.
+ * gửi `{}` khiến Pydantic validate body rỗng và trả 422 thay vì đọc cookie.
+ * Gửi `null` ⇒ không có body ⇒ server đọc cookie `tlpl_refresh`.
  */
 async function requestNewAccessToken(): Promise<string> {
   const refreshRes = await axios.post(
     `${AUTH_SERVICE_URL}/auth/refresh`,
     null,
-    { withCredentials: true }
+    {
+      withCredentials: true,
+      timeout: 15000,
+    }
   );
   const newToken: string | undefined =
     refreshRes.data?.accessToken || refreshRes.data?.access_token;
-  if (!newToken) throw new Error("No access token from refresh");
-  localStorage.setItem("accessToken", newToken);
+  if (!newToken) {
+    throw new Error("No access token from refresh");
+  }
   return newToken;
 }
 
 /**
- * Refresh dùng chung: nếu đang có refresh in-flight thì chờ nó thay vì gọi
- * thêm (tránh rotation race làm mất session).
+ * Thực thi single-flight, cross-tab-safe refresh gắn chặt với `requestGeneration`
+ * và `expectedSubject` (FE11R). Mọi caller đồng thời chờ cùng 1 promise để bảo vệ
+ * cơ chế rotation 1-shot và chặn commit token sai tài khoản.
  */
-function refreshAccessToken(): Promise<string> {
-  if (!refreshPromise) {
-    refreshPromise = requestNewAccessToken().finally(() => {
-      refreshPromise = null;
-    });
-  }
-  return refreshPromise;
+export function refreshUserAccessToken(
+  requestGeneration: number = getUserSessionGeneration(),
+  expectedSubject?: string | null
+): Promise<RefreshOutcome> {
+  return coordinateTokenRefresh(requestGeneration, requestNewAccessToken, {
+    expectedSubject,
+  });
 }
 
-/** Xoá toàn bộ dấu vết đăng nhập khi refresh thất bại. */
-function clearAuthArtifacts() {
-  localStorage.removeItem("accessToken");
-  localStorage.removeItem("user");
-  localStorage.removeItem("auth-storage");
+// =====================================================================
+// Shared request + response interceptors cho mọi service yêu cầu JWT
+// =====================================================================
+
+function attachAuthRequestInterceptor(instance: AxiosInstance) {
+  instance.interceptors.request.use((config) => {
+    const reqConfig = config as UserAxiosRequestConfig;
+    const accessToken = readStoredUserAccessToken();
+    if (reqConfig._sessionGeneration === undefined) {
+      reqConfig._sessionGeneration = getUserSessionGeneration();
+    }
+    if (reqConfig._requestSub === undefined) {
+      reqConfig._requestSub = extractTokenSubject(accessToken);
+    }
+    if (accessToken && reqConfig.headers && !reqConfig.headers.Authorization) {
+      reqConfig.headers.Authorization = `Bearer ${accessToken}`;
+    }
+    return reqConfig;
+  });
 }
 
 /**
- * Interceptor 401/403 dùng chung.
- *
- * Khi access token hết hạn → gọi /auth/refresh (cookie HttpOnly tự đi kèm)
- * → lấy token mới → retry request gốc. Nếu refresh fail → coi như hết phiên.
- *
- * Endpoint `/auth/refresh` và `/auth/logout` được loại trừ: refresh không
- * được tự refresh (vô hạn), logout thì cũng không cần.
+ * Centralized HTTP 401 recovery interceptor (FE11-B & FE11-C):
+ * - Chỉ xử lý HTTP 401 (403/429/5xx/network KHÔNG chạm tới phiên đăng nhập).
+ * - Loại trừ các auth endpoint (/auth/refresh, /auth/logout, OAuth login/callback)
+ *   và request gắn `_skipSessionExpiry` (OAuth callback `/auth/me`).
+ * - Khi gặp 401 lần đầu: gọi single-flight refresh cho đúng `requestGeneration`.
+ *   - Refresh OK + cùng generation + cùng `sub` + method an toàn → retry 1 lần.
+ *   - Refresh OK nhưng POST không idempotent → giữ phiên, không auto-replay.
+ *   - Refresh 401 → kết thúc phiên tập trung 1 lần (`notifyUserSessionExpired`).
+ *   - Refresh network/5xx → KHÔNG logout, ném lỗi transient để caller hiển thị retry.
+ * - Khi retry vẫn trả 401 (`_retry === true`): kết thúc phiên, không lặp vô hạn.
  */
 function attachAuthRefreshInterceptor(instance: AxiosInstance) {
   instance.interceptors.response.use(
-    (r) => r,
+    (response) => response,
     async (error: AxiosError) => {
-      const original = error.config as InternalAxiosRequestConfig & {
-        _retry?: boolean;
-      };
+      const original = error.config as UserAxiosRequestConfig | undefined;
       if (!original) throw error;
 
-      const url = original.url ?? "";
-      const isAuthEndpoint =
-        url.includes("/auth/refresh") || url.includes("/auth/logout");
-      const isUnauthorized =
-        error.response?.status === 401 || error.response?.status === 403;
+      const status = error.response?.status;
+      if (status !== 401) {
+        throw error;
+      }
 
-      if (isUnauthorized && !isAuthEndpoint && !original._retry) {
-        original._retry = true;
-        try {
-          const newToken = await refreshAccessToken();
+      const url = original.url ?? "";
+      if (isNonSessionAuthEndpoint(url) || original._skipSessionExpiry) {
+        throw error;
+      }
+
+      const requestGeneration =
+        original._sessionGeneration ?? getUserSessionGeneration();
+
+      // Late 401 từ phiên cũ đã kết thúc/chuyển tài khoản → bỏ qua hoàn toàn
+      if (requestGeneration !== getUserSessionGeneration()) {
+        throw error;
+      }
+
+      // Đã retry 1 lần sau refresh nhưng vẫn 401 → phiên thực sự hết hiệu lực
+      if (original._retry) {
+        notifyUserSessionExpired({ requestGeneration, url });
+        throw error;
+      }
+
+      original._retry = true;
+
+      const outcome = await refreshUserAccessToken(
+        requestGeneration,
+        original._requestSub
+      );
+
+      if (outcome.ok) {
+        // Kiểm tra lại generation và subject (tránh ghi đè giữa 2 tài khoản khác nhau)
+        if (requestGeneration !== getUserSessionGeneration()) {
+          throw error;
+        }
+        const newSub = extractTokenSubject(outcome.accessToken);
+        if (original._requestSub && newSub && original._requestSub !== newSub) {
+          notifyUserSessionExpired({ requestGeneration, url });
+          throw error;
+        }
+
+        if (canSafelyRetryAfterRefresh(original)) {
           if (original.headers) {
-            original.headers.Authorization = `Bearer ${newToken}`;
+            original.headers.Authorization = `Bearer ${outcome.accessToken}`;
           }
           return instance(original);
-        } catch (e) {
-          // Refresh fail → hết phiên thật sự: xoá cả persist store để lần
-          // reload sau không rehydrate lại user cũ (tránh vòng lặp reload).
-          clearAuthArtifacts();
-          throw e;
         }
+
+        // Non-idempotent POST (ví dụ POST /chats/ không có idempotency key):
+        // phiên đã được làm mới thành công, nhưng KHÔNG tự replay mù quáng.
+        const noReplayErr = error as SessionRefreshedNoRetryError;
+        noReplayErr._sessionRefreshedNoRetry = true;
+        throw noReplayErr;
       }
+
+      if (
+        outcome.kind === "unauthorized" ||
+        outcome.kind === "subject_mismatch"
+      ) {
+        notifyUserSessionExpired({ requestGeneration, url });
+        throw error;
+      }
+
+      if (outcome.kind === "transient") {
+        // Lỗi mạng hoặc Backend 500/502/503 khi refresh: KHÔNG xóa token/logout.
+        throw outcome.error ?? error;
+      }
+
+      // outcome.kind === "stale" (user đã chủ động đăng xuất trong lúc refresh pending)
       throw error;
     }
   );
 }
 
-// Refresh interceptor dùng chung cho mọi service cần JWT.
+// =====================================================================
+// AUTH INSTANCE — /auth/me, /auth/refresh, /auth/logout
+// =====================================================================
+const authInstance = createInstance(AUTH_SERVICE_URL);
+attachAuthRequestInterceptor(authInstance);
 attachAuthRefreshInterceptor(authInstance);
 
 // =====================================================================
-// CHAT INSTANCE — gọi chat-service:8002 (yêu cầu JWT)
+// CHAT INSTANCE — /chats/* (cùng JWT_SECRET_KEY với auth-service)
 // =====================================================================
 const chatInstance = createInstance(CHAT_SERVICE_URL);
-
-chatInstance.interceptors.request.use((config) => {
-  const accessToken = localStorage.getItem("accessToken");
-  if (accessToken && config.headers) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return config;
-});
-
-// Chat-service dùng CHUNG JWT_SECRET_KEY với auth-service nên access token
-// hết hạn ở đây cũng phải refresh được, nếu không mọi lần gọi /chats/* sau
-// khi token hết hạn đều trả 401 → app hiện "Phiên đăng nhập hết hạn".
+attachAuthRequestInterceptor(chatInstance);
 attachAuthRefreshInterceptor(chatInstance);
 
 // =====================================================================

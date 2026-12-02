@@ -163,6 +163,15 @@ def build_sources_from_legal_context(legal_context: LegalContext) -> list[dict[s
     sources: list[dict[str, Any]] = []
     for ev in delivered_evidence(legal_context):
         meta = ev.metadata or {}
+        signals = meta.get("retrieval_scores") or {}
+        pinecone = signals.get("pinecone_similarity")
+        lexical = signals.get("lexical_normalized_hits")
+        rerank = ev.scores.rerank_score
+        fused = ev.scores.final_score if pinecone is not None or lexical is not None else None
+        if fused is not None or rerank is not None:
+            origin = "parent_projection" if meta.get("granular") else "retrieval_hit"
+        else:
+            origin = "graph_expansion" if ev.expansion_kind != "anchor" and not signals else "unavailable"
         citation = (
             meta.get("citation")
             or meta.get("vector_id")
@@ -183,6 +192,16 @@ def build_sources_from_legal_context(legal_context: LegalContext) -> list[dict[s
             "article_number": meta.get("article_number", ""),
             "article_title": meta.get("article_title", ""),
             "clause_number": meta.get("clause_number", ""),
+            "point_number": meta.get("point_number") or None,
+            "citation_index": meta.get("citation_index"),
+            "evidence_role": meta.get("evidence_role"),
+            "score_details": {
+                "origin": origin,
+                "pinecone_similarity": pinecone,
+                "lexical_normalized_hits": lexical,
+                "fusion_score": fused,
+                "rerank_score": rerank,
+            },
             "related_amendments": ev.amendments or [],
         })
         check = meta.get("artifact_verification")
@@ -363,6 +382,7 @@ def _build_grounding(cleaned: dict[str, Any]) -> dict[str, Any]:
     guessing when a fact is missing.
     """
     from app.rag.grounding import clarification_request, grounding_handoff
+    from app.rag.steps.policy import alcohol_measurement_unavailable
 
     classification = dict(cleaned.get("missing_fact_classification") or {})
     if not classification:
@@ -372,7 +392,40 @@ def _build_grounding(cleaned: dict[str, Any]) -> dict[str, Any]:
         )
 
     handoff = grounding_handoff(classification)
-    handoff["clarification_request"] = clarification_request(classification)
+    question = cleaned.get("resolved_query") or ""
+    availability = dict(cleaned.get("fact_availability") or {})
+    if ("measured_alcohol_level" in handoff["blocking_facts"]
+            and alcohol_measurement_unavailable(question)):
+        availability["measured_alcohol_level"] = "unavailable"
+    unavailable = [fact for fact, state in availability.items()
+                   if state == "unavailable" and fact not in classification.get("confirmed", ())]
+    handoff["unavailable_facts"] = unavailable
+    handoff["ambiguous_facts"] = [fact for fact, state in availability.items()
+                                  if state == "ambiguous" and fact not in classification.get("confirmed", ())]
+    handoff["clarification_request"] = clarification_request(
+        classification, question=question, unavailable_facts=unavailable,
+    )
+    understanding = cleaned.get("query_understanding") or {}
+    from app.rag.steps.scope import normalize_query_scope
+
+    current = normalize_query_scope(cleaned["original"]) if cleaned.get("history_dependent") and cleaned.get("original") else understanding
+    protected = bool(
+        cleaned.get("as_of_date") or understanding.get("as_of_date")
+        or any(understanding.get(key) for key in (
+            "comparison_query", "amendment_query", "source_provisions",
+            "target_provisions", "document_references",
+        ))
+        or understanding.get("requested_capability") not in (None, "QUOTATION_ONLY")
+        or len(current.get("query_aspects") or []) > 1
+        or (cleaned.get("expansion_hint") == "list_view" and cleaned.get("answer_request") != "personal_penalty")
+    )
+    if not protected:
+        handoff["answer_request"] = cleaned.get("answer_request")
+        if not handoff["answer_request"] and cleaned.get("intent") == "penalty_lookup":
+            handoff["answer_request"] = "penalty"
+        handoff["measurement"] = cleaned.get("retrieval_measurement") or cleaned.get("application_measurement") or ""
+    if cleaned.get("retrieval_topic"):
+        handoff["retrieval_topic"] = cleaned["retrieval_topic"]
     return handoff
 
 

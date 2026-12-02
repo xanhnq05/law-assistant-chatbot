@@ -22,7 +22,10 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.rag.prompts.generator import SYSTEM_ANSWER_GENERATION
 from app.rag.admission import admit, no_context_message
+from app.rag.answer_strategy import clarification_first, render_admitted_answer
 from app.rag.evidence_integrity import legal_segments
+from app.rag.grounding import CLARIFICATION_SOURCE_LIMIT, FACT_LABELS
+from app.rag.groq_rate_limit import LLMRateLimited
 
 if TYPE_CHECKING:
     from app.rag.schemas.legal_context import LegalContext
@@ -187,6 +190,104 @@ def _amendment_notes(evidence_to_send):
     return list(relations)
 
 
+def _local_dependency_notes(evidence_to_send) -> list[str]:
+    """Present the C2 links only when both operative segments were admitted."""
+    from app.rag.granular import _dependency_targets
+
+    direct, supporting = [], []
+    for ev, item in evidence_to_send:
+        meta = ev.metadata
+        role = meta.get("evidence_role")
+        if role not in {"direct", "supporting"}:
+            continue
+        scope = meta.get("applicability") or {}
+        if item["state"] != "full" or scope.get("conclusion_allowed") is False:
+            continue
+        ids = ev.stable_id
+        indexed = meta.get("pinecone_meta") or {}
+        article = (
+            ids.document_id,
+            meta.get("source_version") or indexed.get("source_version"),
+            meta.get("source_json_sha256") or indexed.get("source_json_sha256"),
+            ids.article_id,
+        )
+        node = ids.point_id or ids.clause_id
+        segment = next((s["text"] for s in item["legal_segments"] if s["node_id"] == node), "")
+        index = item["citation_index"]
+        if role == "supporting":
+            supporting.append((index, article, _dependency_targets(segment) if all(article) else set()))
+        elif segment and all(article):
+            clause = str(meta.get("clause_number") or "")
+            point = str(meta.get("point_number") or "").casefold().strip(".)")
+            if clause:
+                direct.append((index, article, {(clause, point), (clause, "")}))
+
+    notes = []
+    for index, article, targets in supporting:
+        matching = [f"[{i}]" for i, key, addresses in direct if key == article and targets & addresses]
+        if matching:
+            notes.append(f"Nguồn hỗ trợ [{index}] chỉ ghép với đúng nhánh được dẫn chiếu tại "
+                         f"{', '.join(matching)}. Giữ nguyên điều kiện của mỗi nhánh.")
+        else:
+            notes.append(f"Nguồn hỗ trợ [{index}] chưa nối được với nhánh trực tiếp đã gửi. "
+                         "Không dùng nguồn này để bổ sung chế tài cho trường hợp được hỏi.")
+    return notes
+
+
+# Match only free-standing requests. Keep cited text and substantive sentences intact.
+_CLARIFICATION_REQUEST = re.compile(
+    r"(?:để [^.!?]+,\s*)?(?:bạn\s+(?:có thể\s+)?(?:cho (?:mình |tôi )?biết|cung cấp|xác nhận)|"
+    r"(?:xin|vui lòng)\s+(?:bạn\s+)?(?:cho (?:mình |tôi )?biết|cung cấp|xác nhận))\b",
+    re.I,
+)
+_FACT_REQUEST_TERMS = {
+    "vehicle_type": ("phương tiện", "loại xe", "xe gì", "xe nào"),
+    "measured_alcohol_level": ("kết quả đo", "số đo", "đo được bao nhiêu", "nồng độ cồn"),
+    "speed_excess": ("vượt quá tốc độ", "vượt bao nhiêu", "mức vượt", "km/h"),
+}
+
+
+def _render_clarification(answer: str, handoff: dict, classification: dict) -> str:
+    blocking = set(classification.get("blocking") or [])
+    if not blocking:
+        return answer.strip()
+    unavailable = set(handoff.get("unavailable_facts") or []) & blocking
+    askable = {fact for fact in blocking - unavailable if fact in FACT_LABELS}
+    clarification = handoff.get("clarification_request") or ""
+    if clarification and not unavailable and clarification in answer:
+        return answer.strip()
+
+    covered, parts = set(), []
+    for line in answer.splitlines():
+        candidate = line.strip().lstrip("-* ").casefold()
+        if ("[" not in candidate and candidate.endswith("?") and candidate.count("?") == 1
+                and _CLARIFICATION_REQUEST.match(candidate)
+                and not re.search(r"[.!?]\s", candidate)):
+            facts = {fact for fact in blocking if any(
+                term in candidate for term in _FACT_REQUEST_TERMS.get(fact, (FACT_LABELS.get(fact, ""),))
+                if term
+            )}
+            if facts and facts <= unavailable:
+                continue
+            if facts and facts <= askable:
+                if facts <= covered:
+                    continue
+                covered.update(facts)
+        parts.append(line)
+
+    body = "\n".join(parts).strip()
+    if askable and not covered and clarification:
+        return "\n\n".join(filter(None, (body, clarification)))
+    missing = [FACT_LABELS[fact] for fact in classification["blocking"]
+               if fact in askable - covered][:4]
+    if missing:
+        question = f"Để xác định trường hợp áp dụng, bạn có thể cho biết {' và '.join(missing)} không?"
+        return "\n\n".join(filter(None, (body, question)))
+    if not body and unavailable:
+        return " ".join(filter(None, (CLARIFICATION_SOURCE_LIMIT, clarification)))
+    return body
+
+
 def _application_notes(context: LegalContext, items_to_send) -> list[str]:
     """Describe only the provisions selected by this invocation of admit()."""
     receipt = context.stats["b6_admission"]
@@ -210,11 +311,29 @@ def _application_notes(context: LegalContext, items_to_send) -> list[str]:
         if instructions:
             notes.append(instructions)
         clarification = str(handoff.get("clarification_request") or "").strip()
-        if clarification:
-            notes.append(
-                "Nếu không đủ căn cứ để kết luận, hãy hỏi lại người dùng: "
-                + clarification
-            )
+        classification = context.request.missing_fact_classification
+        blocking = classification.get("blocking") or []
+        unavailable = set(handoff.get("unavailable_facts") or [])
+        if "vehicle_type" in blocking:
+            notes.append("Chưa biết loại phương tiện: chỉ giải thích ngắn vì sao chưa thể xác định. "
+                         "Không mặc định xe, liệt kê khung cho các xe hoặc lập bảng nếu người dùng không yêu cầu so sánh. "
+                         "Chỉ sau khi biết đối tượng mới trình bày quy định chung hoặc trường hợp có căn cứ trước khi áp dụng.")
+        if unavailable:
+            labels = ", ".join(FACT_LABELS[fact] for fact in blocking if fact in unavailable)
+            notes.append(f"Người dùng đã xác nhận chưa có dữ kiện: {labels}. Không hỏi lại. "
+                         "Khi đã biết đối tượng, trình bày đủ các nhánh có căn cứ dưới dạng điều kiện, "
+                         "không suy ra một hành vi khác hoặc kết luận mức phạt cá nhân.")
+        elif blocking and "vehicle_type" not in blocking:
+            notes.append("Nếu có nguồn liên quan, trình bày quy định chung hoặc trường hợp có căn cứ trước, "
+                         "giữ điều kiện và ngoại lệ; nêu ngắn phần còn thiếu căn cứ.")
+        elif classification.get("confirmed"):
+            notes.append("Dùng dữ kiện đã xác nhận và đính chính mới nhất. Nếu đủ căn cứ, "
+                         "trả lời đúng trường hợp được hỏi và không hỏi lại dữ kiện đã biết.")
+        if clarification and blocking and set(blocking) - unavailable:
+            notes.append("Hệ thống sẽ nối một câu hỏi làm rõ sau phần trả lời. Không viết câu hỏi làm rõ "
+                         "hoặc lặp lại lời dẫn sau trong nội dung chính: " + clarification)
+        elif clarification and not blocking:
+            notes.append("Nếu không đủ căn cứ để kết luận, hãy hỏi lại người dùng: " + clarification)
     if receipt["required_coverage"]["state"] == "INCOMPLETE":
         notes.append("Một số đoạn cần đối chiếu chưa có trong căn cứ được cung cấp.")
 
@@ -254,6 +373,7 @@ def _application_notes(context: LegalContext, items_to_send) -> list[str]:
 
     by_id = {ev.evidence_id: ev for ev in context.evidence}
     evidence_to_send = [(by_id[item["evidence_id"]], item) for item in items_to_send]
+    notes.extend(_local_dependency_notes(evidence_to_send))
     from app.rag.selection import rendered_units
 
     addresses = {}
@@ -310,7 +430,7 @@ def _application_notes(context: LegalContext, items_to_send) -> list[str]:
     if as_of_dates:
         notes.append(
             f"LƯU Ý MỐC THỜI ĐIỂM ({', '.join(as_of_dates)}): BẮT BUỘC NÊU GIỚI HẠN KHO DỮ LIỆU NGAY Ở ĐOẠN ĐẦU TIÊN trước mọi kết luận. "
-            "Các nguồn gắn nhãn chỉ đối chiếu nguyên văn (source_only) chỉ phản ánh nguyên văn ghi trong văn bản thuộc kho dữ liệu tại mốc hiệu lực của văn bản đó; "
+            "Các nguồn chỉ dùng để đối chiếu nguyên văn phản ánh nội dung ghi trong văn bản thuộc kho dữ liệu tại mốc hiệu lực của văn bản đó; "
             "kho hiện tại có thể thiếu văn bản chuyển giao thẩm quyền/tổ chức bộ máy hoặc văn bản sửa đổi ngoài kho tại mốc ngày hỏi. "
             "TUYỆT ĐỐI KHÔNG mở đầu hoặc kết luận khẳng định chắc chắn cơ quan/quy định áp dụng thực tế tại ngày hỏi; "
             "sau khi nêu giới hạn ở đầu câu trả lời, chỉ trình bày nguyên văn của nguồn (giữ đủ ngoại lệ và dẫn cả nguồn ngày hiệu lực nếu được cung cấp)."
@@ -350,7 +470,7 @@ def _application_notes(context: LegalContext, items_to_send) -> list[str]:
             ("văn bản", meta.get("law_document_number")), ("tên", meta.get("law_title")),
             ("cơ quan", meta.get("law_issuing_authority")), ("ban hành", meta.get("law_date_enacted")),
             ("hiệu lực từ", ev.effective_from or meta.get("law_date_effective")),
-            ("hiệu lực đến", ev.effective_to), ("trạng thái văn bản", meta.get("verification_state")),
+            ("hiệu lực đến", ev.effective_to),
             ("hiệu lực điều khoản", scope.get("provision_state")),
             ("ngày đối chiếu", scope.get("as_of_date")),
             ("vai trò nguồn", meta.get("source_role")),
@@ -452,10 +572,24 @@ def step_generate_answer(
 
     if legal_context is not None and not legal_context.evidence and 'b4_count' not in legal_context.stats:
         legal_context = None # legacy caller supplies only context_text
+    clarification = ""
     if legal_context is not None:
+        grounding = legal_context.request.grounding
+        preflight = clarification_first(grounding, legal_context.request.vehicle_scope)
+        if preflight:
+            strategy, answer = preflight
+            legal_context.stats["answer_strategy"] = strategy
+            log.info("B6: strategy=%s", strategy)
+            return answer
         context_text = admit(legal_context, SOFT_CONTEXT_LIMIT, HARD_CONTEXT_LIMIT)
+        if legal_context.request.missing_fact_classification.get("blocking"):
+            clarification = grounding.get("clarification_request", "")
         if not context_text:
-            return no_context_message(legal_context, NO_CONTEXT_MSG)
+            if grounding.get("answer_request"):
+                legal_context.stats["answer_strategy"] = "insufficient"
+            default = CLARIFICATION_SOURCE_LIMIT if clarification else NO_CONTEXT_MSG
+            limitation = no_context_message(legal_context, default)
+            return " ".join(filter(None, (limitation, clarification)))
 
     if not context_text.strip() and (not legal_context or not legal_context.evidence):
         log.info("B6: No context available for question: %s", question[:50])
@@ -475,6 +609,17 @@ def step_generate_answer(
         dropped_evidence_ids = [item["evidence_id"] for item in receipt["items"] if item["state"] == "omitted"]
         # Build the notes for the same items marked sent when invoke succeeds.
         items_to_send = [item for item in receipt["items"] if item["state"] == "full"]
+        by_id = {ev.evidence_id: ev for ev in legal_context.evidence}
+        controlled = render_admitted_answer(legal_context, [(by_id[item["evidence_id"]], item) for item in items_to_send])
+        if controlled is not None:
+            strategy, answer = controlled
+            legal_context.stats["answer_strategy"] = strategy
+            rendered = {int(value) for value in re.findall(r"\[(\d+)\]", answer)}
+            for item in items_to_send:
+                if item["citation_index"] in rendered:
+                    item["rendered"] = True
+            log.info("B6: strategy=%s citations=%d", strategy, len(rendered))
+            return answer
     else:
         # Fallback: char-based truncation (backward compat)
         if len(context_text) > HARD_CONTEXT_LIMIT:
@@ -511,6 +656,12 @@ def step_generate_answer(
         if resolved and resolved.split() != question.split():
             prompt_parts.append(f"Diễn giải của B2 cho cùng câu hỏi (tham khảo): {resolved}")
         notes = _application_notes(legal_context, items_to_send)
+        notes.append(
+            "Đối chiếu điều, khoản và nội dung được cung cấp với đúng hành vi, đối tượng và điều kiện. "
+            "Tiêu đề chỉ giúp xác định phạm vi của đoạn nguồn, không tự chứng minh chế tài. "
+            "Nếu các đoạn đã gửi không cho căn cứ cho vấn đề được hỏi, hãy nói rõ giới hạn nguồn "
+            "và không suy ra mức phạt. Nếu chỉ có căn cứ cho một phần, chỉ trình bày phần đó."
+        )
         if notes:
             prompt_parts.append("Thông tin đối chiếu cho lượt này:\n" + "\n".join(notes))
     prompt_parts.append("Các điều luật liên quan:\n" f"{context_text}")
@@ -553,8 +704,12 @@ def step_generate_answer(
             if invalid:
                 receipt['invalid_citation_indices'] = sorted(invalid)
                 return "Câu trả lời có trích dẫn ngoài danh sách nguồn được cung cấp. Chưa thể đưa ra kết luận."
+        if clarification or (legal_context is not None and grounding.get("unavailable_facts")):
+            return _render_clarification(answer, grounding, legal_context.request.missing_fact_classification)
         return answer.strip()
         
+    except LLMRateLimited:
+        raise
     except Exception as exc:
         elapsed = time.monotonic() - start_time
         user_msg, log_level = _classify_llm_error(exc)

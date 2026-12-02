@@ -1,29 +1,37 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Shield, LogIn, User, KeyRound, Eye, EyeOff } from "lucide-react";
+import {
+  Shield,
+  LogIn,
+  User,
+  KeyRound,
+  Eye,
+  EyeOff,
+  AlertCircle,
+} from "lucide-react";
+import ThemeSelector from "@/components/ThemeSelector";
 import { useAdminAuth } from "@/store/useAdminAuth";
 
 /**
  * Trang đăng nhập Admin Console.
  *
- * TASK07G4P2 - đơn giản hóa Admin Login:
- *   Admin dùng MỘT tài khoản cố định (`admin` / `admin`), xác thực ở
- *   backend qua `POST /auth/demo/login`. Không còn Google OAuth, không còn
- *   account selector, không còn đăng ký/quên mật khẩu.
- *
- *   - Mật khẩu KHÔNG được kiểm tra trong trình duyệt. Backend xác thực và
- *     cấp JWT admin; frontend chỉ lưu token rồi nạp `/auth/me` để lấy role.
- *   - Endpoint demo chỉ tồn tại khi deployment là local/demo và `Host` là
- *     host local; nếu không, backend trả 404 và form báo lỗi.
- *   - Google OAuth của User Chat KHÔNG bị đụng tới: nó nằm ở frontend/
- *     (user SPA) và dùng chung endpoint /auth/google/* của auth-service.
+ * TASK07G4P2 + FE09:
+ *   - Admin dùng tài khoản demo cố định (`admin` / `admin`), xác thực ở
+ *     backend qua `POST /auth/demo/login`.
+ *   - Chỉ chuyển thẳng vào `/upload` khi `sessionStatus === "authenticated"`
+ *     (đã kiểm tra JWT & xác thực `/auth/me`, không tin mù localStorage).
+ *   - Hiển thị rõ thông báo hết phiên (`sessionNotice`) tách biệt với lỗi
+ *     nhập sai tài khoản/mật khẩu (`error`).
  */
 export default function LoginPage() {
   const navigate = useNavigate();
   const user = useAdminAuth((s) => s.user);
   const error = useAdminAuth((s) => s.error);
+  const sessionNotice = useAdminAuth((s) => s.sessionNotice);
+  const sessionStatus = useAdminAuth((s) => s.sessionStatus);
   const loading = useAdminAuth((s) => s.loading);
   const clearError = useAdminAuth((s) => s.clearError);
+  const clearSessionNotice = useAdminAuth((s) => s.clearSessionNotice);
   const token = useAdminAuth((s) => s.token);
   const demoLogin = useAdminAuth((s) => s.demoLogin);
 
@@ -32,16 +40,17 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // Đã đăng nhập rồi (kể cả sau khi F5) thì vào thẳng Dashboard.
+  // Chỉ vào thẳng Dashboard khi phiên đã được xác thực hợp lệ.
   useEffect(() => {
-    if (user?.role === "admin" && token) {
+    if (sessionStatus === "authenticated" && user?.role === "admin" && token) {
       navigate("/upload", { replace: true });
     }
-  }, [user, token, navigate]);
+  }, [sessionStatus, user, token, navigate]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     clearError();
+    clearSessionNotice();
     setSubmitting(true);
     try {
       const ok = await demoLogin(username.trim(), password);
@@ -56,24 +65,42 @@ export default function LoginPage() {
   const busy = submitting || loading;
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-slate-50 via-white to-blue-50">
+    <div className="relative min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-slate-50 via-white to-blue-50">
+      <div className="absolute top-4 right-4 z-10">
+        <ThemeSelector variant="compact" />
+      </div>
       <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-card-lg p-8">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm">
+          <div className="w-10 h-10 shrink-0 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm">
             <Shield className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-2xl font-bold text-slate-900">Admin Console</h1>
             <p className="text-sm text-slate-500">
-              Document Management · Trợ Lý Pháp Luật
+              Document Management · Trợ lý pháp luật giao thông
             </p>
           </div>
         </div>
 
         <div className="space-y-4">
+          {sessionNotice && !error && (
+            <div
+              role="alert"
+              data-session-expired-notice="true"
+              className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            >
+              <AlertCircle
+                className="w-4 h-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>{sessionNotice}</span>
+            </div>
+          )}
+
           {error && (
             <div
               role="alert"
+              data-login-error="true"
               className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
             >
               {error}

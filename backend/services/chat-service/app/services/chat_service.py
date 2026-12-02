@@ -11,20 +11,25 @@ KHÔNG tự chạy RAG — qua rag_client (HTTP sang rag-service).
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
+from uuid import uuid4
 
 from fastapi import HTTPException, status
 
-from app.core.config import log
+from app.core.config import RAG_TIMEOUT_SECONDS, log
 from app.repositories.chat_repository import (
     add_message as repo_add_message,
     check_chat_owner,
+    claim_user_turn,
+    complete_user_turn,
     create_chat,
     delete_chat,
     get_chat,
     list_user_chats,
+    ensure_user_turn,
+    release_user_turn,
     update_chat,
 )
-from app.services.rag_client import RagClient, get_rag_client
+from app.services.rag_client import RagClient, RagRateLimited, get_rag_client
 
 # ── Context limiting ──────────────────────────────────────────────────────
 # Giới hạn history gửi cho RAG:
@@ -127,6 +132,7 @@ def add_chat_message(
     sources: Optional[List[dict]] = None,
     generate_answer: bool = True,
     top_k: int = 5,
+    message_id: str | None = None,
 ) -> Dict[str, Any]:
     """Push message mới + (nếu role=user) gọi RAG để push câu trả lời assistant.
 
@@ -144,21 +150,20 @@ def add_chat_message(
             detail="Chat session not found or access denied",
         )
 
-    msg = repo_add_message(
-        user_id=user_id,
-        session_id=session_id,
-        role=role,
-        content=content,
-        sources=sources,
-    )
-    if msg is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid message payload"
-        )
+    managed = role == "user" and generate_answer
+    if managed:
+        message_id = message_id or str(uuid4())
+        inserted = ensure_user_turn(user_id, session_id, message_id, content, sources)
+    else:
+        if message_id is not None:
+            raise HTTPException(status_code=400, detail="message_id is supported for user turns with an answer")
+        inserted = repo_add_message(user_id=user_id, session_id=session_id, role=role, content=content, sources=sources)
+        if not inserted:
+            raise HTTPException(status_code=400, detail="Invalid message payload")
 
     # Auto-rename session lần đầu (giống ChatGPT): nếu session vẫn mang
     # title mặc định thì lấy 30 ký tự đầu của message user làm title.
-    if role == "user":
+    if role == "user" and inserted:
         try:
             current = get_chat(user_id=user_id, session_id=session_id)
             if current and current.get("title") == DEFAULT_CHAT_TITLE:
@@ -169,36 +174,8 @@ def add_chat_message(
         except Exception as exc:
             log.warning("Auto-rename session thất bại: %s", exc)
 
-    if role == "user" and generate_answer:
-        # Lấy session hiện tại để trích history gần đây cho RAG.
-        # LƯU Ý: message user hiện tại đã được push vào repo ở trên → phải
-        # loại nó khỏi history, nếu không RAG sẽ nhận câu hỏi 2 lần
-        # (1 lần qua `question`, 1 lần qua `history`) → LLM bị phân tán và
-        # follow-up resolver nhìn thấy "câu hỏi hiện tại" như đã hỏi trước.
-        session = get_chat(user_id=user_id, session_id=session_id)
-        current_message_id = msg.get("message_id") if isinstance(msg, dict) else None
-        history = _extract_history_for_rag(
-            session, exclude_message_id=current_message_id
-        )
-
-        # Gọi rag-service bằng HTTP, truyền thêm history + session_id
-        rag_result = _rag().ask_sync_safe(
-            content,
-            top_k=top_k,
-            history=history,
-            session_id=session_id,
-        )
-        assistant = repo_add_message(
-            user_id=user_id,
-            session_id=session_id,
-            role="assistant",
-            content=rag_result.get("answer", ""),
-            sources=rag_result.get("sources", []),
-            followups=rag_result.get("followups", []),
-            verification=rag_result.get("verification"),
-        )
-        if assistant is None:
-            log.warning("Không thêm được assistant message")
+    if managed:
+        _answer_user_turn(user_id, session_id, message_id, content, top_k)
 
     full_session = get_chat(user_id=user_id, session_id=session_id)
     if full_session is None:
@@ -207,6 +184,49 @@ def add_chat_message(
             detail="Không lấy lại được session sau khi thêm message",
         )
     return full_session
+
+
+def _answer_user_turn(user_id, session_id, message_id, content, top_k):
+    session = get_chat(user_id=user_id, session_id=session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+    messages = session.get("messages", [])
+    original = next((m for m in messages if m.get("message_id") == message_id), {})
+    if original.get("role") != "user" or original.get("content") != content or not original.get("answer_state"):
+        raise HTTPException(status_code=409, detail={"code": "MESSAGE_ID_CONFLICT", "message_id": message_id})
+    if any(m.get("reply_to") == message_id for m in messages):
+        return
+    lease = claim_user_turn(user_id, session_id, message_id, lease_seconds=max(150, RAG_TIMEOUT_SECONDS + 20))
+    if lease is None:
+        latest = get_chat(user_id=user_id, session_id=session_id) or {}
+        if any(m.get("reply_to") == message_id for m in latest.get("messages", [])):
+            return
+        raise HTTPException(status_code=409, detail={"code": "MESSAGE_IN_PROGRESS", "message_id": message_id})
+
+    completed = False
+    try:
+        historical_retry = messages[-1].get("message_id") != message_id
+        answer = _rag().ask_sync_safe(
+            content, top_k=top_k, history=_extract_history_for_rag(session, message_id),
+            session_id=session_id, historical_retry=historical_retry,
+        )
+        if answer.get("debug", {}).get("rag_unavailable"):
+            raise HTTPException(status_code=503, detail={
+                "code": "RAG_UNAVAILABLE", "message": "Trợ lý tạm thời chưa khả dụng.",
+                "message_id": message_id, "retryable": True,
+            })
+        completed = complete_user_turn(user_id, session_id, message_id, lease, answer)
+        if not completed:
+            raise HTTPException(status_code=409, detail={"code": "MESSAGE_IN_PROGRESS", "message_id": message_id})
+    except RagRateLimited as exc:
+        raise HTTPException(status_code=503, detail={**exc.detail, "message_id": message_id},
+                            headers=exc.headers) from None
+    finally:
+        if not completed:
+            try:
+                release_user_turn(user_id, session_id, message_id, lease)
+            except Exception:
+                log.warning("Could not release chat turn lease")
 
 
 def _extract_history_for_rag(
@@ -222,19 +242,25 @@ def _extract_history_for_rag(
     """
     if not session:
         return []
-    messages = session.get("messages", [])
-    # Lấy tối đa MAX_HISTORY_MSGS tin nhắn cuối cùng (đã bao gồm msg vừa thêm)
-    recent = messages[-MAX_HISTORY_MSGS:] if len(messages) > MAX_HISTORY_MSGS else messages
+    messages = []
+    for item in session.get("messages", []):
+        if exclude_message_id and item.get("message_id") == exclude_message_id:
+            break
+        messages.append(item)
+    replies = {m["reply_to"]: m for m in messages if m.get("role") == "assistant" and m.get("reply_to")}
 
     history: List[Dict[str, str]] = []
-    for m in recent:
+    for m in messages:
         if m.get("role") not in ("user", "assistant"):
             continue
         content = m.get("content") or ""
-        if not content:
+        if not content or m.get("reply_to"):
             continue
-        # Loại message user hiện tại (đã truyền riêng qua `question`).
-        if exclude_message_id and m.get("message_id") == exclude_message_id:
+        if m.get("answer_state"):
+            reply = replies.get(m.get("message_id"))
+            if reply:
+                history.extend([{"role": "user", "content": content},
+                                {"role": "assistant", "content": reply["content"]}])
             continue
         history.append({"role": m.get("role"), "content": content})
-    return history
+    return history[-MAX_HISTORY_MSGS:]

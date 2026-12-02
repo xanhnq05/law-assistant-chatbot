@@ -19,6 +19,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from app.core.verification_settings import VerificationSettings
 from app.core.models import VerificationStatus
 from app.rag import orchestrator
 from app.rag.claim_verification import verify_claims
@@ -139,17 +140,6 @@ def test_adv02_valid_relevant_source_only_preserved():
     assert 'cứu thương' not in decision.final_answer
 
 
-def test_verification_enabled_env_toggle_contract(monkeypatch):
-    monkeypatch.setenv('VERIFICATION_ENABLED', 'false')
-    assert orchestrator._is_verification_enabled() is False
-    monkeypatch.setenv('VERIFICATION_ENABLED', 'true')
-    assert orchestrator._is_verification_enabled() is True
-    monkeypatch.setenv('VERIFICATION_ENABLED', ' TRUE ')
-    assert orchestrator._is_verification_enabled() is True
-    monkeypatch.setenv('VERIFICATION_ENABLED', '0')
-    assert orchestrator._is_verification_enabled() is False
-
-
 def test_pipeline_b7_toggle_off_on_off_and_judge_and_b8_policy(monkeypatch):
     """Validates toggle requirements 1-7 and 10 offline via production run_pipeline()."""
     from tests.b2_b5_test._support import make_block
@@ -231,14 +221,14 @@ def test_pipeline_b7_toggle_off_on_off_and_judge_and_b8_policy(monkeypatch):
     ))
 
     # 1. B7 OFF -> DISABLED, 0 Judge calls, B8 eligible
-    monkeypatch.setenv('VERIFICATION_ENABLED', 'false')
+    monkeypatch.setattr("app.core.verification_settings.settings", VerificationSettings(False))
     r_off = orchestrator.run_pipeline(engine, 'Thời hiệu xử phạt là bao lâu?', verify=True, generate_followups=True)
     assert r_off.verification.status == VerificationStatus.DISABLED
     assert judge_calls['count'] == 0
     assert b8_calls['count'] == 1
 
     # 2 & 3. B7 ON + deterministic-resolvable exact quote -> PASS, 0 Judge calls, B8 eligible
-    monkeypatch.setenv('VERIFICATION_ENABLED', 'true')
+    monkeypatch.setattr("app.core.verification_settings.settings", VerificationSettings(True))
     r_det = orchestrator.run_pipeline(engine, 'Thời hiệu xử phạt là bao lâu?', verify=True, generate_followups=True)
     assert r_det.verification.status == VerificationStatus.PASS
     assert judge_calls['count'] == 0
@@ -259,7 +249,7 @@ def test_pipeline_b7_toggle_off_on_off_and_judge_and_b8_policy(monkeypatch):
     assert b8_calls['count'] == 3  # B8 skipped on FAIL
 
     # 6. B7 ON -> OFF restores baseline DISABLED & 0 new Judge calls
-    monkeypatch.setenv('VERIFICATION_ENABLED', 'false')
+    monkeypatch.setattr("app.core.verification_settings.settings", VerificationSettings(False))
     r_off2 = orchestrator.run_pipeline(engine, 'Thời hiệu xử phạt là bao lâu?', verify=True, generate_followups=True)
     assert r_off2.verification.status == VerificationStatus.DISABLED
     assert judge_calls['count'] == 2
@@ -267,7 +257,7 @@ def test_pipeline_b7_toggle_off_on_off_and_judge_and_b8_policy(monkeypatch):
 
     # 7. B7 OFF -> ON activates B7 again
     judge_calls['mode'] = 'ok'
-    monkeypatch.setenv('VERIFICATION_ENABLED', 'true')
+    monkeypatch.setattr("app.core.verification_settings.settings", VerificationSettings(True))
     r_on2 = orchestrator.run_pipeline(engine, 'Thời hiệu xử phạt là bao lâu?', verify=True, generate_followups=True)
     assert r_on2.verification.status == VerificationStatus.PASS
     assert judge_calls['count'] == 3

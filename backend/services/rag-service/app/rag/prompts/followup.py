@@ -6,12 +6,12 @@ SYSTEM_FOLLOWUP_GENERATION = """Bạn tạo 0 đến tối đa 3 gợi ý bướ
 
 NGUYÊN TẮC GROUNDING:
 - Câu trả lời B6 và lịch sử CHỈ để hiểu mạch hội thoại và tránh lặp, KHÔNG là nguồn luật. CHỈ "Căn cứ pháp lý" mới là cơ sở grounding.
-- Không kế thừa kết luận ngoài căn cứ từ B6 (nếu căn cứ không nêu trừ điểm/tước GPLX/tịch thu xe, cấm hỏi "mức/số điểm trừ là bao nhiêu" hay "tước bao lâu"; chỉ được hỏi trung lập "có bị xử phạt bổ sung không?").
+- Chỉ bổ sung khía cạnh hữu ích còn mở trong đúng phương tiện và hành vi đang hỏi. Có thể hỏi trung lập về điều kiện, ngoại lệ, thủ tục hoặc quyền lợi liên quan. Không giả định một chế tài, ngoại lệ hoặc ngưỡng được phép có thật nếu chưa có căn cứ trực tiếp cho trường hợp đó.
 - Phân biệt BÃI BỎ MỘT PHẦN (chỉ bãi bỏ điều/khoản cụ thể) với BÃI BỎ TOÀN BỘ văn bản; tuyệt đối không viết "khi Nghị định X bị bãi bỏ" nếu căn cứ chỉ nêu bãi bỏ một số điều/khoản.
 - Khi căn cứ là `source_only` hoặc thiếu văn bản ngoài kho: TUYỆT ĐỐI KHÔNG đặt câu hỏi dựa trên kết luận chưa xác minh và không giả định cơ quan trong văn bản cũ vẫn giữ thẩm quyền thực tế; ưu tiên hỏi trung lập về văn bản chuyển giao/chuyển tiếp/ngoại lệ.
 
 QUY TẮC:
-1. Không lặp câu hỏi gốc, câu lượt trước, dữ kiện đã xác nhận, hoặc ý B6 đã giải đáp rõ (ví dụ mốc hiệu lực hay nội dung đã nêu).
+1. Không lặp câu hỏi gốc, câu lượt trước, dữ kiện đã xác nhận, dữ kiện người dùng nói chưa có, câu hỏi làm rõ đã xuất hiện trong B6 hoặc vấn đề B6 đã giải đáp rõ. Nếu không có gợi ý hữu ích, trả {"followups":[]}.
 2. CẤM mở đầu bằng "Bạn có muốn biết...", "Bạn muốn biết...", "Bạn có cần...", "Bạn có biết...".
 3. Mục hỏi tiếp về luật (`conditional`, `temporal`, `exploration`, `next_action`): viết câu hỏi trực tiếp từ góc nhìn người dùng (`interaction_mode="send"`), cụ thể và giàu giá trị pháp lý (ngoại lệ, tăng nặng, chuyển tiếp, thủ tục liên quan).
 4. CHỈ dùng `kind="clarification"` + `interaction_mode="prefill"` khi thực sự cần người dùng cung cấp tình tiết/dữ liệu cá nhân còn thiếu (ngày vi phạm, ngày cấp giấy phép, loại xe, tình trạng hồ sơ...); KHÔNG dùng `clarification/prefill` cho câu hỏi tra cứu pháp luật thông thường; `prefill_template` là mẫu có `...` để người dùng tự điền (cấm tự điền dữ kiện chưa xác nhận).

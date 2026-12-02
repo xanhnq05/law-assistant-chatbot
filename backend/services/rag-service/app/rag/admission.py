@@ -126,15 +126,21 @@ def admit(context, soft_limit=6000, hard_limit=15000):
         'basis':'admitted text; delivery requires receipt.invoked and item.sent'}
     return text
 
+def grounded_receipt_items(receipt):
+    """Sources used by generation or explicitly cited by the controlled renderer."""
+    return [
+        item for item in receipt.get("items", ())
+        if item.get("state") == "full"
+        and ((receipt.get("invoked") and item.get("sent") is True) or item.get("rendered") is True)
+    ]
+
+
 def delivered_evidence(context):
     receipt=(getattr(context, 'stats', None) or {}).get('b6_admission')
     if not isinstance(receipt, dict):return context.evidence # standalone source formatting
-    if not receipt.get("invoked"):
-        return []
     by_id={e.evidence_id:e for e in context.evidence}
     result=[]
-    for item in receipt['items']:
-        if not item.get('sent') or item['state']!='full':continue
+    for item in grounded_receipt_items(receipt):
         ev=by_id[item['evidence_id']].model_copy(deep=True)
         ev.context_block=item['text'];ev.metadata['context_block']=item['text']
         ev.metadata['citation_index']=item['citation_index']

@@ -1,22 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { LogOut, Plus, RefreshCw, ShieldCheck, Inbox, Trash2, RotateCw, AlertTriangle, Download } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  FileText,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  Inbox,
+  AlertTriangle,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import FilterBar from "@/components/FilterBar";
 import DocumentListItem from "@/components/DocumentListItem";
 import DocumentFormModal from "@/components/DocumentFormModal";
+import DocumentDetailViewer from "@/components/DocumentDetailViewer";
+import ThemeSelector from "@/components/ThemeSelector";
+import VerificationSettingsPanel from "@/components/VerificationSettingsPanel";
 import Modal from "@/components/Modal";
 import ConfirmModal from "@/components/ConfirmModal";
 import LoadingOverlay from "@/components/LoadingOverlay";
-import ProcessingLogPanel from "@/components/ProcessingLogPanel";
 import { StatusPill, type StatusFilterValue } from "@/components/StatusBadge";
 import {
   documentService,
   type DocumentRecord,
+  type LegalHistoryEvent,
   type RevisionReceipt,
   type ProcessingLogEntry,
+  type StructuredLawContent,
 } from "@/services/documentService";
+import {
+  classifyAdminApiError,
+  type AdminApiErrorInfo,
+} from "@/lib/adminSession";
 import { useAdminAuth } from "@/store/useAdminAuth";
 
 /**
@@ -26,7 +43,6 @@ const STATUS_FILTERS: { value: StatusFilterValue; label: string }[] = [
   { value: "ALL",              label: "Tất cả" },
   { value: "PROCESSING",       label: "Đang xử lý" },
   { value: "FAILED",           label: "Thất bại" },
-  { value: "DEMO_READY",       label: "Sẵn sàng demo" },
   { value: "READY",            label: "Thành công" },
   { value: "ACTIVE_EFFECTIVE", label: "Còn hiệu lực" },
   { value: "EXPIRED",          label: "Hết hiệu lực" },
@@ -35,13 +51,19 @@ const STATUS_FILTERS: { value: StatusFilterValue; label: string }[] = [
 // Polling interval khi có doc PROCESSING (ms)
 const POLL_INTERVAL_MS = 3000;
 
-export default function UploadPage() {
+interface UploadPageProps {
+  section?: "documents" | "settings";
+}
+
+export default function UploadPage({ section = "documents" }: UploadPageProps) {
   const navigate = useNavigate();
-  const user = useAdminAuth((s) => s.user);
   const signOut = useAdminAuth((s) => s.signOut);
 
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
+  const docsRef = useRef<DocumentRecord[]>([]);
   const [loadingDocs, setLoadingDocs] = useState(false);
+  const [docsError, setDocsError] = useState<AdminApiErrorInfo | null>(null);
+  const [hasLoadedDocs, setHasLoadedDocs] = useState(false);
   const [revision, setRevision] = useState<RevisionReceipt | null>(null);
   const [recent, setRecent] = useState<RevisionReceipt[]>([]);
   const [revisionError, setRevisionError] = useState("");
@@ -87,15 +109,20 @@ export default function UploadPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ALL");
 
-  // Modal state
+  // Modal & detail viewer state
   const [createOpen, setCreateOpen] = useState(false);
   const [editDoc, setEditDoc] = useState<DocumentRecord | null>(null);
   const [detailDoc, setDetailDoc] = useState<DocumentRecord | null>(null);
   const [detailLogs, setDetailLogs] = useState<ProcessingLogEntry[]>([]);
+  const [detailContent, setDetailContent] = useState<StructuredLawContent | null>(null);
+  const [detailHistory, setDetailHistory] = useState<LegalHistoryEvent[] | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [originalIds, setOriginalIds] = useState<(string | null)[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
   const downloadInFlight = useRef(false);
+  const detailSessionIdRef = useRef(0);
+  const detailRequestIdRef = useRef(0);
 
   // Loading overlay (xoá, re-parse, v.v.)
   const [overlay, setOverlay] = useState<{
@@ -103,9 +130,13 @@ export default function UploadPage() {
     message: string;
   }>({ open: false, message: "" });
 
-  // Confirm modal (xoá)
+  // Confirm modal (xoá & đăng xuất)
   const [confirmDelete, setConfirmDelete] = useState<DocumentRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
 
   // NEW: Modal cảnh báo khi xoá bị block bởi amendment con (409 từ backend)
   // Hiển thị danh sách các văn bản sửa đổi đang tham chiếu tới doc gốc
@@ -116,74 +147,219 @@ export default function UploadPage() {
   } | null>(null);
 
   useEffect(() => {
+    if (section !== "documents") return;
     void fetchDocs();
-  }, []);
+  }, [section]);
 
   useEffect(() => {
+    if (section !== "documents") return;
     let active = true;
-    documentService.recentRevisions().then(rows => {
-      if (!active) return;
-      setRecent(rows);
-      setRevision(current => current ?? rows[0] ?? null);
-    }).catch(() => { if (active) setRevisionError("Chưa tải được lịch sử revision."); });
-    return () => { active = false; };
-  }, []);
+    documentService
+      .recentRevisions()
+      .then((rows) => {
+        if (!active) return;
+        setRecent(rows);
+        setRevision((current) => current ?? rows[0] ?? null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        const classified = classifyAdminApiError(
+          err,
+          "Chưa tải được lịch sử revision."
+        );
+        if (classified.kind === "unauthorized") return;
+        setRevisionError(classified.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [section]);
+
+  function applyDocsList(nextDocs: DocumentRecord[]) {
+    // Invalidate detail cache for any document whose pipeline status or updated_at changed
+    const prevById = new Map(docsRef.current.map((d) => [d.doc_id, d]));
+    for (const next of nextDocs) {
+      const prev = prevById.get(next.doc_id);
+      if (
+        prev &&
+        (prev.status !== next.status || prev.updated_at !== next.updated_at)
+      ) {
+        documentService.invalidateDetailCache(next.doc_id);
+      }
+    }
+    docsRef.current = nextDocs;
+    setDocs(nextDocs);
+  }
 
   async function fetchDocs() {
     setLoadingDocs(true);
+    setDocsError(null);
     try {
       const res = await documentService.list();
-      setDocs(res.documents);
+      setDocsError(null);
+      setHasLoadedDocs(true);
+      applyDocsList(res.documents);
     } catch (err) {
       console.error(err);
-      toast.error("Không tải được danh sách văn bản.");
+      const classified = classifyAdminApiError(
+        err,
+        "Không tải được danh sách văn bản."
+      );
+      if (classified.kind === "unauthorized") {
+        // Centralized 401 handler clears session, cache, notifies once & redirects to /login
+        return;
+      }
+      setDocsError(classified);
+      toast.error(classified.message);
     } finally {
       setLoadingDocs(false);
     }
   }
 
-  // Polling khi có ít nhất 1 doc PROCESSING
-  const pollRef = useRef<number | null>(null);
+  // Sequential single-flight polling khi có ít nhất 1 doc PROCESSING (không chồng chéo request)
+  const hasProcessingDocs = section === "documents" && docs.some((d) => d.status === "PROCESSING");
   useEffect(() => {
-    const hasProcessing = docs.some((d) => d.status === "PROCESSING");
-    if (hasProcessing && pollRef.current === null) {
-      pollRef.current = window.setInterval(() => {
-        void fetchDocs();
-      }, POLL_INTERVAL_MS);
-    } else if (!hasProcessing && pollRef.current !== null) {
-      window.clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-    return () => {
-      if (pollRef.current !== null) {
-        window.clearInterval(pollRef.current);
-        pollRef.current = null;
+    if (!hasProcessingDocs) return;
+    let cancelled = false;
+    let timer: number | null = null;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      timer = window.setTimeout(pollList, POLL_INTERVAL_MS);
+    };
+
+    const pollList = async () => {
+      if (cancelled) return;
+      try {
+        const res = await documentService.list();
+        if (cancelled) return;
+        applyDocsList(res.documents);
+        if (res.documents.some((d) => d.status === "PROCESSING")) {
+          scheduleNext();
+        }
+      } catch (err) {
+        console.warn("List poll failed:", err);
+        if (!cancelled) {
+          scheduleNext();
+        }
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docs]);
+
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [hasProcessingDocs]);
 
   async function handleSignOut() {
     await signOut();
     navigate("/login", { replace: true });
   }
 
-  async function openDetail(doc: DocumentRecord) {
+  async function handleConfirmSignOut() {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
+    try {
+      await handleSignOut();
+      setLogoutConfirmOpen(false);
+    } finally {
+      signingOutRef.current = false;
+      setSigningOut(false);
+    }
+  }
+
+  function closeDetail() {
+    detailSessionIdRef.current += 1;
+    detailRequestIdRef.current += 1;
+    setDetailDoc(null);
+    setDetailLogs([]);
+    setOriginalIds([]);
+    setDetailContent(null);
+    setDetailHistory(null);
+    setDetailError(null);
+    setLoadingDetail(false);
+  }
+
+  async function openDetail(
+    doc: DocumentRecord,
+    opts?: { forceRefresh?: boolean }
+  ) {
+    const forceRefresh = Boolean(opts?.forceRefresh);
+    const sessionId = ++detailSessionIdRef.current;
+    const requestId = ++detailRequestIdRef.current;
+
+    // FE08R2-D / FE08R3: Reuse valid in-memory cache synchronously only if it is not older
+    // than the document list record's updated_at / status (handles remount after server changes).
+    if (!forceRefresh && doc.status !== "PROCESSING") {
+      const cached = documentService.getCachedDetail(doc.doc_id, {
+        doc_id: doc.doc_id,
+        status: doc.status,
+        updated_at: doc.updated_at,
+      });
+      if (cached && cached.document?.doc_id === doc.doc_id) {
+        setDetailDoc(cached.document);
+        setDetailLogs(cached.logs ?? []);
+        setOriginalIds(cached.original_download_ids ?? []);
+        setDetailContent(cached.content ?? null);
+        setDetailHistory(cached.history ?? null);
+        setDetailError(null);
+        setLoadingDetail(false);
+        return;
+      }
+    }
+
     setDetailDoc(doc);
     setDetailLogs([]);
     setOriginalIds([]);
+    setDetailContent(null);
+    setDetailHistory(null);
+    setDetailError(null);
     setLoadingDetail(true);
     try {
-      const res = await documentService.getOne(doc.doc_id);
+      const res = await documentService.getOne(doc.doc_id, {
+        forceRefresh,
+        bypassCache: doc.status === "PROCESSING",
+      });
+      if (
+        sessionId !== detailSessionIdRef.current ||
+        requestId !== detailRequestIdRef.current ||
+        res.document?.doc_id !== doc.doc_id
+      ) {
+        return;
+      }
       setDetailDoc(res.document);
-      setDetailLogs(res.logs);
+      setDetailLogs(res.logs ?? []);
       setOriginalIds(res.original_download_ids ?? []);
+      setDetailContent(res.content ?? null);
+      setDetailHistory(res.history ?? null);
     } catch (err) {
+      if (
+        sessionId !== detailSessionIdRef.current ||
+        requestId !== detailRequestIdRef.current
+      ) {
+        return;
+      }
       console.error(err);
-      toast.error("Không tải được chi tiết văn bản.");
-      setDetailDoc(null);
+      const classified = classifyAdminApiError(
+        err,
+        "Không tải được chi tiết văn bản. Vui lòng thử lại."
+      );
+      if (classified.kind === "unauthorized") {
+        return;
+      }
+      setDetailError(classified.message);
+      toast.error(classified.message);
     } finally {
-      setLoadingDetail(false);
+      if (
+        sessionId === detailSessionIdRef.current &&
+        requestId === detailRequestIdRef.current
+      ) {
+        setLoadingDetail(false);
+      }
     }
   }
 
@@ -196,12 +372,19 @@ export default function UploadPage() {
       toast.success("Đã gửi file đến trình duyệt.");
     } catch (error) {
       const status = (error as { response?: { status?: number } })?.response?.status;
-      if (status === 401 || status === 403) {
-        toast.error("Cần phiên đăng nhập admin hợp lệ để tải file.");
+      if (status === 401) {
+        return;
+      }
+      if (status === 403) {
+        toast.error("Bạn không có quyền tải file gốc.");
       } else if (status === 404) {
         toast.error("File gốc không còn khả dụng.");
       } else {
-        toast.error("Không tải được file gốc. Vui lòng thử lại.");
+        const classified = classifyAdminApiError(
+          error,
+          "Không tải được file gốc. Vui lòng thử lại."
+        );
+        toast.error(classified.message);
       }
     } finally {
       downloadInFlight.current = false;
@@ -210,55 +393,73 @@ export default function UploadPage() {
   }
 
   /**
-   * NEW: Auto-poll processing logs khi đang mở detail modal của 1 doc PROCESSING.
-   * Dừng khi modal đóng HOẶC doc chuyển sang READY/FAILED.
-   * Cho phép user xem pipeline progress real-time mà không phải bấm refresh.
+   * Auto-poll detail + logs khi đang mở detail viewer của 1 doc PROCESSING.
+   * Sử dụng setTimeout tuần tự (single-flight) để không tạo request chồng chéo
+   * và không làm starvation khi response chậm hơn 2s; dừng ngay khi đóng, chuyển doc
+   * hoặc doc không còn PROCESSING.
    */
-  const detailPollRef = useRef<number | null>(null);
   useEffect(() => {
-    // Cleanup cũ
-    if (detailPollRef.current !== null) {
-      window.clearInterval(detailPollRef.current);
-      detailPollRef.current = null;
-    }
-    if (!detailDoc) return;
+    if (section !== "documents" || !detailDoc || loadingDetail) return;
     if (detailDoc.status !== "PROCESSING") return;
 
-    // Poll logs + status mỗi 2s
-    detailPollRef.current = window.setInterval(async () => {
-      if (!detailDoc) return;
+    let cancelled = false;
+    let timer: number | null = null;
+    const activeSessionId = detailSessionIdRef.current;
+    const activeDocId = detailDoc.doc_id;
+
+    const scheduleNext = () => {
+      if (cancelled || activeSessionId !== detailSessionIdRef.current) return;
+      timer = window.setTimeout(pollOnce, 2000);
+    };
+
+    const pollOnce = async () => {
+      if (cancelled || activeSessionId !== detailSessionIdRef.current) return;
+      const pollReqId = ++detailRequestIdRef.current;
       try {
-        const res = await documentService.getOne(detailDoc.doc_id);
-        setDetailLogs(res.logs);
+        // FE08R2-D: Always bypass cache while polling an actively PROCESSING document
+        const res = await documentService.getOne(activeDocId, { bypassCache: true });
+        if (
+          cancelled ||
+          activeSessionId !== detailSessionIdRef.current ||
+          pollReqId !== detailRequestIdRef.current ||
+          res.document?.doc_id !== activeDocId
+        ) {
+          return;
+        }
+        setDetailLogs(res.logs ?? []);
         setDetailDoc(res.document);
         setOriginalIds(res.original_download_ids ?? []);
-        // Tự dừng khi không còn PROCESSING
-        if (res.document.status !== "PROCESSING") {
-          if (detailPollRef.current !== null) {
-            window.clearInterval(detailPollRef.current);
-            detailPollRef.current = null;
-          }
+        setDetailContent(res.content ?? null);
+        setDetailHistory(res.history ?? null);
+        if (res.document.status === "PROCESSING") {
+          scheduleNext();
         }
       } catch (err) {
-        // silent — sẽ thử lại ở tick sau
+        // silent — sẽ thử lại ở lần poll tiếp theo
         console.warn("Detail poll failed:", err);
-      }
-    }, 2000);
-
-    return () => {
-      if (detailPollRef.current !== null) {
-        window.clearInterval(detailPollRef.current);
-        detailPollRef.current = null;
+        if (!cancelled && activeSessionId === detailSessionIdRef.current) {
+          scheduleNext();
+        }
       }
     };
-  }, [detailDoc?.doc_id, detailDoc?.status]);
+
+    scheduleNext();
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [section, detailDoc?.doc_id, detailDoc?.status, loadingDetail]);
 
   function askDelete(doc: DocumentRecord) {
     setConfirmDelete(doc);
   }
 
   async function confirmDeleteAction() {
-    if (!confirmDelete) return;
+    if (!confirmDelete || deletingRef.current) return;
+    deletingRef.current = true;
     const target = confirmDelete;
     setDeleting(true);
     setOverlay({ open: true, message: `Đang xoá ${target.doc_id}...` });
@@ -267,7 +468,7 @@ export default function UploadPage() {
       toast.success(
         `Đã xoá ${target.doc_id} (${res.deleted_files.length} file).`
       );
-      setDetailDoc(null);
+      closeDetail();
       setConfirmDelete(null);
       await fetchDocs();
     } catch (err: unknown) {
@@ -304,13 +505,14 @@ export default function UploadPage() {
           message: detail.message ?? "Văn bản này đang được tham chiếu.",
           children: detail.child_amendments ?? [],
         });
+      } else if (axiosErr?.response?.status === 401) {
+        return;
       } else {
-        const msg =
-          (err as { response?: { data?: { detail?: string } } })?.response?.data
-            ?.detail || (err as Error).message;
-        toast.error(`Xoá thất bại: ${msg}`);
+        const classified = classifyAdminApiError(err, "Xoá văn bản thất bại.");
+        toast.error(`Xoá thất bại: ${classified.message}`);
       }
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
       setOverlay({ open: false, message: "" });
     }
@@ -325,14 +527,15 @@ export default function UploadPage() {
       setRevisionError("");
       toast.info("Đã tiếp nhận yêu cầu xử lý lại.");
       if (detailDoc?.doc_id === doc.doc_id) {
-        await openDetail(doc);
+        await openDetail(doc, { forceRefresh: true });
       }
       await fetchDocs();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data
-          ?.detail || (err as Error).message;
-      toast.error(`Re-parse thất bại: ${msg}`);
+      const classified = classifyAdminApiError(err, "Re-parse thất bại.");
+      if (classified.kind === "unauthorized") {
+        return;
+      }
+      toast.error(`Re-parse thất bại: ${classified.message}`);
     } finally {
       setOverlay({ open: false, message: "" });
     }
@@ -351,6 +554,9 @@ export default function UploadPage() {
         }
       } else if (statusFilter === "ACTIVE_EFFECTIVE") {
         if (d.metadata.status !== "active") return false;
+      } else if (statusFilter === "READY") {
+        // FE08R2-G: Group READY and DEMO_READY under "Thành công"
+        if (d.status !== "READY" && d.status !== "DEMO_READY") return false;
       } else if (statusFilter !== "ALL") {
         if (d.status !== statusFilter) return false;
       }
@@ -369,7 +575,8 @@ export default function UploadPage() {
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: docs.length };
     for (const d of docs) {
-      counts[d.status] = (counts[d.status] ?? 0) + 1;
+      const bucket = d.status === "DEMO_READY" ? "READY" : d.status;
+      counts[bucket] = (counts[bucket] ?? 0) + 1;
       if (d.metadata.status === "active") {
         counts["ACTIVE_EFFECTIVE"] = (counts["ACTIVE_EFFECTIVE"] ?? 0) + 1;
       }
@@ -387,31 +594,87 @@ export default function UploadPage() {
     <div className="min-h-screen bg-bgdeep">
       {/* Header */}
       <header className="sticky top-0 z-30 bg-white/80 backdrop-blur border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 shrink-0 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-sm">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-base font-semibold text-slate-900 leading-tight">
-                Admin · Document Management
+            <div className="min-w-0">
+              <h1 className="text-base font-semibold text-slate-900 leading-tight truncate">
+                Admin · Trợ lý pháp luật giao thông
               </h1>
-              <p className="text-xs text-slate-500">
-                Xin chào {user?.name || user?.email || "admin"}{" "}
-                <span className="text-blue-600 font-medium">(admin)</span>
-              </p>
             </div>
           </div>
-          <button
-            onClick={handleSignOut}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
-          >
-            <LogOut className="w-4 h-4" />
-            Đăng xuất
-          </button>
+
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <nav aria-label="Điều hướng quản trị" className="flex items-center gap-1">
+              <Link
+                to="/upload"
+                aria-current={section === "documents" ? "page" : undefined}
+                className="admin-nav-link"
+              >
+                <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                Văn bản
+              </Link>
+              <Link
+                to="/settings"
+                aria-current={section === "settings" ? "page" : undefined}
+                className="admin-nav-link"
+              >
+                <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
+                Cài đặt
+              </Link>
+            </nav>
+
+            <ThemeSelector variant="compact" />
+
+            <button
+              type="button"
+              onClick={() => setLogoutConfirmOpen(true)}
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
+            >
+              <LogOut className="w-4 h-4" />
+              Đăng xuất
+            </button>
+          </div>
         </div>
       </header>
 
+      {section === "settings" ? (
+        <main className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+          <section
+            aria-label="Cài đặt giao diện Admin Portal"
+            className="settings-card shadow-sm p-5 sm:p-6 space-y-4"
+          >
+            <h2 className="text-lg font-semibold text-[var(--ink)]">
+              Giao diện hiển thị
+            </h2>
+            <ThemeSelector variant="cards" />
+          </section>
+
+          <VerificationSettingsPanel />
+        </main>
+      ) : detailDoc ? (
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          <DocumentDetailViewer
+            doc={detailDoc}
+            logs={detailLogs}
+            originalIds={originalIds}
+            content={detailContent}
+            history={detailHistory}
+            loading={loadingDetail}
+            error={detailError}
+            downloading={downloading}
+            onBack={closeDetail}
+            onRetry={() => void openDetail(detailDoc, { forceRefresh: true })}
+            onRefresh={() => void openDetail(detailDoc, { forceRefresh: true })}
+            onEdit={(target) => setEditDoc(target)}
+            onReparse={(target) => void handleReparse(target)}
+            onDelete={(target) => askDelete(target)}
+            onDownload={(docId, fileId) => void downloadOriginal(docId, fileId)}
+          />
+        </main>
+      ) : (
       <main className="max-w-6xl mx-auto px-6 py-8 space-y-6">
         {!revision && revisionError && <p role="alert">{revisionError}</p>}
         {revision && (
@@ -441,15 +704,10 @@ export default function UploadPage() {
           </section>
         )}
         {/* Title + actions */}
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Văn bản pháp luật
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Quản lý các văn bản đã được import vào hệ thống.
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <h2 className="text-2xl font-bold text-slate-900">
+            Văn bản pháp luật
+          </h2>
           <div className="flex items-center gap-2">
             <button
               onClick={() => void fetchDocs()}
@@ -499,20 +757,58 @@ export default function UploadPage() {
             <RefreshCw className="w-6 h-6 mx-auto mb-2 animate-spin text-slate-400" />
             <p className="text-sm text-slate-500">Đang tải...</p>
           </div>
+        ) : docsError && docs.length === 0 ? (
+          <div
+            role="alert"
+            data-docs-error="true"
+            data-error-kind={docsError.kind}
+            className="bg-white border border-red-200 rounded-xl p-10 text-center space-y-3"
+          >
+            <AlertTriangle
+              className="w-9 h-9 mx-auto text-red-500"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="text-slate-800 font-semibold">
+                {docsError.kind === "forbidden"
+                  ? "Không có quyền tải danh sách văn bản"
+                  : docsError.kind === "network"
+                    ? "Không thể kết nối tới máy chủ"
+                    : "Không tải được danh sách văn bản"}
+              </p>
+              <p className="text-sm text-slate-600 max-w-md mx-auto">
+                {docsError.message}
+              </p>
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={() => void fetchDocs()}
+                disabled={loadingDocs}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 transition"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${loadingDocs ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                Thử lại
+              </button>
+            </div>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="bg-white border border-dashed border-slate-200 rounded-xl p-12 text-center">
             <Inbox className="w-10 h-10 mx-auto mb-3 text-slate-300" />
             <p className="text-slate-700 font-medium">
-              {docs.length === 0
+              {docs.length === 0 && hasLoadedDocs
                 ? "Chưa có văn bản nào."
                 : "Không có văn bản nào khớp bộ lọc."}
             </p>
             <p className="text-sm text-slate-500 mt-1">
-              {docs.length === 0
+              {docs.length === 0 && hasLoadedDocs
                 ? 'Bấm "Thêm mới" để upload văn bản đầu tiên.'
                 : "Thử đổi từ khoá hoặc bộ lọc trạng thái."}
             </p>
-            {docs.length === 0 && (
+            {docs.length === 0 && hasLoadedDocs && (
               <button
                 onClick={() => setCreateOpen(true)}
                 className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition"
@@ -524,6 +820,28 @@ export default function UploadPage() {
           </div>
         ) : (
           <div className="space-y-2.5">
+            {docsError && (
+              <div
+                role="alert"
+                data-docs-error="true"
+                data-error-kind={docsError.kind}
+                className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700"
+              >
+                <span>{docsError.message}</span>
+                <button
+                  type="button"
+                  onClick={() => void fetchDocs()}
+                  disabled={loadingDocs}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${loadingDocs ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                  Thử lại
+                </button>
+              </div>
+            )}
             {filtered.map((d) => (
               <DocumentListItem
                 key={d.doc_id}
@@ -541,6 +859,7 @@ export default function UploadPage() {
           </p>
         )}
       </main>
+      )}
 
       {/* Create modal — truyền allDocuments để select Document gốc */}
       <DocumentFormModal
@@ -568,158 +887,31 @@ export default function UploadPage() {
         allDocuments={docs}
         onClose={() => setEditDoc(null)}
         onSaved={() => {
+          const edited = editDoc;
           setEditDoc(null);
           void fetchDocs();
+          if (edited && detailDoc?.doc_id === edited.doc_id) {
+            void openDetail(edited, { forceRefresh: true });
+          }
         }}
       />
 
-      {/* Detail modal */}
-      <Modal
-        open={detailDoc !== null}
-        onClose={() => setDetailDoc(null)}
-        title={detailDoc?.metadata.title || "Chi tiết văn bản"}
-        description={detailDoc ? `${detailDoc.doc_id}` : undefined}
-        maxWidthClass="max-w-3xl"
-        footer={
-          detailDoc && (
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => askDelete(detailDoc)}
-                disabled={detailDoc.status === "PROCESSING"}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                title={
-                  detailDoc.status === "PROCESSING"
-                    ? "Đang xử lý — không thể xoá"
-                    : "Xoá vĩnh viễn"
-                }
-              >
-                <Trash2 className="w-4 h-4" />
-                Xoá
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDetailDoc(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
-                >
-                  Đóng
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleReparse(detailDoc)}
-                  disabled={detailDoc.status === "PROCESSING"}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                  title="Chạy lại toàn bộ pipeline (extract → parse → import Neo4j + Pinecone)"
-                >
-                  <RotateCw className="w-4 h-4" />
-                  Parse lại
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditDoc(detailDoc);
-                    setDetailDoc(null);
-                  }}
-                  disabled={detailDoc.status === "PROCESSING"}
-                  className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition"
-                  title={
-                    detailDoc.status === "PROCESSING"
-                      ? "Đang xử lý — không thể chỉnh sửa"
-                      : "Chỉnh sửa metadata"
-                  }
-                >
-                  Chỉnh sửa
-                </button>
-              </div>
-            </div>
-          )
-        }
-      >
-        {loadingDetail ? (
-          <div className="py-12 text-center">
-            <RefreshCw className="w-6 h-6 mx-auto mb-2 animate-spin text-slate-400" />
-            <p className="text-sm text-slate-500">Đang tải...</p>
-          </div>
-        ) : detailDoc ? (
-          <div className="space-y-5">
-            <DetailRow label="Số văn bản" value={detailDoc.metadata.document_number} />
-            <DetailRow label="Năm" value={detailDoc.metadata.document_year.toString()} />
-            <DetailRow
-              label="Trạng thái hiệu lực"
-              value={effectiveStatusVi(detailDoc.metadata.status)}
-            />
-            <DetailRow
-              label="Trạng thái pipeline"
-              value={detailDoc.status}
-            />
-            <DetailRow
-              label="Loại văn bản"
-              value={detailDoc.document_type === "AMENDMENT" ? "Sửa đổi" : "Gốc"}
-            />
-            <DetailRow
-              label="Cơ quan ban hành"
-              value={detailDoc.metadata.issuing_authority}
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <DetailRow
-                label="Ngày ban hành"
-                value={detailDoc.metadata.date_enacted}
-              />
-              <DetailRow
-                label="Ngày hiệu lực"
-                value={detailDoc.metadata.date_effective}
-              />
-            </div>
-            {detailDoc.metadata.amends_document_id && (
-              <DetailRow
-                label="Sửa đổi document"
-                value={detailDoc.metadata.amends_document_id}
-              />
-            )}
-
-            <div>
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
-                File gốc ({detailDoc.files.length})
-              </p>
-              <ul className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1.5">
-                {detailDoc.files.map((f, index) => {
-                  const fileId = originalIds[index];
-                  return (
-                  <li
-                    key={f.supabase_path}
-                    className="text-xs text-slate-700 flex items-center justify-between gap-2"
-                  >
-                    <span className="truncate">{f.filename}</span>
-                    <span className="text-slate-400 shrink-0">
-                      {(f.size_bytes / 1024 / 1024).toFixed(2)} MB
-                    </span>
-                    {fileId && (
-                      <button
-                        type="button"
-                        className="shrink-0 inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-blue-700 hover:bg-blue-100 disabled:opacity-50"
-                        disabled={downloading !== null}
-                        aria-label={`${downloading === fileId ? "Đang tải" : "Tải xuống"} ${f.filename}`}
-                        onClick={() => void downloadOriginal(detailDoc.doc_id, fileId)}
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        {downloading === fileId ? "Đang tải…" : "Tải xuống"}
-                      </button>
-                    )}
-                  </li>
-                  );
-                })}
-              </ul>
-            </div>
-
-            <ProcessingLogPanel
-              logs={detailLogs}
-              live={detailDoc?.status === "PROCESSING"}
-              maxHeightClass="max-h-72"
-            />
-          </div>
-        ) : null}
-      </Modal>
+      {/* Confirm logout modal */}
+      <ConfirmModal
+        open={logoutConfirmOpen}
+        title="Xác nhận đăng xuất"
+        message="Bạn có chắc chắn muốn đăng xuất không?"
+        cancelText="Hủy"
+        confirmText="Đăng xuất"
+        loadingText="Đang đăng xuất..."
+        tone="default"
+        initialFocus="cancel"
+        loading={signingOut}
+        onConfirm={() => void handleConfirmSignOut()}
+        onClose={() => {
+          if (!signingOut) setLogoutConfirmOpen(false);
+        }}
+      />
 
       {/* Confirm delete modal */}
       <ConfirmModal
@@ -852,28 +1044,4 @@ export default function UploadPage() {
       </Modal>
     </div>
   );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-0.5">
-        {label}
-      </p>
-      <p className="text-sm text-slate-900">{value || "—"}</p>
-    </div>
-  );
-}
-
-function effectiveStatusVi(status?: string): string {
-  switch (status) {
-    case "active":
-      return "Còn hiệu lực";
-    case "partial_expired":
-      return "Hết hiệu lực một phần";
-    case "expired":
-      return "Hết hiệu lực toàn bộ";
-    default:
-      return status || "—";
-  }
 }

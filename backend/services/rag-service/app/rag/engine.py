@@ -28,6 +28,7 @@ from app.core.config import (
     log,
 )
 from app.db.neo4j_client import get_neo4j_client
+from app.rag.groq_rate_limit import GroqCooldown
 from app.rag.llm_usage import UsageRecordingChatGroq
 
 
@@ -76,16 +77,18 @@ class RagEngine:
             raise RuntimeError("Missing GROQ_API_KEY in env")
         verifier_model = "openai/gpt-oss-20b"
         log.info("Loading LLM (Groq main=%s, verifier=%s) ...", GROQ_MODEL, verifier_model)
-        # TASK07G4N: wrap each client in a transparent usage recorder so the
-        # evaluation can report real input/output token usage per step. The
-        # recorder observes the provider response; it never alters a request.
+        # The four clients share quota for the same configured credential.
+        # An invocation makes one provider attempt. Cooldown belongs to this process.
+        cooldown = GroqCooldown()
         self.llm = UsageRecordingChatGroq(
             ChatGroq(
                 model=GROQ_MODEL,
                 temperature=GROQ_TEMPERATURE,
                 max_tokens=GROQ_MAX_TOKENS,
                 api_key=GROQ_API_KEY,
-            )
+                max_retries=0,
+            ),
+            cooldown=cooldown, model=GROQ_MODEL,
         )
         # B2 dùng model fast: tác vụ trích xuất JSON, không cần model lớn.
         self.cleaner_llm = UsageRecordingChatGroq(
@@ -93,7 +96,9 @@ class RagEngine:
                 model=GROQ_MODEL_FAST,
                 temperature=0,
                 api_key=GROQ_API_KEY,
-            )
+                max_retries=0,
+            ),
+            cooldown=cooldown, model=GROQ_MODEL_FAST,
         )
         self.verifier_llm = UsageRecordingChatGroq(
             ChatGroq(
@@ -104,10 +109,10 @@ class RagEngine:
                 timeout=8.0,
                 max_retries=0,
                 api_key=GROQ_API_KEY,
-            )
+            ),
+            cooldown=cooldown, model=verifier_model,
         )
-        # B8 dùng cấu hình model/max_tokens/timeout riêng, max_retries=0 để
-        # không retry ngầm gây cạn quota hoặc làm chậm câu trả lời B6.
+        # B8 retains its own model configuration and generation budget.
         self.followup_llm = UsageRecordingChatGroq(
             ChatGroq(
                 model=FOLLOWUP_MODEL,
@@ -117,7 +122,8 @@ class RagEngine:
                 timeout=FOLLOWUP_TIMEOUT_SECONDS,
                 max_retries=0,
                 api_key=GROQ_API_KEY,
-            )
+            ),
+            cooldown=cooldown, model=FOLLOWUP_MODEL,
         )
 
         import os

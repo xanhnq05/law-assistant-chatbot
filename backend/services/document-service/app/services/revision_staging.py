@@ -48,7 +48,8 @@ def pinned_document(record):
     parsed_title = root.get("title")
     # Both the parser and the legacy form default to active. Neither default proves validity.
     known_status = meta.status if meta.status in ("expired", "partial_expired") else "unknown"
-    supplied = dict(number=meta.document_number, title=meta.title, type=processing._detect_document_type(meta),
+    supplied = dict(number=meta.document_number, title=meta.title,
+                    type=processing._detect_document_type(meta, parsed_type=root.get("type")),
                     date_enacted=meta.date_enacted, date_effective=meta.date_effective,
                     issuing_authority=meta.issuing_authority, status=known_status)
     validate_metadata_consistency(root, supplied)

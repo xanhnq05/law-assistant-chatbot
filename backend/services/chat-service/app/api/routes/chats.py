@@ -133,7 +133,7 @@ async def delete_chat(session_id: str, request: Request):
     response_model=ChatSessionResponse,
     status_code=201,
 )
-async def add_message(session_id: str, body: AddMessageRequest, request: Request):
+def add_message(session_id: str, body: AddMessageRequest, request: Request):
     """Thêm message vào session và tự động generate answer bằng RAG."""
     user_id = _extract_user_id(request)
     return add_chat_message(
@@ -142,4 +142,5 @@ async def add_message(session_id: str, body: AddMessageRequest, request: Request
         role=body.role,
         content=body.content,
         sources=body.sources,
+        message_id=str(body.message_id) if body.message_id is not None else None,
     )

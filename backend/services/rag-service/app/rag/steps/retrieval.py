@@ -47,7 +47,7 @@ from app.rag.steps.source_lookup import (
 from app.rag.steps.scope import normalize_query_scope, resolve_scope
 from app.rag.steps.amendment_lookup import amendment_evidence
 from app.rag.steps.source_lookup import temporal_position
-from app.rag.steps.lexical import article_vehicle_group, query_tokens, vehicle_group, vehicle_issue_branches
+from app.rag.steps.lexical import article_vehicle_group, canonical_phrases, query_tokens, vehicle_group, vehicle_issue_branches
 from app.rag.steps.vehicle_scope import normalise_vehicle_scope, scope_matches_group
 
 
@@ -145,7 +145,7 @@ def _vehicle_scope_of(cleaned: dict[str, Any], query_text: str) -> dict[str, Any
     which vehicle the question is about.
     """
     scope = cleaned.get("vehicle_scope")
-    if isinstance(scope, dict) and scope.get("status") in ("single", "multi"):
+    if isinstance(scope, dict) and scope.get("status") in ("absent", "single", "multi"):
         return scope
     derived = normalise_vehicle_scope(query_text or "")
     if derived.get("status") in ("single", "multi"):
@@ -276,6 +276,42 @@ def _single_vehicle_anchor(query, blocks):
             and _inside_band(branch, p["text"]) for p in block.get("clause_points") or []
         )]
     return options[0] if len(options) == 1 else None
+
+
+def _operative_phrases(query):
+    direct_phrases = set(canonical_phrases(query, require_action=True))
+    return [
+        phrase for phrase in canonical_phrases(query)
+        if len(phrase.split()) >= 3
+        and (phrase in direct_phrases or re.match(rf"^(?:không|{_CONDUCT_VERBS})\b", phrase))
+    ]
+
+
+def _direct_legal_clauses(query, cleaned, scope, blocks):
+    """Prefer graph-checked operative matches over incidental vector matches."""
+    topic = cleaned.get("retrieval_topic") or ""
+    acts = _operative_phrases(query)
+    if not topic and (not acts or cleaned.get("intent") != "penalty_lookup"):
+        return []
+    from app.rag.granular import _inside_band
+
+    quantity = cleaned.get("retrieval_measurement") or (query if not topic else "")
+    candidates = []
+    for block in blocks:
+        if (block.get("text_source") != "neo4j" or block.get("verification_state") != "active"
+                or block.get("type") != "clause" or (block.get("applicability") or {}).get("conclusion_allowed") is False):
+            continue
+        article_group = article_vehicle_group(block.get("article_title") or "")
+        if scope.get("status") == "single" and (not article_group or not scope_matches_group(scope, article_group)):
+            continue
+        passages = [segment["text"].casefold().strip() for segment in legal_segments(block)
+                    if segment["kind"] in ("Clause", "Point") and segment["node_id"]]
+        matches = [p for p in passages if (topic and topic.casefold() in p)
+                   or any(_direct_conduct_matches(p, act) for act in acts)]
+        if matches:
+            candidates.append((any(_inside_band(quantity, p) for p in matches), block))
+    candidates.sort(key=lambda item: not item[0])
+    return [block for _, block in candidates]
 
 
 def _doc_type_filter(policy: dict[str, Any]) -> list[str] | None:
@@ -943,10 +979,14 @@ def step_retrieve_hybrid(
     lexical_map: dict[str, float] = {}
     lex_rows: list[dict[str, Any]] = []
     if lexical_query:
+        topic = cleaned.get("retrieval_topic")
+        lexical_search_query = lexical_query
+        if topic and topic not in lexical_query.casefold():
+            lexical_search_query = f"{lexical_query}\n{topic}"
         try:
             lex_rows = lexical_search(
                 engine.neo_session,
-                lexical_query,
+                lexical_search_query,
                 limit=LEXICAL_LIMIT,
                 # Exact cited owners supersede the legacy intent-inferred type
                 # preference (e.g. a comparison of a Law and a Decree). The
@@ -1175,6 +1215,10 @@ def step_retrieve_hybrid(
         results.append({
             "score": score,
             "pinecone_score": m.score,
+            "retrieval_scores": {
+                "pinecone_similarity": m.score,
+                "lexical_normalized_hits": lexical_map.get(meta.get("clause_id") or meta.get("article_id")),
+            },
             "boosted": abs(score - (m.score or 0.0)) > 1e-6,
             "vector_id": vid,
             "retrieval_channels": sorted(channels.get((meta.get("document_id"), meta.get("clause_id") or meta.get("article_id")), {"vector"})),
@@ -1341,6 +1385,12 @@ def step_retrieve_hybrid(
         ranked = ([b for b in ranked if b in dated]
                   + sorted((b for b in dated if b not in ranked), key=lambda b: -b["score"])
                   + [b for b in ranked if b not in dated])
+    elif not RERANKER_ENABLED and not understanding.get("document_references") and vehicle_scope.get("status") != "multi":
+        direct = _direct_legal_clauses(lexical_query, cleaned, vehicle_scope, ordinary)
+        if direct:
+            direct_ids = {b["vector_id"] for b in direct}
+            ranked = direct + [b for b in ranked if b["vector_id"] not in direct_ids]
+            trace["operative_match_ids"] = [b["vector_id"] for b in direct[:max(0, top_k - len(referenced))]]
     results = (referenced + ranked)[:top_k]
     if intent == "penalty_lookup":
         # TASK07G4O A1: the anchor reservation is recorded WHENEVER a

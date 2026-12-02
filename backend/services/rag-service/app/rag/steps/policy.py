@@ -20,9 +20,10 @@ Theo PDF "tổng hợp sửa đổi các bước":
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Literal
 
-from app.rag.steps.vehicle_scope import normalise_vehicle_scope
+from app.rag.steps.vehicle_scope import normalise_vehicle_scope, strip_vi_diacritics
 
 log = logging.getLogger("rag-service")
 
@@ -281,6 +282,7 @@ _VEHICLE_SPECIFIC_VIOLATIONS: tuple[str, ...] = (
     "đi sai làn",
     "dừng xe",
     "đậu xe",
+    "đỗ xe",
     "tạm dừng",
 )
 
@@ -299,6 +301,222 @@ def mentions_vehicle_type(query: str) -> bool:
         return normalise_vehicle_scope(query)["status"] != "absent"
     except Exception:  # noqa: BLE001 - never break a request on a heuristic
         return False
+
+
+ALCOHOL_TOPIC = "nồng độ cồn"
+_ALCOHOL_DETAILS = ("alcohol_measurement_unit", "alcohol_measurement_medium")
+_DRINKING = re.compile(
+    r"\buong\s+(?:(?:\d+|mot|hai|ba|bon|nam|vai|may|nhieu|mot it|chut)\s+)?"
+    r"(?:(?:lon|chai|ly|coc|chen)\s+)?(?:bia|ruou)\b"
+)
+_DRIVING = re.compile(r"\b(?:lai|chay|di|dieu khien)\s+(?:xe\b|o to\b|mo to\b|phuong tien\b)")
+_GENERAL_REQUEST = re.compile(
+    r"\b(?:quy dinh chung|nguyen tac|tong quat|(?:cac|toan bo|tat ca|liet ke)\s+(?:cac\s+)?(?:khung|muc)\s+(?:phat|xu phat))\b"
+)
+_PERSONAL_INCIDENT = re.compile(r"\b(?:toi|minh|em|chau)\s+(?:da\s+)?(?:uong|lai|di|chay|do|dau|dung|bi)\b")
+_SPEED_EXCESS = re.compile(
+    r"\b(?:(?:vuot(?: qua)?(?: (?:toc do|muc))?|qua toc do)(?: (?:quy dinh|cho phep|toi da))?\s+"
+    r"(\d+(?:[.,]\d+)?)\s*km\s*/\s*h\b|"
+    r"(\d+(?:[.,]\d+)?)\s*km\s*/\s*h\s+(?:cao\s+)?hon\s+muc\b)"
+)
+_ALCOHOL_VALUE = re.compile(
+    r"\b(?:(?:nong do con|ket qua (?:do|dung)|do(?: duoc)?)\s*(?:trong\s+)?"
+    r"(?P<before>mau|khi tho|hoi tho)?\s*(?:la|duoc|:)?\s*)?"
+    r"(?P<value>\d+(?:[.,]\d+)?)\s*(?P<unit>mg\s*/\s*(?:100\s*ml|dl|l)|g\s*/\s*l|‰|phan nghin)?"
+    r"\s*(?:trong\s+)?(?P<after>mau|khi tho|hoi tho)?",
+)
+_ALCOHOL_UNAVAILABLE = re.compile(r"\b(?:chua (?:co ket qua do|do(?: duoc)?|kiem tra)|khong (?:co|biet) ket qua do)\b")
+_OTHER_MEASUREMENT_SUBJECT = re.compile(
+    r"\b(?:(?:ket qua do|nong do con|so do|khi tho|hoi tho|mau)\s+cua\s+(?!(?:toi|minh|em)\b)\w+"
+    r"|(?:ban|anh|chi|em|bo|me|vo|chong)\s+(?:cua\s+)?(?:toi|minh|em)\b)"
+)
+FACT_CORRECTION_PREFIX = re.compile(
+    r"^(?:(?:(?:toi|minh|em)\s+)?(?:dinh chinh|sua lai)\s*[:;,]?\s*"
+    r"|(?:a\s+)?(?:toi|minh|em)\s+nham\s*[:;,]\s*)"
+)
+_MEASUREMENT_STATEMENT = re.compile(
+    r"^(?:(?:toi|minh|em)\s+)?(?:ket qua (?:do|dung)\b|do(?: duoc)?\s+(?=\d|trong\b)|"
+    r"nong do con\b|chua (?:co ket qua do|do\b)|khong (?:co|biet) ket qua do\b|"
+    r"(?:(?:khong phai|ma la|dung la)\s+)?(?=\d))"
+)
+_NEGATED_VALUE = re.compile(r"\b(?:khong (?:phai|qua|den|toi)|chua toi)(?: la)?\s*$")
+_CLAUSE_BREAK = re.compile(r"[;!?\n]|(?<!\d)[.,]|[.,](?!\d)")
+
+
+def _drinking_and_driving(question: str, plain: str) -> bool:
+    # Stripping the accent from "nhậu" conflates it with "nhau".
+    drinking = _DRINKING.search(plain) or re.search(r"\bnhậu\b", question.casefold())
+    return bool(drinking and _DRIVING.search(plain))
+
+
+def alcohol_retrieval_topic(question: str) -> str:
+    plain = strip_vi_diacritics(question)
+    measured_breath = re.search(r"\d+(?:[.,]\d+)?\s*mg\s*/\s*l\s*(?:khi tho|hoi tho)\b", plain)
+    if "nong do con" in plain or _drinking_and_driving(question, plain):
+        return ALCOHOL_TOPIC
+    if measured_breath and (_DRIVING.search(plain) or is_alcohol_measurement_update(question)):
+        reading = _alcohol_measurement(question)
+        if reading and (reading["before"] or reading["after"]) in ("khi tho", "hoi tho"):
+            return ALCOHOL_TOPIC
+    return ""
+
+
+def is_alcohol_measurement_update(question: str) -> bool:
+    """Recognize short reports that may update the preceding alcohol case."""
+    plain = FACT_CORRECTION_PREFIX.sub("", strip_vi_diacritics(question).strip())
+    clause = _CLAUSE_BREAK.split(plain, maxsplit=1)[0]
+    prefix = _MEASUREMENT_STATEMENT.match(clause)
+    if not prefix or _OTHER_MEASUREMENT_SUBJECT.search(clause):
+        return False
+    if clause.startswith("nong do con"):
+        return bool(_ALCOHOL_VALUE.match(clause))
+    return not clause[prefix.end():prefix.end() + 1].isdigit() or any(
+        match["unit"] or match.start("value") > match.start()
+        for match in _ALCOHOL_VALUE.finditer(clause)
+    )
+
+
+def _alcohol_measurement_status(question: str) -> tuple[re.Match[str] | None, bool]:
+    """Accept an unambiguous reading from the user's own report."""
+    candidates: dict[tuple[str, str, str], re.Match[str]] = {}
+    unavailable = False
+    for clause in _CLAUSE_BREAK.split(strip_vi_diacritics(question)):
+        clause = clause.strip()
+        corrected = FACT_CORRECTION_PREFIX.sub("", clause)
+        if _OTHER_MEASUREMENT_SUBJECT.search(corrected):
+            continue
+        reported = _MEASUREMENT_STATEMENT.match(corrected)
+        if not reported and not re.match(r"^(?:(?:toi|minh|em)\s+(?:di|lai|dieu khien)|dieu khien)\b", corrected):
+            continue
+        if _ALCOHOL_UNAVAILABLE.search(corrected):
+            unavailable = True
+            continue
+        correction = corrected != clause
+        previous_end = 0
+        for match in _ALCOHOL_VALUE.finditer(corrected):
+            before = corrected[previous_end:match.start()].rstrip()
+            reported_prefix = corrected[previous_end:match.start("value")]
+            previous_end = match.end()
+            if _NEGATED_VALUE.search(before):
+                continue
+            if re.match(r"\s*(?:lon|chai|ly|coc|chen|lit|tuoi|nam)\b", corrected[match.end():]):
+                continue
+            if not match["unit"] and match.start("value") == match.start():
+                continue
+            if correction or re.search(r"\b(?:ket qua dung|dung la|ma la)\b", reported_prefix):
+                candidates.clear()
+                correction = False
+            medium = match["before"] or match["after"] or ""
+            key = (
+                match["value"].replace(",", "."),
+                re.sub(r"\s+", "", match["unit"] or ""),
+                "khi tho" if medium == "hoi tho" else medium,
+            )
+            candidates[key] = match
+    if len(candidates) == 1:
+        return next(iter(candidates.values())), False
+    return None, unavailable and not candidates
+
+
+def _alcohol_measurement(question: str) -> re.Match[str] | None:
+    return _alcohol_measurement_status(question)[0]
+
+
+def alcohol_measurement_for_retrieval(question: str) -> str:
+    """Keep only the affirmative reading for numerical range matching."""
+    reading = _alcohol_measurement(question)
+    if reading and reading["unit"]:
+        unit = re.sub(r"\s+", "", reading["unit"])
+        return f"{reading['value']} {unit}"
+    return ""
+
+
+def without_previous_alcohol_measurement(question: str) -> str:
+    """Remove an established reading when rebuilding a case after a correction."""
+    reading = _alcohol_measurement(question)
+    if not reading:
+        return question
+    parts = re.split(f"({_CLAUSE_BREAK.pattern})", question)
+    for index in range(0, len(parts), 2):
+        clause = parts[index].strip()
+        plain = strip_vi_diacritics(clause)
+        if len(clause) == len(plain) and plain == reading.string:
+            updated = clause[:reading.start()] + clause[reading.end():]
+            parts[index] = f" {updated.strip()} " if updated.strip() else ""
+            if not updated.strip() and index > 0:
+                parts[index - 1] = ""
+    return "".join(parts).strip()
+
+
+def alcohol_measurement_unavailable(question: str) -> bool:
+    return _alcohol_measurement_status(question)[1]
+
+
+def alcohol_measurement_facts(question: str) -> list[str]:
+    """Recognize a reported measurement without treating drink counts as measurements."""
+    match = _alcohol_measurement(question)
+    if not match:
+        return []
+    confirmed = ["measured_alcohol_level"]
+    if match["unit"]:
+        confirmed.append("alcohol_measurement_unit")
+    if match["before"] or match["after"]:
+        confirmed.append("alcohol_measurement_medium")
+    return confirmed
+
+
+def general_application_request(query: str) -> bool:
+    plain = strip_vi_diacritics(query)
+    return bool(_GENERAL_REQUEST.search(plain) and not _PERSONAL_INCIDENT.search(plain))
+
+
+def speed_excess_for_application(text: str) -> str:
+    """Use only a literal relative excess, not the vehicle's absolute speed."""
+    values = set()
+    for clause in _CLAUSE_BREAK.split(strip_vi_diacritics(text)):
+        if (_OTHER_MEASUREMENT_SUBJECT.search(clause)
+                or re.search(r"\b(?:khong (?:biet|ro|nho)|chua (?:biet|ro)|khoang|uoc chung)\b", clause)):
+            continue
+        for match in _SPEED_EXCESS.finditer(clause):
+            if not _NEGATED_VALUE.search(clause[:match.start()]):
+                values.add(match[1] or match[2])
+    return f"{values.pop()} km/h" if len(values) == 1 else ""
+
+
+def application_missing_facts(
+    query: str, intent: str, *, vehicle_known: bool, measurement_text: str, speed_excess_known: bool = False,
+) -> tuple[list[str], set[str]]:
+    """Return reliable gaps and model hints that do not fit the requested answer."""
+    plain = strip_vi_diacritics(query)
+    measurement_slots = {"measured_alcohol_level", *_ALCOHOL_DETAILS}
+    if general_application_request(query):
+        return [], {"vehicle_type", "speed_excess", "location_context", *measurement_slots}
+
+    personal = bool(re.search(r"\b(?:toi|minh|em)\b", plain))
+    if alcohol_retrieval_topic(query):
+        incident = personal or _drinking_and_driving(query, plain) or is_alcohol_measurement_update(measurement_text)
+        if not incident and intent != "penalty_lookup":
+            return [], {"vehicle_type", *measurement_slots}
+        missing = [] if vehicle_known else ["vehicle_type"]
+        if incident or _alcohol_measurement(measurement_text):
+            confirmed = alcohol_measurement_facts(measurement_text)
+            if "measured_alcohol_level" not in confirmed:
+                return missing + ["measured_alcohol_level"], set(_ALCOHOL_DETAILS)
+            missing.extend(fact for fact in _ALCOHOL_DETAILS if fact not in confirmed)
+            return missing, set()
+        return missing, measurement_slots
+
+    applicable_penalty = intent == "penalty_lookup" or (personal and intent == "general_info")
+    speeding = re.search(r"\b(?:qua|vuot) toc do\b", plain)
+    vehicle_issue = speeding or any(strip_vi_diacritics(act) in plain for act in _VEHICLE_SPECIFIC_VIOLATIONS)
+    unlicensed = bool(re.search(r"\bkhong co (?:bang lai|giay phep lai xe)\b", plain))
+    missing = ["vehicle_type"] if applicable_penalty and not vehicle_known and (vehicle_issue or unlicensed) else []
+    if applicable_penalty and personal:
+        if speeding and not speed_excess_known:
+            missing.append("speed_excess")
+        if re.search(r"\b(?:dung|do|dau) xe sai quy dinh\b", plain) and not re.search(r"\b(?:tai|tren|o)\s+\w+", plain):
+            missing.append("location_context")
+    return missing, measurement_slots
 
 
 def detect_missing_facts(

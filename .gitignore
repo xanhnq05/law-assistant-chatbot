@@ -68,6 +68,7 @@ Thumbs.db
 
 # Local runtime artifacts (per-service)
 backend/services/*/runtime-logs/
+/backend/services/rag-service/runtime-data/source-artifacts/
 
 # Local generated evaluation outputs (keep scripts, golden datasets & frozen fixtures tracked)
 /evaluation/runs/

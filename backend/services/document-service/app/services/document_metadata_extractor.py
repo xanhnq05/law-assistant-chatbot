@@ -30,7 +30,7 @@ from typing import Any, Dict, Iterable, List, Optional
 # ============================================================
 # Số hiệu văn bản: "Số: 168/2024/NĐ-CP"
 DOC_NUMBER_PATTERN = re.compile(
-    r"Số\s*:\s*([0-9A-Za-zÀ-ỹ]+/[0-9]{4}/[A-ZĐ0-9\-]+)",
+    r"Số\s*:\s*([0-9A-Za-zÀ-ỹ]+/(?:[0-9]{4}/)?[A-ZĐ][A-ZĐ0-9-]*)",
     re.IGNORECASE,
 )
 
@@ -51,13 +51,13 @@ EFFECTIVE_DATE_PATTERN = re.compile(
 # Dùng để nhận diện TIÊU ĐỀ văn bản nằm ở đầu paragraph (Word hay gộp
 # "NGHỊ ĐỊNH" + tiêu đề vào cùng 1 paragraph, ngăn bởi \x0b).
 DOC_TYPE_HEADING_PATTERN = re.compile(
-    r"^\s*(NGHỊ\s*ĐỊNH|LUẬT|PHÁP\s*LỆNH|QUYẾT\s*ĐỊNH|THÔNG\s*TƯ)\s*$",
+    r"^\s*(NGHỊ\s*ĐỊNH|NGHỊ\s*QUYẾT|LUẬT|PHÁP\s*LỆNH|QUYẾT\s*ĐỊNH|THÔNG\s*TƯ)\s*$",
     re.IGNORECASE,
 )
 
 # Cùng pattern nhưng KHÔNG neo cuối — dùng cho paragraph gộp heading + tiêu đề.
 DOC_TYPE_PREFIX_PATTERN = re.compile(
-    r"^\s*(NGHỊ\s*ĐỊNH|LUẬT|PHÁP\s*LỆNH|QUYẾT\s*ĐỊNH|THÔNG\s*TƯ)\b\s*",
+    r"^\s*(NGHỊ\s*ĐỊNH|NGHỊ\s*QUYẾT|LUẬT|PHÁP\s*LỆNH|QUYẾT\s*ĐỊNH|THÔNG\s*TƯ)\b\s*",
     re.IGNORECASE,
 )
 
@@ -114,31 +114,27 @@ def _iso(d: int, m: int, y: int) -> str:
         raise ValueError(f"INVALID_METADATA_DATE: {y:04d}-{m:02d}-{d:02d}; source review required") from exc
 
 
-def _detect_type_from_number(number: str) -> Optional[str]:
-    """Đoán loại văn bản từ hậu tố số hiệu.
+_LEGAL_TYPES_BY_SERIES = {
+    "ND": "Nghị định",
+    "NQ": "Nghị quyết",
+    "PL": "Pháp lệnh",
+    "QD": "Quyết định",
+    "TT": "Thông tư",
+    "TTLT": "Thông tư liên tịch",
+}
 
-    "168/2024/NĐ-CP" → "Nghị định", "12/2024/QH" → "Luật", ...
-    """
-    if not number:
-        return None
-    parts = [p.strip().upper() for p in number.split("/")]
-    if len(parts) < 3:
-        return None
-    suffix = parts[-1]
-    if suffix in ("NĐ-CP", "ND-CP"):
-        return "Nghị định"
-    if suffix == "QH":
-        return "Luật"
-    if suffix == "PL":
-        return "Pháp lệnh"
-    if suffix in ("QĐ-TTg", "QD-TTg"):
-        return "Quyết định"
-    if suffix in ("NĐ", "ND"):
-        return "Nghị định"
-    if suffix.startswith("NĐ") or suffix.startswith("ND"):
-        return "Nghị định"
-    if suffix.startswith("QH"):
-        return "Luật"
+
+def classify_legal_document_type(number: str, parsed_type: Optional[str] = None) -> Optional[str]:
+    """Prefer an explicit series code, then a recognized source heading."""
+    normalized = "/".join(part.strip() for part in (number or "").upper().replace("Đ", "D").split("/"))
+    if re.fullmatch(r"[0-9]+/[0-9]{4}/QH[0-9]*", normalized):
+        # A bare Quốc hội suffix is shared by laws and some resolutions.
+        return "Nghị quyết" if parsed_type == "Nghị quyết" else "Luật"
+    series = re.fullmatch(r"[0-9]+/(?:[0-9]{4}/)?([A-Z]+)(?:-[A-Z0-9]+)*", normalized)
+    if series and (legal_type := _LEGAL_TYPES_BY_SERIES.get(series[1])):
+        return legal_type
+    if parsed_type == "Luật" or parsed_type in _LEGAL_TYPES_BY_SERIES.values():
+        return parsed_type
     return None
 
 
@@ -149,6 +145,8 @@ def _detect_type_from_heading(heading: str) -> Optional[str]:
     h = heading.upper()
     if "NGHỊ ĐỊNH" in h or "NGHI DINH" in h:
         return "Nghị định"
+    if "NGHỊ QUYẾT" in h:
+        return "Nghị quyết"
     if "PHÁP LỆNH" in h or "PHAP LENH" in h:
         return "Pháp lệnh"
     if "QUYẾT ĐỊNH" in h or "QUYET DINH" in h:
@@ -214,9 +212,6 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
             break
     if number:
         meta["number"] = number
-        doc_type = _detect_type_from_number(number)
-        if doc_type:
-            meta["type"] = doc_type
 
     # ---- 2. Ngày ban hành (header) ----
     # Chỉ lấy trong header, tránh nhầm với ngày trong nội dung điều khoản.
@@ -228,13 +223,12 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
             break
 
     # ---- 3. Loại văn bản & tiêu đề từ heading ----
+    heading_type = None
     for i, t in enumerate(head):
         # 3a. Paragraph gộp heading + tiêu đề: "NGHỊ ĐỊNH\x0bQuy định ..."
         m_prefix = DOC_TYPE_PREFIX_PATTERN.match(t)
         if m_prefix and not DOC_TYPE_HEADING_PATTERN.match(t):
             heading_type = _detect_type_from_heading(m_prefix.group(1))
-            if heading_type:
-                meta.setdefault("type", heading_type)
             title = t[m_prefix.end() :].strip()
             # Bỏ dấu phân cách cell/line còn sót.
             title = re.sub(r"^[\s\x00-\x08\x0b\x0c\x07]+", "", title)
@@ -246,8 +240,6 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
 
         if DOC_TYPE_HEADING_PATTERN.match(t):
             heading_type = _detect_type_from_heading(t)
-            if heading_type:
-                meta.setdefault("type", heading_type)
             # Tiêu đề = các paragraph ngay sau heading (loại trừ "Căn cứ...")
             title_parts: List[str] = []
             for nxt in head[i + 1 : i + 6]:
@@ -260,6 +252,9 @@ def extract_document_metadata(paragraphs: Iterable[Any]) -> Dict[str, Any]:
             if title and len(title) <= _TITLE_MAX_LEN:
                 meta["title"] = title
             break
+
+    if doc_type := classify_legal_document_type(number, heading_type):
+        meta["type"] = doc_type
 
     # ---- 4. Ngày có hiệu lực ----
     effective_lines = [t for t in texts if EFFECTIVE_DATE_PATTERN.search(t)]

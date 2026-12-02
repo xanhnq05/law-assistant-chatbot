@@ -20,6 +20,7 @@ export interface ChatSessionResponse {
 
 export interface ChatMessageResponse {
   id: string;
+  replyTo?: string | null;
   role: "user" | "assistant";
   content: string;
   sources?: SourceResponse[];
@@ -56,7 +57,17 @@ export interface SourceResponse {
   title?: string;
   url?: string;
   snippet?: string;
+  citation?: string;
+  context_block?: string;
   score?: number;
+  citation_index?: number | null;
+  cited_in_answer?: boolean | null;
+  evidence_role?: string | null;
+  point_number?: string | null;
+  score_details?: Record<string, unknown> | null;
+  source_provenance?: Record<string, unknown> | null;
+  source_verification?: Record<string, unknown> | null;
+  [key: string]: unknown;
 }
 
 const CHAT_API = {
@@ -74,6 +85,7 @@ const CHAT_API = {
 function mapMessage(m: any): ChatMessageResponse {
   return {
     id: m.message_id ?? m.id ?? "",
+    replyTo: m.reply_to ?? m.replyTo ?? null,
     role: m.role,
     content: m.content,
     sources: m.sources,
@@ -131,13 +143,21 @@ export const chatService = {
   /** Gửi tin nhắn + nhận reply (RAG tự động sinh assistant message) */
   async sendMessage(
     sessionId: string,
-    content: string
+    content: string,
+    messageId?: string
   ): Promise<ChatSessionResponse> {
-    const { data } = await chatApi.post<any>(CHAT_API.addMessage(sessionId), {
+    const payload: Record<string, unknown> = {
       role: "user",
       content,
       sources: [],
-    });
+    };
+    if (messageId) {
+      payload.message_id = messageId;
+    }
+    const { data } = await chatApi.post<any>(
+      CHAT_API.addMessage(sessionId),
+      payload
+    );
     return mapSession(data);
   },
 };

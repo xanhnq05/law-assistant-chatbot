@@ -27,21 +27,33 @@ from app.rag.prompts.cleaner import (
     SYSTEM_FOLLOWUP_RESOLVER,
     SYSTEM_QUERY_CLEANER,
 )
+from app.rag.steps.lexical import canonical_phrases
 from app.rag.steps.policy import (
+    ALCOHOL_TOPIC,
+    FACT_CORRECTION_PREFIX,
+    alcohol_measurement_facts,
+    alcohol_measurement_for_retrieval,
+    alcohol_retrieval_topic,
+    application_missing_facts,
     build_retrieval_policy,
     detect_intent_heuristic,
     detect_missing_facts,
-    mentions_vehicle_type,
+    general_application_request,
+    is_alcohol_measurement_update,
     reconcile_intent,
+    speed_excess_for_application,
+    without_previous_alcohol_measurement,
 )
 from app.core.config import log
 from app.rag.steps.scope import normalize_query_scope
 from app.rag.steps.vehicle_scope import (
     normalise_vehicle_scope,
     rewrite_vehicle_wording,
+    strip_vi_diacritics,
 )
 from app.rag.steps.normalisation import normalise_colloquial
-from app.rag.grounding import classify_missing_facts, grounding_handoff
+from app.rag.grounding import availability_from_user, classify_missing_facts, grounding_handoff, stated_unavailable_facts
+from app.rag.groq_rate_limit import LLMRateLimited
 
 
 # ============================================================
@@ -486,41 +498,15 @@ def _parse_llm_json(content: str) -> dict[str, Any] | None:
         return None
 
 
-# ============================================================
-# TASK07G4O A2 - VEHICLE SUBJECT INHERITANCE / EXPLICIT CORRECTION
-# ============================================================
-# Two rules, in this order:
-#
-#   1. EXPLICIT CORRECTION WINS. If the current turn names a vehicle
-#      ("À sửa lại, là ô tô"), that vehicle is authoritative. The
-#      conversation history is NOT consulted for the subject any more.
-#   2. INHERITANCE. If neither the current turn nor the LLM resolution
-#      names a vehicle, the vehicle of the previous user turn is inherited,
-#      because the follow-up is about the same vehicle.
-#
-# The repair is deliberately conservative: it never REPLACES a vehicle
-# that is already present in the resolution (that would be an override of
-# an explicit statement), it only RESTORES a lost one.
-
-def _confirmed_facts_from_history(history: list[dict[str, str]] | None) -> list[str]:
-    """Facts the CONVERSATION has already established.
-
-    TASK07G4O A2/A3: only the VEHICLE is derived deterministically here.
-    Other facts (time period, place, ...) are left to the existing LLM /
-    heuristic path, because guessing them from free text would be unsafe.
-    """
-    confirmed: list[str] = []
-    for entry in history or []:
-        if not isinstance(entry, dict):
-            continue
-        role = str(entry.get("role") or "").strip().lower()
-        if role not in ("user", "human"):
-            continue
-        content = str(entry.get("content") or "")
-        if normalise_vehicle_scope(content)["status"] in ("single", "multi"):
-            confirmed.append("vehicle_type")
-            break
-    return confirmed
+def _confirmed_facts_from_history(
+    history: list[dict[str, str]] | None, *, history_dependent: bool, resolved_query: str,
+) -> list[str]:
+    """Confirm only the preceding user vehicle that survived a linked resolution."""
+    if not history_dependent:
+        return []
+    previous = _stated_vehicle_scope(_previous_user_turn(history))
+    resolved = _stated_vehicle_scope(resolved_query)
+    return ["vehicle_type"] if previous["groups"] and previous["groups"] == resolved["groups"] else []
 
 
 def _previous_user_turn(history: list[dict[str, str]] | None) -> str:
@@ -536,49 +522,102 @@ def _previous_user_turn(history: list[dict[str, str]] | None) -> str:
     return ""
 
 
+def _stated_vehicle_scope(text: str) -> dict[str, Any]:
+    """Ignore explicit vehicle denials for scope, while preserving the original text."""
+    scope = normalise_vehicle_scope(text)
+    original = text
+    for mention in reversed(scope["mentions"]):
+        start, end = mention["start"], mention["end"]
+        if re.search(r"\bkhong\s+(?:phai|di|lai|dieu khien)\s+(?:la\s+)?$", strip_vi_diacritics(text[:start])):
+            text = text[:start] + " " * (end - start) + text[end:]
+    return scope if text == original else normalise_vehicle_scope(text)
+
+
 def _repair_vehicle_resolution(
-    resolved: str,
-    *,
-    question: str,
-    history: list[dict[str, str]] | None,
+    resolved: str, *, question: str, history: list[dict[str, str]] | None,
 ) -> str:
-    """TASK07G4O A2 - restore the vehicle subject of a follow-up resolution.
-
-    See the module comment above for the precedence rules.
-    """
-    if not resolved:
-        return resolved
-
-    resolved_scope = normalise_vehicle_scope(resolved)
-    if resolved_scope["status"] in ("single", "multi"):
-        # The resolution already names a vehicle -> respect it.
-        return resolved
-
-    # Rule 1: an explicit vehicle in the CURRENT turn wins over history.
-    cur_scope = normalise_vehicle_scope(question)
-    if cur_scope["status"] == "single":
-        canonical = (cur_scope.get("canonical_forms") or [None])[0]
-        if canonical:
-            return f"{resolved} (xe: {canonical})"
-        return resolved
-    if cur_scope["status"] == "multi":
-        # Multi-vehicle current turn: the resolution must cover them all.
-        canonical = " / ".join(cur_scope.get("canonical_forms") or [])
-        if canonical:
-            return f"{resolved} (xe: {canonical})"
-        return resolved
-
-    # Rule 2: inherit from the previous user turn.
+    current = _stated_vehicle_scope(question)
+    inferred = _stated_vehicle_scope(resolved)
     previous = _previous_user_turn(history)
-    if not previous:
-        return resolved
-    prev_scope = normalise_vehicle_scope(previous)
-    if prev_scope["status"] != "single":
-        return resolved
-    canonical = (prev_scope.get("canonical_forms") or [None])[0]
-    if not canonical:
-        return resolved
-    return f"{resolved} (xe: {canonical})"
+    prior = _stated_vehicle_scope(previous)
+    if current["groups"]:
+        correction = bool(re.search(r"\b(?:sua lai|khong phai)\b", strip_vi_diacritics(question)))
+        if correction and current["status"] == prior["status"] == "single":
+            old = prior["mentions"][0]
+            corrected = previous[:old["start"]] + current["canonical_forms"][0] + previous[old["end"]:]
+            return f"{corrected} {question}"
+        same_vehicle = inferred["groups"] == current["groups"]
+        if same_vehicle and (not _has_reference_marker(question) or canonical_phrases(resolved)):
+            return resolved
+        recovered = _rule_based_resolve_followup(question, history)
+        if recovered["history_dependent"] and _stated_vehicle_scope(recovered["resolved_query"])["groups"] == current["groups"]:
+            return recovered["resolved_query"]
+        if same_vehicle:
+            return resolved
+        if not inferred["groups"] and current["status"] == "single" and _has_reference_marker(question):
+            return f"{resolved} {question}"
+        return _rule_based_clean(question)
+
+    if inferred["groups"] and (prior["status"] != "single" or prior["groups"] != inferred["groups"]):
+        return _rule_based_resolve_followup(question, history)["resolved_query"]
+    if not inferred["groups"] and prior["status"] == "single" and _has_reference_marker(question):
+        return f"{resolved} (xe: {prior['canonical_forms'][0]})"
+    return resolved
+
+
+def _alcohol_fact_update(text: str) -> str:
+    if is_alcohol_measurement_update(text):
+        return "measurement"
+    scope = _stated_vehicle_scope(text)
+    if scope["status"] != "single":
+        return ""
+    mention = scope["mentions"][0]
+    prefix = FACT_CORRECTION_PREFIX.sub("", strip_vi_diacritics(text[:mention["start"]]))
+    prefix = re.sub(r"^khong phai\b[^,.;!?]+[,;]\s*", "", prefix)
+    if re.fullmatch(r"(?:toi|minh|em)\s+(?:di|lai|dieu khien)\s+", prefix) and not text[mention["end"]:].strip(" .!?"):
+        return "vehicle"
+    return ""
+
+
+def _resolve_alcohol_update(question: str, history: list[dict[str, str]] | None) -> dict[str, Any]:
+    kind = _alcohol_fact_update(question)
+    if not kind:
+        return {}
+    # Walk backwards so the most recent user statement wins for each fact.
+    updates = {kind: question}
+    prior_measurement_update = False
+    for message in reversed((history or [])[-6:]):
+        if message.get("role") not in ("user", "human"):
+            continue
+        text = (message.get("content") or "").strip()
+        previous_kind = _alcohol_fact_update(text)
+        if previous_kind:
+            updates.setdefault(previous_kind, text)
+            prior_measurement_update |= previous_kind == "measurement"
+            continue
+        if alcohol_retrieval_topic(text):
+            anchor = without_previous_alcohol_measurement(text) if "measurement" in updates else text
+            if not alcohol_retrieval_topic(anchor):
+                anchor = f"{anchor} ({ALCOHOL_TOPIC})"
+            if updates.get("vehicle"):
+                previous_vehicle = _stated_vehicle_scope(anchor)
+                current_vehicle = _stated_vehicle_scope(updates["vehicle"])
+                if previous_vehicle["status"] == "single" and previous_vehicle["groups"] != current_vehicle["groups"]:
+                    for old in reversed(previous_vehicle["mentions"]):
+                        anchor = anchor[:old["start"]] + current_vehicle["canonical_forms"][0] + anchor[old["end"]:]
+            return {
+                "resolved_query": " ".join([anchor, *reversed(updates.values())]),
+                "history_dependent": True,
+                "user_fact_text": updates.get("measurement", text),
+            }
+        break
+    if kind == "measurement" and prior_measurement_update and updates.get("vehicle") and alcohol_retrieval_topic(question):
+        return {
+            "resolved_query": f"{updates['vehicle']} {question} ({ALCOHOL_TOPIC})",
+            "history_dependent": True,
+            "user_fact_text": question,
+        }
+    return {}
 
 
 # ============================================================
@@ -604,6 +643,9 @@ def _resolve_followup(
         "history_dependent": False,
         "context_summary": "",
     }
+    alcohol_update = _resolve_alcohol_update(question, history)
+    if alcohol_update:
+        return {**fallback, **alcohol_update}
     if llm is None or not history:
         # Không có LLM → dùng heuristic resolve (vẫn tốt hơn giữ đại từ).
         return _rule_based_resolve_followup(question, history)
@@ -634,27 +676,45 @@ def _resolve_followup(
         if not resolved:
             return _rule_based_resolve_followup(question, history)
 
-        # TASK07G4O A2 - repair the LLM resolution against the vehicle
-        # subject. The LLM follow-up resolver routinely replaces the
-        # concrete vehicle with a generic word ("ô tô" -> "xe"), which
-        # silently drops the penalty subject. Two repairs are applied:
-        #   1. If the CURRENT turn names a vehicle but the resolution
-        #      lost it, the current turn's vehicle is put back.
-        #   2. If neither the current turn nor the resolution names a
-        #      vehicle, the vehicle is inherited from the previous turn.
-        resolved = _repair_vehicle_resolution(
-            resolved,
-            question=question,
-            history=history,
+        previous = _previous_user_turn(history)
+        current_topics = set(canonical_phrases(question))
+        if alcohol_retrieval_topic(question):
+            current_topics.add(alcohol_retrieval_topic(question))
+        prior_topics = set(canonical_phrases(previous))
+        if alcohol_retrieval_topic(previous):
+            prior_topics.add(alcohol_retrieval_topic(previous))
+        independent_topic = current_topics and (
+            not _has_reference_marker(question) or not current_topics.intersection(prior_topics)
         )
+        if independent_topic:
+            return fallback
+        recovered = _rule_based_resolve_followup(question, history)
+        if recovered["history_dependent"] and re.match(r"^\s*\d+(?:[.,]\d+)?\s*km/h", question, re.I):
+            return recovered
+        if parsed.get("history_dependent") is False:
+            # A bare vehicle after a legal conduct question is a reference even
+            # when the model fails to mark the dependency.
+            subject = _extract_followup_subject(question)
+            scope = _stated_vehicle_scope(subject)
+            if (
+                _has_reference_marker(question)
+                and scope["status"] == "single"
+                and scope["mentions"][0]["surface"].casefold() == subject.casefold()
+                and prior_topics
+            ):
+                return recovered
+            return fallback
+        resolved = _repair_vehicle_resolution(resolved, question=question, history=history)
 
         return {
             "resolved_query": resolved,
-            "history_dependent": bool(parsed.get("history_dependent", True)),
+            "history_dependent": resolved != fallback["resolved_query"],
             "context_summary": str(parsed.get("context_summary") or ""),
         }
+    except LLMRateLimited:
+        raise
     except Exception as exc:
-        # LLM chết (429 rate limit, timeout, ...) → KHÔNG được trả câu gốc
+        # LLM lỗi khác (timeout, ...) → KHÔNG được trả câu gốc
         # với đại từ tham chiếu, vì B2 sẽ không nhận ra intent.
         log.warning(
             "[B2] Follow-up resolver failed (%s: %s); "
@@ -686,7 +746,7 @@ def step_clean_query(
     Returns:
         dict với các field cũ (back-compat) + field mới:
           - cleaned_query, legal_domain, key_legal_terms, intent, original (cũ)
-          - resolved_query, history_dependent (MỚI)
+          - resolved_query, history_dependent, request_scope (MỚI)
           - expansion_hint, missing_facts (MỚI)
           - retrieval_policy (MỚI - contract B2→B4)
     """
@@ -706,7 +766,8 @@ def step_clean_query(
     # subject. Only the vehicle surface form is rewritten.
     resolved_query = _normalise_vehicle_wording(resolved_query)
     named_group = re.search(r"\bxe cơ giới\b", question, re.I)
-    stated_vehicles = set(normalise_vehicle_scope(question).get("groups") or [])
+    explicit_vehicle_scope = _stated_vehicle_scope(question)
+    stated_vehicles = set(explicit_vehicle_scope["groups"])
     if named_group and (not re.search(r"\bxe cơ giới\b", resolved_query, re.I)
                         or set(normalise_vehicle_scope(resolved_query)["groups"]) - stated_vehicles):
         resolved_query = _normalise_vehicle_wording(_rule_based_clean(question))
@@ -721,14 +782,20 @@ def step_clean_query(
         "missing_facts": [],
     }
 
+    request_scope = "uncertain"
+    availability_rows = []
+    answer_request = ""
     if llm is None:
         cleaned = rule_fallback
         llm_missing_facts: list[str] | None = None
     else:
         try:
+            cleaner_input = f"Câu hỏi của người dùng: {resolved_query}"
+            if resolved_query != question:
+                cleaner_input += f"\n\nNguyên văn lượt hiện tại: {question}"
             raw = llm.invoke([
                 SystemMessage(content=SYSTEM_QUERY_CLEANER),
-                HumanMessage(content=f"Câu hỏi của người dùng: {resolved_query}"),
+                HumanMessage(content=cleaner_input),
             ])
             parsed = _parse_llm_json(raw.content or "")
             if not parsed:
@@ -752,6 +819,13 @@ def step_clean_query(
                     if isinstance(parsed.get("missing_facts"), list)
                     else None
                 )
+                scope = parsed.get("request_scope")
+                if scope in ("legal", "out_of_scope", "conversation", "uncertain"):
+                    request_scope = scope
+                availability_rows = parsed.get("fact_availability")
+                answer_request = parsed.get("answer_request")
+        except LLMRateLimited:
+            raise
         except Exception:
             cleaned = rule_fallback
             llm_missing_facts = None
@@ -780,31 +854,49 @@ def step_clean_query(
     # Hiệu chỉnh intent LLM với heuristic (2 lỗi lặp lại: câu hỏi về biện
     # pháp xử phạt bị xếp rule_lookup; câu hỏi chung chung bị xếp penalty_lookup).
     intent = reconcile_intent(intent, heuristic_intent, resolved_query)
+    general_request = general_application_request(resolved_query)
+    personal = bool(re.search(r"\b(?:toi|minh|em|chau)\b", strip_vi_diacritics(resolved_query)))
+    personal_penalty = (
+        request_scope not in ("conversation", "out_of_scope")
+        and not general_request and personal
+        and heuristic_intent == "penalty_lookup"
+    )
+    if personal_penalty:
+        intent = "penalty_lookup"
 
-    # Detect missing_facts:
-    # Dùng câu đã giải tham chiếu cho heuristic, trước bản rút gọn của cleaner.
-    if llm_missing_facts is not None:
-        missing = llm_missing_facts
-    else:
-        missing = detect_missing_facts(resolved_query, intent, key_terms)
+    vehicle_scope = _stated_vehicle_scope(resolved_query)
+    if stated_vehicles and set(vehicle_scope["groups"]) != stated_vehicles:
+        vehicle_scope = explicit_vehicle_scope
+    vehicle_known = bool(vehicle_scope["groups"])
+    if personal_penalty and set(_stated_vehicle_scope(cleaned["cleaned_query"])["groups"]) - set(vehicle_scope["groups"]):
+        cleaned["cleaned_query"] = resolved_query
+        key_terms = []
 
-    # ===== Step 3b (TASK07G4O A1/A2): vehicle subject scope =====
-    # The scope is derived from the resolved (history-aware) question, so a
-    # follow-up inherits the vehicle type of the conversation when the
-    # follow-up does not name one itself (07H-L6-02). An EXPLICIT vehicle in
-    # the current turn always wins over the inherited one (07H-L6-01).
-    vehicle_scope = normalise_vehicle_scope(resolved_query)
-    explicit_vehicle_scope = normalise_vehicle_scope(question)
+    retrieval_topic = alcohol_retrieval_topic(resolved_query) if request_scope != "out_of_scope" else ""
+    if retrieval_topic:
+        key_terms = [retrieval_topic, *(term for term in key_terms if str(term).casefold() != retrieval_topic)]
 
-    if "vehicle_type" in missing and (
-        named_group and intent != "penalty_lookup"
-        or mentions_vehicle_type(question) or mentions_vehicle_type(resolved_query)
-    ):
-        missing = [fact for fact in missing if fact != "vehicle_type"]
-
-    # A vehicle IS named (in the current turn or inherited from the
-    # conversation) → `vehicle_type` is not missing any more.
-    if "vehicle_type" in missing and vehicle_scope["status"] in ("single", "multi"):
+    missing = (
+        llm_missing_facts if llm_missing_facts is not None
+        else detect_missing_facts(resolved_query, intent, key_terms)
+    )
+    user_fact_text = resolution.get("user_fact_text", question)
+    previous = _previous_user_turn(history) if history_dependent else ""
+    model_availability = availability_from_user(availability_rows, question, previous)
+    speed_excess = speed_excess_for_application(user_fact_text) if not general_request else ""
+    if (not general_request and not speed_excess and previous
+            and not re.search(r"\bkm\s*/\s*h\b", question, re.I)
+            and not stated_unavailable_facts(question, ("speed_excess",))
+            and availability_from_user(availability_rows, question).get("speed_excess") not in {"unavailable", "ambiguous"}):
+        speed_excess = speed_excess_for_application(previous)
+    required, irrelevant = application_missing_facts(
+        resolved_query, intent, vehicle_known=vehicle_known, measurement_text=user_fact_text,
+        speed_excess_known=bool(speed_excess),
+    )
+    if request_scope in ("conversation", "out_of_scope"):
+        required = []
+    missing = [fact for fact in [*required, *missing] if fact not in irrelevant]
+    if vehicle_known or (named_group and intent != "penalty_lookup"):
         missing = [fact for fact in missing if fact != "vehicle_type"]
 
     # Literal citations survive an LLM paraphrase. A requested amendment target
@@ -815,21 +907,46 @@ def step_clean_query(
         if understanding['target_document_requested'] and intent == 'missing_fact_query' and not missing:
             intent = 'rule_lookup'
 
-    # ===== Step 3c (TASK07G4O A3): classify the missing facts =====
-    # A missing fact that the CONVERSATION already established is not
-    # missing. In G4N case `07H-L6-02` B2 asked for `vehicle_type` even
-    # though the user had already said "chiếc ô tô", which pushed B6 into
-    # guessing. The confirmed facts are read from the conversation history
-    # and from the vehicle scope that was just derived.
-    confirmed_facts = _confirmed_facts_from_history(history)
-    if vehicle_scope["status"] in ("single", "multi"):
+    confirmed_facts = _confirmed_facts_from_history(
+        history, history_dependent=history_dependent, resolved_query=resolved_query,
+    )
+    if vehicle_known:
         confirmed_facts.append("vehicle_type")
+    if retrieval_topic:
+        confirmed_facts.extend(alcohol_measurement_facts(user_fact_text))
+
+    availability = {
+        **stated_unavailable_facts(previous, missing),
+        **model_availability,
+        **stated_unavailable_facts(question, missing),
+    }
+    # Measurements and vehicle corrections already have explicit application rules.
+    confirmed_facts.extend(fact for fact, status in availability.items()
+                           if status == "confirmed" and fact in {"time_period", "as_of_date"})
+    if speed_excess:
+        confirmed_facts.append("speed_excess")
     fact_classification = classify_missing_facts(
         missing,
         confirmed_facts=confirmed_facts,
     )
     # The facts that are genuinely still unknown become the missing list.
     missing = list(fact_classification["all"])
+    availability = {fact: status for fact, status in availability.items()
+                    if status != "confirmed" and fact not in fact_classification["confirmed"]}
+    if personal_penalty:
+        answer_request = "personal_penalty"
+    elif answer_request not in ("list_or_compare", "permission", "duty", "prohibition"):
+        answer_request = ("personal_penalty" if not general_request and
+                          (intent == "penalty_lookup" and personal
+                           or answer_request == "personal_penalty" and request_scope == "legal" and personal)
+                          else "")
+    if intent == "rule_lookup" and not answer_request:
+        if re.search(r"\b(?:cho phép|được phép|có được)\b", resolved_query, re.I):
+            answer_request = "permission"
+        elif re.search(r"\b(?:nghiêm cấm|bị cấm|cấm những)\b", resolved_query, re.I):
+            answer_request = "prohibition"
+        elif re.search(r"\b(?:nghĩa vụ|có phải|phải làm gì)\b", resolved_query, re.I):
+            answer_request = "duty"
 
     # ===== Step 4: build retrieval policy =====
     policy = build_retrieval_policy(
@@ -855,11 +972,15 @@ def step_clean_query(
         "cleaned_query": cleaned["cleaned_query"],
         "legal_domain": cleaned["legal_domain"],
         "key_legal_terms": key_terms,
+        "retrieval_topic": retrieval_topic,
+        "retrieval_measurement": alcohol_measurement_for_retrieval(user_fact_text) if retrieval_topic else "",
+        "application_measurement": speed_excess,
         "intent": intent,
         "original": question,
         # ----- new fields -----
         "resolved_query": resolved_query or cleaned["cleaned_query"],
         "history_dependent": history_dependent,
+        "request_scope": request_scope,
         "expansion_hint": cleaned.get("expansion_hint", "default"),
         "missing_facts": missing,
         "retrieval_policy": policy,
@@ -871,6 +992,8 @@ def step_clean_query(
         # ----- TASK07G4O A3: missing-fact classification + grounding handoff -----
         "missing_fact_classification": fact_classification,
         "confirmed_facts": fact_classification.get("confirmed") or [],
+        "fact_availability": availability,
+        "answer_request": answer_request,
         "grounding": grounding_handoff(fact_classification),
         # ----- debug/observability -----
         "context_summary": resolution.get("context_summary", ""),

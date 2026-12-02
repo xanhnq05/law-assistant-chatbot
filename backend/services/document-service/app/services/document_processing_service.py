@@ -56,6 +56,7 @@ from app.services.document_integrity import (
     validate_document_integrity,
     validate_metadata_consistency,
 )
+from app.services.document_metadata_extractor import classify_legal_document_type
 from app.services.relationship_contracts import (
     build_relationship_contracts,
     validate_canonical_relationship_json,
@@ -347,29 +348,8 @@ def validate_relationship_json(rel: Dict) -> None:
 # ============================================================
 # Type detection helper
 # ============================================================
-def _detect_document_type(metadata: DocumentMetadata) -> str:
-    """Phân loại văn bản dựa trên metadata.
-
-    Mapping rules:
-        - NĐ-CP (Nghị định Chính phủ) → 'Nghị định'
-        - QH   (Quốc hội)            → 'Luật'
-        - PL   (Pháp lệnh)           → 'Pháp lệnh'
-        - QĐ   (Quyết định)          → 'Quyết định'
-
-    Fallback: parse first segment of document_number (e.g. "168/2024/NĐ-CP").
-    """
-    doc_num = (metadata.document_number or "").strip()
-    for seg in doc_num.split("/"):
-        seg_strip = seg.strip()
-        if seg_strip in ("NĐ-CP", "ND-CP"):
-            return "Nghị định"
-        if seg_strip in ("QH",):
-            return "Luật"
-        if seg_strip in ("PL",):
-            return "Pháp lệnh"
-        if seg_strip in ("QĐ", "QD"):
-            return "Quyết định"
-    return "Văn bản"
+def _detect_document_type(metadata: DocumentMetadata, *, parsed_type: Optional[str] = None) -> str:
+    return classify_legal_document_type(metadata.document_number, parsed_type) or "Văn bản"
 
 
 # ============================================================
@@ -596,7 +576,7 @@ def process_document_from_cloud(
     supplied_metadata = {
         "number": metadata.document_number,
         "title": metadata.title,
-        "type": _detect_document_type(metadata),
+        "type": _detect_document_type(metadata, parsed_type=doc_dict["document"].get("type")),
         "status": metadata.status,
         "date_enacted": metadata.date_enacted,
         "date_effective": metadata.date_effective,

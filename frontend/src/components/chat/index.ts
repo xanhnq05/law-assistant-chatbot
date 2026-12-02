@@ -5,6 +5,7 @@
 
 export { AnswerRenderer } from "./AnswerRenderer";
 export { CitationPreviewPanel } from "./CitationPreviewPanel";
+export { default as MessageRecoveryCard } from "./MessageRecoveryCard";
 export {
   CitationProvider,
   useCitation,

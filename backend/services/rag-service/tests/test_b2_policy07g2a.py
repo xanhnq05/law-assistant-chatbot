@@ -50,10 +50,10 @@ def test_paraphrase_cannot_supply_vehicle_for_heuristic():
     assert result["missing_facts"] == result["retrieval_policy"]["missing_facts"] == ["vehicle_type"]
 
 
-def test_explicit_empty_model_hints_are_preserved():
+def test_empty_model_hints_do_not_erase_reliable_application_gap():
     result = step_clean_query(mock_cleaner(missing_facts=[]), VEHICLE_UNKNOWN)
-    assert result["missing_facts"] == []
-    assert result["retrieval_policy"]["expansion"] == "siblings"
+    assert result["missing_facts"] == ["vehicle_type"]
+    assert result["retrieval_policy"]["expansion"] == "neighbors"
 
 
 def test_followup_resolves_vehicle_without_marking_it_missing():
